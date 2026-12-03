@@ -34,7 +34,8 @@
                                    "card" card-id))))
           (testing "excluded by a structural filter, attributed to the specific filter"
             (is (=? {:type :filtered :details {:excluded-by :models}}
-                    (diagnose-row! {:models ["dashboard"] :search-string "puppy"} "card" card-id))))
+                    (diagnose-row! {:models        ["dashboard"]
+                                    :search-string "puppy"} "card" card-id))))
           (testing "absent from the index is missing-from-index"
             (is (=? {:type :missing-from-index}
                     (diagnose-row! (assoc all :search-string "puppy") "card" Integer/MAX_VALUE)))))))))
