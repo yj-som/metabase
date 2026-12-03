@@ -116,7 +116,7 @@ describe("Collections > utils (enterprise)", () => {
   });
 
   describe("filterOutItemsFromInstanceAnalytics", () => {
-    it("should filter out items directly in an instance analytics collection", () => {
+    it("should filter out items in an instance analytics collection and its descendants", () => {
       const items = [
         createMockSearchResult({
           id: 0,
