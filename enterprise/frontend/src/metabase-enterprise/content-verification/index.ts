@@ -16,6 +16,15 @@ import { useCardMenuItems, useDashboardMenuItems } from "./hooks";
  * Initialize content verification plugin features that depend on hasPremiumFeature.
  */
 export function initializePlugin() {
+  if (
+    hasPremiumFeature("content_verification") ||
+    hasPremiumFeature("official_collections") ||
+    hasPremiumFeature("library")
+  ) {
+    PLUGIN_CONTENT_VERIFICATION.curatedSearchEnabled = true;
+    PLUGIN_CONTENT_VERIFICATION.ModelFilterControls = ModelFilterControls;
+    PLUGIN_CONTENT_VERIFICATION.MetricFilterControls = MetricFilterControls;
+  }
   if (hasPremiumFeature("content_verification")) {
     PLUGIN_CONTENT_VERIFICATION.isEnabled = true;
     PLUGIN_CONTENT_VERIFICATION.EntityModerationIcon = EntityModerationIcon;
@@ -26,8 +35,6 @@ export function initializePlugin() {
     PLUGIN_CONTENT_VERIFICATION.ModerationStatusIcon = ModerationStatusIcon;
     PLUGIN_CONTENT_VERIFICATION.MetabotVerifiedContentConfigurationPane =
       MetabotVerifiedContentConfigurationPane;
-    PLUGIN_CONTENT_VERIFICATION.ModelFilterControls = ModelFilterControls;
-    PLUGIN_CONTENT_VERIFICATION.MetricFilterControls = MetricFilterControls;
     PLUGIN_CONTENT_VERIFICATION.useCardMenuItems = useCardMenuItems;
     PLUGIN_CONTENT_VERIFICATION.useDashboardMenuItems = useDashboardMenuItems;
   }

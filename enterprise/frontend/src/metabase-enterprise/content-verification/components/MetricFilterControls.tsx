@@ -5,7 +5,7 @@ import { VERIFIED_METRICS_SETTING_KEY } from "metabase/browse/metrics";
 import type { MetricFilterControlsProps } from "metabase/plugins";
 import { useUserSetting } from "metabase/settings";
 
-import { VerifiedToggle } from "./VerifiedToggle";
+import { CuratedToggle } from "./CuratedToggle";
 
 /**
  * This was originally designed to support multiple filters but it currently
@@ -21,22 +21,22 @@ export const MetricFilterControls = ({
     VERIFIED_METRICS_SETTING_KEY,
   );
 
-  const handleVerifiedFilterChange = useCallback(
-    function (verified: boolean) {
-      setMetricFilters({ ...metricFilters, verified });
-      setUserSetting(verified);
+  const handleCuratedFilterChange = useCallback(
+    function (curated: boolean) {
+      setMetricFilters({ ...metricFilters, curated });
+      setUserSetting(curated);
     },
     [metricFilters, setMetricFilters, setUserSetting],
   );
 
-  const { verified } = metricFilters;
+  const { curated } = metricFilters;
 
   return (
-    <VerifiedToggle
-      verified={verified}
-      handleVerifiedFilterChange={handleVerifiedFilterChange}
-      labelWhenOn={t`Show unverified metrics, too`}
-      labelWhenOff={t`Only show verified metrics`}
+    <CuratedToggle
+      curated={curated}
+      handleCuratedFilterChange={handleCuratedFilterChange}
+      labelWhenOn={t`Show uncurated metrics, too`}
+      labelWhenOff={t`Only show curated metrics`}
     />
   );
 };

@@ -5,7 +5,7 @@ import { VERIFIED_MODELS_SETTING_KEY } from "metabase/browse/models";
 import type { ModelFilterControlsProps } from "metabase/plugins";
 import { useUserSetting } from "metabase/settings";
 
-import { VerifiedToggle } from "./VerifiedToggle";
+import { CuratedToggle } from "./CuratedToggle";
 
 /**
  * This was originally designed to support multiple filters but it currently
@@ -21,21 +21,21 @@ export const ModelFilterControls = ({
     VERIFIED_MODELS_SETTING_KEY,
   );
 
-  const handleVerifiedFilterChange = useCallback(
-    function (verified: boolean) {
-      setModelFilters({ ...modelFilters, verified });
-      setUserSetting(verified);
+  const handleCuratedFilterChange = useCallback(
+    function (curated: boolean) {
+      setModelFilters({ ...modelFilters, curated });
+      setUserSetting(curated);
     },
     [modelFilters, setModelFilters, setUserSetting],
   );
 
-  const { verified } = modelFilters;
+  const { curated } = modelFilters;
   return (
-    <VerifiedToggle
-      verified={verified}
-      handleVerifiedFilterChange={handleVerifiedFilterChange}
-      labelWhenOn={t`Show unverified models, too`}
-      labelWhenOff={t`Only show verified models`}
+    <CuratedToggle
+      curated={curated}
+      handleCuratedFilterChange={handleCuratedFilterChange}
+      labelWhenOn={t`Show uncurated models, too`}
+      labelWhenOff={t`Only show curated models`}
     />
   );
 };

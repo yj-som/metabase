@@ -9,7 +9,6 @@ import { ExternalLink } from "metabase/common/components/ExternalLink";
 import { ForwardRefLink } from "metabase/common/components/Link";
 import { DelayedLoadingAndErrorWrapper } from "metabase/common/components/LoadingAndErrorWrapper/DelayedLoadingAndErrorWrapper";
 import { useDocsUrl } from "metabase/common/hooks";
-import { getIsContentVerificationEnabled } from "metabase/common/moderation/selectors";
 import {
   canUserCreateNativeQueries,
   canUserCreateQueries,
@@ -47,7 +46,7 @@ import { getMaxRecentModelCount, isRecentModel } from "./utils";
 
 export const BrowseModels = () => {
   const [modelFilters, setModelFilters] = useModelFilterSettings();
-  const { isLoading, error, models, recentModels, hasVerifiedModels } =
+  const { isLoading, error, models, recentModels, hasCuratedModels } =
     useFilteredModels(modelFilters);
 
   const { showMetabaseLinks, url } = useDocsUrl("data-modeling/models/models");
@@ -105,7 +104,7 @@ export const BrowseModels = () => {
                   </ActionIcon>
                 </Tooltip>
               )}
-              {hasVerifiedModels && (
+              {hasCuratedModels && (
                 <PLUGIN_CONTENT_VERIFICATION.ModelFilterControls
                   modelFilters={modelFilters}
                   setModelFilters={setModelFilters}
@@ -176,21 +175,19 @@ function useModelFilterSettings() {
   return useState(defaultModelFilters);
 }
 
-function useHasVerifiedModels() {
-  const contentVerificationEnabled = useSelector(
-    getIsContentVerificationEnabled,
-  );
+function useHasCuratedModels() {
+  const { curatedSearchEnabled } = PLUGIN_CONTENT_VERIFICATION;
   const result = useFetchModels(
-    contentVerificationEnabled
+    curatedSearchEnabled
       ? {
           filter_items_in_personal_collection: "exclude",
           limit: 0,
-          verified: true,
+          curated: true,
         }
       : skipToken,
   );
 
-  if (!contentVerificationEnabled) {
+  if (!curatedSearchEnabled) {
     return {
       isLoading: false,
       error: null,
@@ -208,12 +205,12 @@ function useHasVerifiedModels() {
 }
 
 function useFilteredModels(modelFilters: ModelFilterSettings) {
-  const hasVerifiedModels = useHasVerifiedModels();
+  const hasCuratedModels = useHasCuratedModels();
 
-  const filters = cleanModelFilters(modelFilters, hasVerifiedModels.result);
+  const filters = cleanModelFilters(modelFilters, hasCuratedModels.result);
 
   const modelsResult = useFetchModels(
-    hasVerifiedModels.isLoading || hasVerifiedModels.error
+    hasCuratedModels.isLoading || hasCuratedModels.error
       ? skipToken
       : {
           filter_items_in_personal_collection: "exclude",
@@ -232,23 +229,24 @@ function useFilteredModels(modelFilters: ModelFilterSettings) {
   });
 
   const isLoading =
-    hasVerifiedModels.isLoading ||
+    hasCuratedModels.isLoading ||
     modelsResult.isLoading ||
     recentModelsResult.isLoading;
 
   const error =
-    hasVerifiedModels.error || modelsResult.error || recentModelsResult.error;
+    hasCuratedModels.error || modelsResult.error || recentModelsResult.error;
 
   return {
     isLoading,
     error,
-    hasVerifiedModels: hasVerifiedModels.result,
+    hasCuratedModels: hasCuratedModels.result,
     models: filterOutItemsFromInstanceAnalytics(models ?? []),
 
     recentModels: (recentModelsResult.data ?? [])
       .filter(isRecentModel)
       .filter(
-        (model) => !filters.verified || model.moderated_status === "verified",
+        (model) =>
+          !filters.curated || models?.some(({ id }) => id === model.id),
       )
       .slice(0, recentsCap),
   };
@@ -256,13 +254,13 @@ function useFilteredModels(modelFilters: ModelFilterSettings) {
 
 function cleanModelFilters(
   modelFilters: ModelFilterSettings,
-  hasVerifiedModels: boolean,
+  hasCuratedModels: boolean,
 ) {
   const filters = { ...modelFilters };
-  if (!hasVerifiedModels || !filters.verified) {
+  if (!hasCuratedModels || !filters.curated) {
     // we cannot pass false or undefined to the backend
     // delete the key instead
-    delete filters.verified;
+    delete filters.curated;
   }
   return filters;
 }

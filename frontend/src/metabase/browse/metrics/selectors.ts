@@ -1,5 +1,4 @@
-import { getIsContentVerificationEnabled } from "metabase/common/moderation/selectors";
-import type { MetricFilterSettings } from "metabase/plugins";
+import { PLUGIN_CONTENT_VERIFICATION, type MetricFilterSettings } from "metabase/plugins";
 import type { State } from "metabase/redux/store";
 import { getSetting } from "metabase/settings";
 
@@ -9,7 +8,7 @@ export const VERIFIED_METRICS_SETTING_KEY =
 export const getDefaultMetricFilters = (
   state: State,
 ): MetricFilterSettings => ({
-  verified:
-    getIsContentVerificationEnabled(state) &&
+  curated:
+    PLUGIN_CONTENT_VERIFICATION.curatedSearchEnabled &&
     (getSetting(state, VERIFIED_METRICS_SETTING_KEY) ?? false),
 });

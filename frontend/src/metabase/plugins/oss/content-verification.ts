@@ -13,7 +13,7 @@ import type {
 import { definePluginSlot } from "../slot";
 
 export type ModelFilterSettings = {
-  verified?: boolean;
+  curated?: boolean;
 };
 
 export type ModelFilterControlsProps = {
@@ -22,7 +22,7 @@ export type ModelFilterControlsProps = {
 };
 
 export type MetricFilterSettings = {
-  verified?: boolean;
+  curated?: boolean;
 };
 
 export type MetricFilterControlsProps = {
@@ -53,6 +53,7 @@ export type MetabotVerifiedContentConfigurationPaneProps = {
 
 type PluginContentVerification = {
   isEnabled: boolean;
+  curatedSearchEnabled: boolean;
   EntityModerationIcon: ComponentType<EntityModerationIconProps>;
   ModerationReviewTextForQuestion: ComponentType<ModerationReviewTextForQuestionProps>;
   ModerationReviewTextForDashboard: ComponentType<ModerationReviewTextForDashboardProps>;
@@ -69,6 +70,7 @@ type PluginContentVerification = {
 
 const getDefaultPluginContentVerification = (): PluginContentVerification => ({
   isEnabled: false,
+  curatedSearchEnabled: false,
   EntityModerationIcon: PluginPlaceholder,
   ModerationReviewTextForQuestion: PluginPlaceholder,
   ModerationReviewTextForDashboard: PluginPlaceholder,
