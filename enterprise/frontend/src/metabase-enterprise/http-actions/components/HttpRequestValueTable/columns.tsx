@@ -1,23 +1,28 @@
-import { t } from "ttag";
+import { useId } from "react";
+import { match } from "ts-pattern";
+import { msgid, ngettext, t } from "ttag";
 
+import { Link } from "metabase/common/components/Link";
 import {
   Ellipsified,
   FixedSizeIcon,
   Group,
-  Menu,
+  HoverCard,
   Stack,
   Text,
   type TreeTableColumnDef,
 } from "metabase/ui";
+import * as Urls from "metabase/urls";
 
-import { getRowMenuColumn } from "../HttpListTable";
+import { HttpRequestValueRowActions } from "./HttpRequestValueRowActions";
+import type {
+  HttpRequestValueKind,
+  HttpRequestValueModal,
+  HttpRequestValueRow,
+} from "./types";
+import { useHttpRequestValueUsages } from "./use-http-request-value-usages";
 
-import {
-  type HttpRequestValueKind,
-  type HttpRequestValueRow,
-  getHttpRequestValueCopy,
-  getHttpRequestValueUrls,
-} from "./utils";
+const ACTIONS_COLUMN_WIDTH = 120;
 
 export function getNameColumn<Stored>(
   kind: HttpRequestValueKind,
@@ -30,23 +35,19 @@ export function getNameColumn<Stored>(
     cell: ({ row }) => {
       const { name, caseClashName } = row.original;
       return (
-        <Stack gap={0} miw={0}>
-          <Ellipsified lh="1rem">{name}</Ellipsified>
+        <Stack gap="xs" py="sm" miw={0}>
+          <Ellipsified>{name}</Ellipsified>
           {kind === "env" && (
             <Text size="sm" c="text-secondary">
               {t`Use it as {{env.${name}}}`}
             </Text>
           )}
           {caseClashName !== undefined && (
-            // one line, since rows have a fixed height; the tooltip shows the whole message
             <Group gap="xs" wrap="nowrap">
-              <FixedSizeIcon name="warning" c="feedback-warning" size={12} />
-              <Ellipsified fz="sm" lh="sm" c="text-secondary">
-                {getHttpRequestValueCopy(kind).getCaseClashMessage(
-                  name,
-                  caseClashName,
-                )}
-              </Ellipsified>
+              <FixedSizeIcon name="warning" c="feedback-warning" />
+              <Text size="sm" c="text-secondary">
+                {getCaseClashMessage(kind, name, caseClashName)}
+              </Text>
             </Group>
           )}
         </Stack>
@@ -55,32 +56,101 @@ export function getNameColumn<Stored>(
   };
 }
 
-/**
- * The page a row opens: a stored value's own, or the one that creates a value of a name that isn't set. A name that
- * clashes with a stored one has none, as names are unique ignoring case and it can't be created.
- */
-export function getRowUrl<Stored extends { id: number }>(
+function getCaseClashMessage(
   kind: HttpRequestValueKind,
-  { name, stored, caseClashName }: HttpRequestValueRow<Stored>,
-): string | undefined {
-  const urls = getHttpRequestValueUrls(kind);
-  if (stored !== undefined) {
-    return urls.page(stored.id);
-  }
-  return caseClashName === undefined ? urls.create(name) : undefined;
+  usedName: string,
+  storedName: string,
+) {
+  return match(kind)
+    .with(
+      "secret",
+      () =>
+        t`A secret named ${storedName} is set, but names must match exactly, case included. Rename that secret to ${usedName}, or change the actions that use ${usedName} to use ${storedName}.`,
+    )
+    .with(
+      "env",
+      () =>
+        t`A variable named ${storedName} is set, but names must match exactly, case included. Rename that variable to ${usedName}, or change the actions that use ${usedName} to use ${storedName}.`,
+    )
+    .exhaustive();
 }
 
-export function getActionsColumn<Stored extends { id: number }>(
-  onDelete: (stored: Stored) => void,
+/** The actions that use each row; a stored row's come from the dependency graph, so callers need its feature. */
+export function getUsedByColumn<Stored extends { id: number }>(
+  kind: HttpRequestValueKind,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return getRowMenuColumn(({ stored }) =>
-    stored === undefined ? undefined : (
-      <Menu.Item
-        leftSection={<FixedSizeIcon name="trash" />}
-        onClick={() => onDelete(stored)}
-      >
-        {t`Delete`}
-      </Menu.Item>
-    ),
+  return {
+    id: "used-by",
+    header: t`Used by`,
+    minWidth: 100,
+    cell: ({ row }) => <UsedByActions kind={kind} row={row.original} />,
+  };
+}
+
+type UsedByActionsProps = {
+  kind: HttpRequestValueKind;
+  row: HttpRequestValueRow<{ id: number }>;
+};
+
+function UsedByActions({ kind, row }: UsedByActionsProps) {
+  const titleId = useId();
+  const usedBy = useHttpRequestValueUsages(kind, row);
+  if (usedBy === undefined) {
+    return null;
+  }
+
+  const count = usedBy.length;
+  const label = ngettext(msgid`${count} action`, `${count} actions`, count);
+
+  if (count === 0) {
+    return label;
+  }
+
+  return (
+    <HoverCard position="bottom-start">
+      <HoverCard.Target>
+        <Text component="span" td="underline">
+          {label}
+        </Text>
+      </HoverCard.Target>
+      <HoverCard.Dropdown>
+        <Stack gap="sm" p="md">
+          <Text id={titleId} fw="bold">
+            {t`Used by`}
+          </Text>
+          <Stack component="ul" gap="sm" aria-labelledby={titleId}>
+            {usedBy.map((action) => (
+              <li key={action.id}>
+                <Link to={Urls.dataStudioHttpAction(action.id)} variant="brand">
+                  {action.name}
+                </Link>
+              </li>
+            ))}
+          </Stack>
+        </Stack>
+      </HoverCard.Dropdown>
+    </HoverCard>
   );
+}
+
+type GetActionsColumnOpts<Stored> = {
+  onOpenModal: (modal: HttpRequestValueModal<Stored>) => void;
+};
+
+export function getActionsColumn<Stored>({
+  onOpenModal,
+}: GetActionsColumnOpts<Stored>): TreeTableColumnDef<
+  HttpRequestValueRow<Stored>
+> {
+  return {
+    id: "actions",
+    header: "",
+    width: ACTIONS_COLUMN_WIDTH,
+    cell: ({ row }) => (
+      <HttpRequestValueRowActions
+        row={row.original}
+        onOpenModal={onOpenModal}
+      />
+    ),
+  };
 }

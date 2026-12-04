@@ -1,24 +1,41 @@
+import type { ReactNode } from "react";
 import { match } from "ts-pattern";
-import { c, t } from "ttag";
+import { c, msgid, ngettext, t } from "ttag";
 
 import {
+  Badge,
   Ellipsified,
-  type TreeNodeData,
+  Group,
   type TreeTableColumnDef,
 } from "metabase/ui";
 import type { ActionProvider, HttpAction } from "metabase-types/api";
 
+import type { HttpActionUsages } from "../../hooks/use-http-action-usages";
 import { findProviderTemplate, getUrlTemplateHost } from "../../utils";
 
-type HttpActionLabels = {
-  typeLabel: string;
-  requestLabel: string;
-};
+import { HttpActionStatusBadge } from "./HttpActionStatusBadge";
+import type { HttpActionRow } from "./types";
+
+const MENU_COLUMN_WIDTH = 48;
+
+export function getRows(
+  actions: HttpAction[],
+  providers: ActionProvider[],
+  usages: HttpActionUsages,
+): HttpActionRow[] {
+  return actions.map((action) => ({
+    id: action.id,
+    name: action.name,
+    ...getTypeAndRequestLabels(action, providers),
+    action,
+    apps: usages.get(action.entity_id) ?? [],
+  }));
+}
 
 export function getTypeAndRequestLabels(
   action: HttpAction,
   providers: ActionProvider[],
-): HttpActionLabels {
+): Pick<HttpActionRow, "typeLabel" | "requestLabel"> {
   return match(action)
     .with({ type: "http_action" }, ({ http_action: { request } }) => ({
       typeLabel: t`HTTP request`,
@@ -42,14 +59,75 @@ export function getTypeAndRequestLabels(
     .exhaustive();
 }
 
-export function getNameColumn<
-  TData extends TreeNodeData & { name: string },
->(): TreeTableColumnDef<TData> {
-  return {
-    id: "name",
-    accessorKey: "name",
-    header: t`Name`,
-    minWidth: 160,
-    cell: ({ row }) => <Ellipsified>{row.original.name}</Ellipsified>,
-  };
+type GetColumnsOpts = {
+  renderRowMenu?: (row: HttpActionRow) => ReactNode;
+};
+
+export function getColumns({
+  renderRowMenu,
+}: GetColumnsOpts): TreeTableColumnDef<HttpActionRow>[] {
+  const columns: TreeTableColumnDef<HttpActionRow>[] = [
+    {
+      id: "name",
+      accessorKey: "name",
+      header: t`Name`,
+      minWidth: 160,
+      cell: ({ row }) => <Ellipsified>{row.original.name}</Ellipsified>,
+    },
+    {
+      id: "type",
+      accessorKey: "typeLabel",
+      header: t`Type`,
+      minWidth: 160,
+      cell: ({ row }) => (
+        <Group gap="sm" wrap="nowrap">
+          {row.original.action.type === "http_action_provider" && (
+            <Badge variant="outline" flex="none">{t`Template`}</Badge>
+          )}
+          <Ellipsified>{row.original.typeLabel}</Ellipsified>
+        </Group>
+      ),
+    },
+    {
+      id: "request",
+      accessorKey: "requestLabel",
+      header: t`Request`,
+      minWidth: 200,
+      cell: ({ row }) => <Ellipsified>{row.original.requestLabel}</Ellipsified>,
+    },
+    {
+      id: "used-by",
+      accessorFn: (row) => row.apps.length,
+      header: t`Used by`,
+      minWidth: 100,
+      cell: ({ row }) => {
+        const count = row.original.apps.length;
+        return ngettext(msgid`${count} app`, `${count} apps`, count);
+      },
+    },
+    {
+      id: "status",
+      header: t`Status`,
+      minWidth: 120,
+      cell: ({ row }) => {
+        const { status } = row.original.action;
+        return status === undefined ? null : (
+          <HttpActionStatusBadge status={status} />
+        );
+      },
+    },
+  ];
+
+  if (renderRowMenu === undefined) {
+    return columns;
+  }
+  return [
+    ...columns,
+    {
+      id: "menu",
+      header: "",
+      width: MENU_COLUMN_WIDTH,
+      cell: ({ row }) => renderRowMenu(row.original),
+    },
+  ];
 }

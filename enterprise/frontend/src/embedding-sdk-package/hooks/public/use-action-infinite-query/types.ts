@@ -24,6 +24,11 @@ export type UseActionInfiniteQueryOptions<
     lastPage: HttpActionResult<TDefinition["result"]>,
     pages: HttpActionResult<TDefinition["result"]>[],
   ) => HttpActionParameters<TDefinition["parameters"]> | null | undefined;
+  /**
+   * `false` holds every read back, e.g. until the app knows the first page's
+   * parameters from another read. Defaults to `true`.
+   */
+  enabled?: boolean;
 };
 
 /**
@@ -44,7 +49,7 @@ export type UseActionInfiniteQueryResult<
    * while `refetch` reads the pages again.
    */
   fetchNextPage: () => Promise<void>;
-  /** `true` while the viewer can run the action, and neither the first page nor an error has arrived. */
+  /** `true` while enabled and neither the first page nor an error has arrived. */
   isLoading: boolean;
   /** `true` while the list reads a page, or while `refetch` runs. */
   isFetching: boolean;
@@ -68,13 +73,6 @@ export type UseActionInfiniteQueryResult<
    * with the results it stored, unless `fresh` is set.
    */
   refetch: (options?: RefetchActionQueryOptions) => Promise<void>;
-  /**
-   * Whether the viewer can run the action in this app: the app lists it, and
-   * one of the viewer's groups can read its collection. While it is `false`
-   * the hook reads nothing. It turns `false` for every hook of the action when
-   * a read or a call fails with `errorCode` `"no-access"`.
-   */
-  canExecute: boolean;
 };
 
 /**
