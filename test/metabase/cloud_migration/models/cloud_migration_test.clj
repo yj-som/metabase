@@ -269,8 +269,6 @@
           :model/Field
           :model/FieldUserSettings
           :model/Glossary
-          :model/HttpRequestEnv
-          :model/HttpRequestSecret
           :model/ImplicitAction
           :model/McpFeedback
           :model/McpGroupPermission
@@ -331,6 +329,8 @@
            :model/ContentDiagnosticsFinding
            :model/CustomVizPlugin
            :model/DataTestRun
+           :model/HttpRequestEnv
+           :model/HttpRequestSecret
            :model/MeasureTest
            :model/MetabotGroupLimit
            :model/MetabotInstanceLimit
