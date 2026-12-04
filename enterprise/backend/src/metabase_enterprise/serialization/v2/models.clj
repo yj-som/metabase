@@ -125,6 +125,8 @@
    :model/ExplorationQueryResult
    :model/ExplorationThread
    :model/ExplorationThreadTimeline
+   :model/HttpRequestEnv
+   :model/HttpRequestSecret
    :model/ImplicitAction
    :model/ImpersonationQueryCache
    :model/LoginHistory
