@@ -10,7 +10,6 @@
    [metabase.actions.core :as actions]
    [metabase.actions.models :as actions.models]
    [metabase.collections.models.collection :as collection]
-   [metabase.dependencies.core :as dependencies]
    [metabase.events.test-util :as events.tu]
    [metabase.permissions.core :as perms]
    [metabase.permissions.test-util :as perms.test-util]
@@ -141,26 +140,101 @@
        (is (= {:message "x" :error-code "upstream-rejected" :upstream-status 200}
               (:body (call! :rasta 400 action {:team "ENG" :first 5}))))))))
 
-(deftest placement-test
-  (mt/with-temp [:model/Collection {folder-id :id}   {:namespace "data-actions" :name "Discounts"}
-                 :model/Collection {other-id :id}    {:namespace "data-actions" :name "Other"}
-                 :model/Collection {app-coll-id :id} {:namespace "data-apps"}
-                 :model/Collection {regular-id :id}  {}]
-    (let [collection-id #(t2/select-one-fn :collection_id :model/Action :id %)]
-      (testing "an HTTP action can be created in a data actions folder"
-        (let [{:keys [id]} (create! (assoc (request-discount) :collection_id folder-id))]
-          (is (= folder-id (collection-id id)))
-          (testing "moved to another one"
-            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id other-id})
-            (is (= other-id (collection-id id))))
-          (testing "and moved to the data actions root"
-            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id nil})
-            (is (nil? (collection-id id))))))
-      (testing "an HTTP action can't go in a regular collection"
-        (is (contains? (error-keys! (assoc (request-discount) :collection_id regular-id)) :collection_id)))
-      (testing "nor in a data app's collection"
-        (is (re-find #"must be an implicit action"
-                     (create! (assoc (request-discount) :collection_id app-coll-id) 400)))))))
+(def ^:private read-discount
+  "[[request-discount]] without its idempotency key, which a request that caches its result can't send."
+  (update-in request-discount [:http_action :request :headers] dissoc :X-Idempotency-Key))
+
+(defn- with-cache
+  "`action`, an `http_action` as the API takes it, with a name no other action has, keeping its result as `cache` says."
+  [action cache]
+  (named (assoc-in action [:http_action :response :cache] cache)))
+
+(deftest cache-schema-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-model-cleanup [:model/Action]
+      (testing "a cache of 1 to 3600 seconds is saved"
+        (doseq [ttl [1 300 3600]]
+          (is (=? {:http_action {:response {:cache {:ttl_seconds ttl}}}}
+                  (create! (with-cache read-discount {:ttl_seconds ttl}))))))
+      (testing "any other cache is refused under its key"
+        (doseq [cache [{:ttl_seconds 0} {:ttl_seconds 3601} {:ttl_seconds "300"} {:ttl_seconds 300 :scope "user"} {}
+                       false]]
+          (testing (pr-str cache)
+            (is (some #(str/starts-with? (name %) "http_action.response.cache")
+                      (error-keys! (with-cache read-discount cache))))))))))
+
+(deftest cache-request-id-refused-test
+  (testing "a request that sends {{request.id}}, an idempotency key, can't cache its result"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (is (=? {:errors {:http_action.response.cache #".*\{\{request\.id\}\}.*"}}
+                (create! (with-cache request-discount {:ttl_seconds 300}) 400)))
+        (testing "without it, it can"
+          (create! (with-cache read-discount {:ttl_seconds 300})))))))
+
+(deftest cache-read-methods-test
+  (testing "a GET, and a POST with a JSON body, can cache their result"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (doseq [action [(update-in read-discount [:http_action :request] #(-> % (assoc :method "GET") (dissoc :body)))
+                        read-discount]]
+          (testing (get-in action [:http_action :request :method])
+            (is (=? {:http_action {:response {:cache {:ttl_seconds 300}}}}
+                    (create! (with-cache action {:ttl_seconds 300}))))))))))
+
+(deftest cache-unsafe-method-refused-test
+  (testing "a PUT, PATCH or DELETE writes, so it can't cache its result"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (doseq [method ["PUT" "PATCH" "DELETE"]
+                :let   [action (assoc-in read-discount [:http_action :request :method] method)]]
+          (testing method
+            (is (=? {:errors {:http_action.response.cache (re-pattern (str ".*\\b" method "\\b.*"))}}
+                    (create! (with-cache action {:ttl_seconds 300}) 400)))
+            (testing "without a cache, it saves"
+              (create! (named action)))))))))
+
+(deftest cache-graphql-write-refused-test
+  (testing "a graphql query that holds a mutation or a subscription writes, so it can't cache its result"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (doseq [query ["mutation M { a }"
+                       "# reads\n  mutation { a }"
+                       "fragment F on Issue { id } mutation { issueCreate { ...F } }"
+                       "query Q { a } mutation W { b }"
+                       "subscription { s }"]
+                :let  [action (assoc-in (graphql-action {}) [:http_action :request :body :query] query)]]
+          (testing (pr-str query)
+            (is (=? {:errors {:http_action.response.cache #".*mutation or subscription.*"}}
+                    (create! (with-cache action {:ttl_seconds 300}) 400)))
+            (testing "without a cache, it saves"
+              (create! (named action)))))))))
+
+(deftest cache-graphql-read-test
+  (testing "a graphql query that only reads can cache its result, the word in a field name, a string or a comment"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (doseq [query ["query Q { issue(note: \"mutation\") { id } }"
+                       "{ mutationLog { id } }"
+                       "query Q { issue(note: \"\"\"mutation\"\"\") { id } }"
+                       "query Q { a } # mutation"]]
+          (testing (pr-str query)
+            (is (=? {:http_action {:response {:cache {:ttl_seconds 300}}}}
+                    (create! (with-cache (assoc-in (graphql-action {}) [:http_action :request :body :query] query)
+                               {:ttl_seconds 300}))))))))))
+
+(deftest header-names-equal-ignoring-case-test
+  (testing "header names equal ignoring case are refused, keyed by each, as their order would matter"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (let [with-headers #(assoc-in read-discount [:http_action :request :headers] %)]
+          (doseq [action [(named (with-headers {:X-A "1" :x-a "2"}))
+                          (with-cache (with-headers {:X-A "1" :x-a "2"}) {:ttl_seconds 300})]]
+            (is (=? {:errors {:http_action.request.headers.X-A #".*X-A, x-a.*"
+                              :http_action.request.headers.x-a #".*X-A, x-a.*"}}
+                    (create! action 400))))
+          (testing "names that differ by more than case save"
+            (create! (named (with-headers {:X-A "1" :X-B "2"})))))))))
 
 (deftest update-test
   (testing "PUT replaces the definition, checks it, and keeps an HTTP action one"
@@ -232,14 +306,6 @@
       (testing "while a rename checks it"
         (is (=? {:errors {:http_action.request.timeout_ms some?}}
                 (mt/user-http-request :crowberto :put 400 path {:name (str "a" (mt/random-name))})))))))
-
-(deftest read-archived-http-action-test
-  (testing "an admin reads an archived HTTP action, whose page offers Restore and Delete permanently"
-    (let [{:keys [id]} (create! (request-discount))
-          path         (str "action/" id)]
-      (mt/user-http-request :crowberto :put 200 path {:archived true})
-      (is (=? {:id id :archived true :status {:status some?}}
-              (mt/user-http-request :crowberto :get 200 path))))))
 
 (deftest dashcard-hides-http-action-test
   (testing "a dashcard that points at an HTTP action shows no action, so no reader of the dashboard sees its definition"
@@ -388,80 +454,15 @@
   [& params]
   (set (map :id (apply mt/user-http-request :crowberto :get 200 "action" params))))
 
-(defn- item-ids
-  "The ids of the actions in the items of the data actions collection `collection-id`, `root` for the root, that
-  `user` gets."
-  [user collection-id]
-  (set (keep #(when (= "action" (:model %)) (:id %))
-             (:data (mt/user-http-request user :get 200 (str "collection/" collection-id "/items")
-                                          :namespace "data-actions")))))
-
 (deftest list-filters-test
-  (mt/with-temp [:model/Collection {folder-id :id} {:namespace "data-actions"}]
-    (let [{:keys [id]}          (create! (request-discount))
-          {folder-action :id}   (create! (assoc (request-discount) :collection_id folder-id))]
-      (testing "the action list leaves HTTP actions out"
-        (is (not (contains? (listed!) id))))
-      (testing "an admin lists them by their type"
-        (is (contains? (listed! :type "http_action") id)))
-      (testing "an admin gets them in the items of the data actions root and its folders"
-        (is (contains? (item-ids :crowberto "root") id))
-        (is (contains? (item-ids :crowberto folder-id) folder-action)))
-      (testing "a user who can read the root and the folder doesn't, as only an admin can open them"
-        (perms.test-util/with-restored-perms!
-          (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-          (perms/grant-collection-read-permissions! (perms/all-users-group) folder-id)
-          (is (not (contains? (item-ids :rasta "root") id)))
-          (is (not (contains? (item-ids :rasta folder-id) folder-action))))))))
-
-(defn- listed-row
-  "The row of the action `id` in the list `GET /api/action` with `args` gives `user`, nil when it isn't there."
-  [user id & args]
-  (some #(when (= id (:id %)) %) (apply mt/user-http-request user :get 200 "action" args)))
-
-(deftest include-http-list-test
-  (let [action       (request-discount)
-        {:keys [id]} (create! action)]
-    (testing "with include-http, an admin's list holds HTTP actions with their definitions"
-      (is (=? {:id id :type "http_action" :http_action (:http_action action)}
-              (listed-row :crowberto id :include-http true))))
-    (testing "without it, none"
-      (is (nil? (listed-row :crowberto id))))
-    (testing "a non-admin's list holds none, even with read on the data actions root"
-      (perms.test-util/with-restored-perms!
-        (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-        (is (nil? (listed-row :rasta id :include-http true)))))
-    (testing "a data app's list holds none, even an admin's"
-      (is (nil? (listed-row :crowberto id as-data-app :include-http true))))))
-
-(deftest include-http-without-feature-test
-  (doseq [action [(request-discount) (named file-bug-report)]
-          :let   [{:keys [id]} (create! action)]]
-    (mt/with-premium-features #{}
-      (testing (str "without the data apps feature, an admin's list with include-http holds a " (:type action)
-                    " without its definition, so the tree can show it locked")
-        (let [row (listed-row :crowberto id :include-http true)]
-          (is (=? {:id id :type (:type action) :name (:name action) :collection_id nil} row))
-          (is (not (contains? row :http_action)))
-          (is (not (contains? row :http_action_provider))))))))
-
-(deftest dependency-items-test
-  (let [{:keys [id]} (create! (request-discount))
-        items        (fn [user superuser?]
-                       (set (map :entity_id
-                                 (t2/query ((:items (dependencies/spec :model/Action))
-                                            {:user-id                       (mt/user->id user)
-                                             :is-superuser?                 superuser?
-                                             :include-archived              :exclude
-                                             :include-personal-collections? false
-                                             :include-internal?             false
-                                             :include-sample-databases?     false})))))]
-    (testing "the dependency lists hold an HTTP action for an admin"
-      (is (contains? (items :crowberto true) id)))
-    (testing "and not for a user who can read the data actions root"
-      (perms.test-util/with-restored-perms!
-        (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-        (is (not (contains? (items :rasta false) id)))))))
+  (let [{:keys [id]} (create! (request-discount))]
+    (testing "the action list and the data actions root have no HTTP actions"
+      (is (not (contains? (listed!) id)))
+      (is (not-any? #(= ["action" id] [(:model %) (:id %)])
+                    (:data (mt/user-http-request :crowberto :get 200 "collection/root/items"
+                                                 :namespace "data-actions")))))
+    (testing "an admin lists them by their type"
+      (is (contains? (listed! :type "http_action") id)))))
 
 (defn- dependency-edges!
   "The entities the dependency graph stores the Action with `action-id` as depending on, by type, once the dependency

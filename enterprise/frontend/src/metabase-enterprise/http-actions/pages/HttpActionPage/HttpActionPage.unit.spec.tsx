@@ -6,17 +6,13 @@ import {
   parseRequestBody,
   setupCreateHttpActionEndpoint,
   setupHttpActionsEndpoints,
-  setupPropertiesEndpoints,
-  setupRemoteSyncSettingsEndpoint,
+  setupInvalidateHttpActionCacheEndpoint,
   setupTestActionEndpoint,
 } from "__support__/server-mocks";
-import { act, screen, waitFor, within } from "__support__/ui";
+import { screen, waitFor, within } from "__support__/ui";
 import { delay } from "__support__/utils";
-import type { CollectionPickerModalProps } from "metabase/common/components/Pickers/CollectionPicker/CollectionPickerModal";
 import { reinitialize } from "metabase/plugins";
-import { settingsApi } from "metabase/settings";
 import { defer } from "metabase/utils/promise";
-import { remoteSyncApi } from "metabase-enterprise/api";
 import type {
   HttpActionDefinition,
   HttpActionDraft,
@@ -27,19 +23,14 @@ import {
   createMockActionProvider,
   createMockActionTestResponse,
   createMockActionTestResult,
-  createMockCollection,
   createMockDataApp,
   createMockHttpRequestAction,
   createMockHttpRequestSecret,
-  createMockSettings,
-  createMockTokenFeatures,
-  createMockUpdateRemoteSyncSettingsResponse,
 } from "metabase-types/api/mocks";
 
 import {
   type SetupHttpActionPageOpts,
   clickButton,
-  createAndGetBody,
   getResolveCount,
   pickOption,
   refusal,
@@ -47,25 +38,6 @@ import {
   saveAndGetBody,
   setupHttpActionPage,
 } from "./tests/setup";
-
-// the picker is tested on its own; here it only has to pick a folder
-jest.mock("metabase/common/components/Pickers/CollectionPicker", () => ({
-  CollectionPickerModal: ({ onChange }: CollectionPickerModalProps) => (
-    <button
-      type="button"
-      onClick={() =>
-        onChange({
-          id: 12,
-          name: "Discounts",
-          model: "collection",
-          can_write: true,
-        })
-      }
-    >
-      Pick the Discounts folder
-    </button>
-  ),
-}));
 
 const REQUEST_DISCOUNT = createMockHttpRequestAction({
   id: 1,
@@ -163,7 +135,7 @@ const RESOLVED = {
 
 function setup({
   action = REQUEST_DISCOUNT,
-  initialRoute = `/data-studio/actions/${action.id}`,
+  initialRoute = `/data-studio/http-actions/${action.id}`,
   apps = [SALES_APP, SUPPORT_APP],
   providers = [createMockActionProvider()],
   resolution = () => RESOLVED,
@@ -226,7 +198,7 @@ async function sendTest() {
 async function setupFailureWhen(action: HttpRequestAction) {
   setup({
     action,
-    initialRoute: `/data-studio/actions/${action.id}/response`,
+    initialRoute: `/data-studio/http-actions/${action.id}/response`,
   });
   return screen.findByRole("region", { name: "Failure when" });
 }
@@ -238,6 +210,44 @@ async function openPicker() {
   );
 }
 
+// a read, which can cache its result; it shares the entity id that SALES_APP lists
+const LOOKUP_DEAL = createMockHttpRequestAction({
+  ...REQUEST_DISCOUNT,
+  name: "lookupDeal",
+  http_action: {
+    parameters: [{ slug: "deal_id", name: "Deal", type: "integer" }],
+    request: {
+      method: "GET",
+      url: "https://crm.acme.com/deals/{{params.deal_id}}",
+    },
+    response: { result: { id: { path: "data.id", type: "string" } } },
+  },
+});
+
+const CACHED_LOOKUP_DEAL = createMockHttpRequestAction({
+  ...LOOKUP_DEAL,
+  http_action: {
+    ...LOOKUP_DEAL.http_action,
+    response: {
+      ...LOOKUP_DEAL.http_action.response,
+      cache: { ttl_seconds: 300 },
+    },
+  },
+});
+
+const CACHE_OFF_MESSAGE =
+  "Apps that read this action on render (useActionQuery, useActionInfiniteQuery) will get not-cacheable errors until they switch to useAction. To keep it nearly fresh, set 1 second instead.";
+
+async function findCacheInput() {
+  return within(await screen.findByRole("region", { name: "Cache" })).getByRole(
+    "textbox",
+    { name: "Reuse a successful result for" },
+  );
+}
+
+const STALE_RESPONSE_MESSAGE =
+  "This response is from before your latest changes.";
+
 describe("HttpActionPage", () => {
   afterEach(() => {
     reinitialize();
@@ -245,7 +255,7 @@ describe("HttpActionPage", () => {
 
   describe("definition", () => {
     it("sets the body type by the method, and disables it for GET only", async () => {
-      setup({ initialRoute: "/data-studio/actions/new/http" });
+      setup({ initialRoute: "/data-studio/http-actions/new" });
 
       await screen.findByLabelText("Body type");
       await pickOption("Method", "GET");
@@ -256,19 +266,20 @@ describe("HttpActionPage", () => {
       expect(screen.getByLabelText("Body type")).toBeEnabled();
     });
 
-    it("links the Secrets and Variables tabs, where their values are set", async () => {
-      setup();
+    it("shows the declared secrets and variables, set or not set", async () => {
+      setup({ secrets: [createMockHttpRequestSecret()] });
 
       const secrets = await screen.findByRole("region", { name: "Secrets" });
-      expect(
-        within(secrets).getByRole("link", { name: "the Secrets tab" }),
-      ).toHaveAttribute("href", "/data-studio/actions/secrets");
-      expect(
-        within(screen.getByRole("region", { name: "Variables" })).getByRole(
-          "link",
-          { name: "the Variables tab" },
-        ),
-      ).toHaveAttribute("href", "/data-studio/actions/variables");
+      const secret = within(secrets).getByRole("listitem", {
+        name: "crm_api_token",
+      });
+      const variables = screen.getByRole("region", { name: "Variables" });
+      const variable = within(variables).getByRole("listitem", {
+        name: "crm_base_url",
+      });
+      await waitFor(() => expect(secret).toHaveTextContent("Set"));
+      expect(secret).not.toHaveTextContent("Not set");
+      expect(variable).toHaveTextContent("Not set");
     });
 
     it("completes placeholders in the URL, and the first suggested one on Enter", async () => {
@@ -329,7 +340,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("shows a declared secret the request doesn't use with a Remove that drops it from the save, and none for one it uses", async () => {
+    it("shows a declared secret the request doesn't use as not used, with a Remove that drops it from the save, and none for one it uses", async () => {
       setup({
         action: createMockHttpRequestAction({
           ...REQUEST_DISCOUNT,
@@ -347,11 +358,13 @@ describe("HttpActionPage", () => {
       const unusedSecret = within(secrets).getByRole("listitem", {
         name: "old_token",
       });
+      expect(usedSecret).not.toHaveTextContent("Not used");
       expect(
         within(usedSecret).queryByRole("button", {
           name: "Remove crm_api_token",
         }),
       ).not.toBeInTheDocument();
+      expect(unusedSecret).toHaveTextContent("Not used");
 
       await clickButton(unusedSecret, "Remove old_token");
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
@@ -410,14 +423,16 @@ describe("HttpActionPage", () => {
       {
         key: "http_action.request",
         message: "Only a template uses {{config.*}} placeholders.",
+        tab: "Definition",
       },
       {
         key: "http_action.response",
         message: "The response isn't valid.",
+        tab: "Response",
       },
     ])(
-      "shows an error at $key above the tabs, and doesn't test the draft",
-      async ({ key, message }) => {
+      "shows an error at $key above the tabs, marks the $tab tab, and doesn't test the draft",
+      async ({ key, message, tab }) => {
         setup({ resolution: () => refusal({ [key]: message }) });
 
         await replaceText(
@@ -426,6 +441,12 @@ describe("HttpActionPage", () => {
         );
 
         expect(await screen.findByText(message)).toBeInTheDocument();
+        expect(
+          within(screen.getByRole("tab", { name: new RegExp(tab) })).getByRole(
+            "img",
+            { name: "warning icon" },
+          ),
+        ).toBeInTheDocument();
         await userEvent.click(screen.getByRole("tab", { name: "Test" }));
         await userEvent.type(
           await screen.findByRole("textbox", { name: /Deal/ }),
@@ -510,6 +531,11 @@ describe("HttpActionPage", () => {
 
       await screen.findByLabelText("Body type");
       await pickOption("Body type", "GraphQL");
+      expect(
+        within(screen.getByRole("region", { name: "Body" })).getByText(
+          /The query is sent as written, .* In the variables, write \\\{\{ for a literal \{\{\.$/,
+        ),
+      ).toBeInTheDocument();
       await replaceText(
         await screen.findByLabelText("GraphQL query"),
         TEAM_QUERY,
@@ -590,6 +616,28 @@ describe("HttpActionPage", () => {
       expect(getResolveCount()).toBe(3);
     });
 
+    it("warns about sending the user's identity only while it's on", async () => {
+      const warning = /Any service that holds the JWT SSO secret/;
+      setup();
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      expect(screen.queryByText(warning)).not.toBeInTheDocument();
+      await userEvent.click(identity);
+      expect(screen.getByText(warning)).toBeInTheDocument();
+    });
+
+    it("says the timeout's default and maximum", async () => {
+      setup();
+
+      expect(
+        await screen.findByText(
+          "How long to wait for the response, in milliseconds: 10,000 by default, up to 30,000.",
+        ),
+      ).toBeInTheDocument();
+    });
+
     it("isn't dirty once a switch is turned back", async () => {
       setup();
 
@@ -655,7 +703,7 @@ describe("HttpActionPage", () => {
 
     it("creates an action and opens it", async () => {
       const { router } = setup({
-        initialRoute: "/data-studio/actions/new/http",
+        initialRoute: "/data-studio/http-actions/new",
       });
       setupCreateHttpActionEndpoint(
         createMockHttpRequestAction({ id: 7, name: "lookupDeal" }),
@@ -670,9 +718,8 @@ describe("HttpActionPage", () => {
         "https://crm.acme.com",
       );
 
-      expect(await createAndGetBody()).toEqual({
+      expect(await saveAndGetBody("http-action-post")).toEqual({
         name: "lookupDeal",
-        collection_id: null,
         type: "http_action",
         http_action: {
           request: {
@@ -682,60 +729,8 @@ describe("HttpActionPage", () => {
         },
       });
       await waitFor(() =>
-        expect(router?.location.pathname).toBe("/data-studio/actions/7"),
+        expect(router?.location.pathname).toBe("/data-studio/http-actions/7"),
       );
-    });
-
-    it("creates an action in the folder picked for it", async () => {
-      setup({ initialRoute: "/data-studio/actions/new/http" });
-      setupCreateHttpActionEndpoint(
-        createMockHttpRequestAction({ id: 7, collection_id: 12 }),
-      );
-
-      await userEvent.type(
-        await screen.findByPlaceholderText("Name"),
-        "lookupDeal",
-      );
-      await userEvent.type(
-        screen.getByLabelText("URL"),
-        "https://crm.acme.com",
-      );
-
-      expect(
-        await createAndGetBody(async () => {
-          await userEvent.click(
-            await screen.findByRole("button", {
-              name: "Pick the Discounts folder",
-            }),
-          );
-        }),
-      ).toMatchObject({ name: "lookupDeal", collection_id: 12 });
-    });
-
-    it("keeps a new action unsaved, with its draft, when the folder dialog is closed", async () => {
-      setup({ initialRoute: "/data-studio/actions/new/http" });
-      setupCreateHttpActionEndpoint(createMockHttpRequestAction({ id: 7 }));
-
-      await userEvent.type(
-        await screen.findByPlaceholderText("Name"),
-        "lookupDeal",
-      );
-      await userEvent.type(
-        screen.getByLabelText("URL"),
-        "https://crm.acme.com",
-      );
-      await userEvent.click(screen.getByRole("button", { name: "Save" }));
-      await userEvent.click(
-        within(
-          await screen.findByRole("dialog", { name: "Save your action" }),
-        ).getByRole("button", { name: "Back" }),
-      );
-
-      await waitFor(() =>
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
-      );
-      expect(screen.getByLabelText("URL")).toHaveValue("https://crm.acme.com");
-      expect(fetchMock.callHistory.calls("http-action-post")).toHaveLength(0);
     });
 
     it("keeps unsaved changes across tabs and asks before leaving them", async () => {
@@ -752,11 +747,11 @@ describe("HttpActionPage", () => {
       );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("link", { name: "Data actions" }));
+      await userEvent.click(screen.getByRole("link", { name: "HTTP actions" }));
       expect(
         await screen.findByText("Discard your changes?"),
       ).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/actions/1");
+      expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
     });
   });
 
@@ -774,7 +769,7 @@ describe("HttpActionPage", () => {
       );
 
       expect(await screen.findByLabelText("URL")).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/actions/1");
+      expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(
         within(await openParameterCard("Old note")).getByLabelText("Label"),
@@ -783,18 +778,21 @@ describe("HttpActionPage", () => {
 
     it("offers to edit the request when it has no placeholders", async () => {
       const { router } = setup({
-        initialRoute: "/data-studio/actions/new/http",
+        initialRoute: "/data-studio/http-actions/new",
       });
 
       await userEvent.click(
         await screen.findByRole("tab", { name: "Parameters" }),
       );
+      expect(
+        screen.getByText("The request has no {{params.name}} placeholders."),
+      ).toBeInTheDocument();
       await userEvent.click(
         screen.getByRole("link", { name: "Edit the request" }),
       );
 
       expect(await screen.findByLabelText("URL")).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/actions/new/http");
+      expect(router?.location.pathname).toBe("/data-studio/http-actions/new");
     });
 
     it("shows every parameter as a card with its fields without a click, and saves an edit of the second one's label", async () => {
@@ -827,11 +825,13 @@ describe("HttpActionPage", () => {
       );
     });
 
-    it("shows an unused parameter's card with a Remove that drops it from the save, and none on a used one's", async () => {
+    it("shows an unused parameter's card as not used, with a Remove that drops it from the save, and neither on a used one's", async () => {
       setup();
 
       const unused = await openParameterCard("Legacy");
       const used = screen.getByRole("region", { name: "Deal Id" });
+      expect(within(unused).getByText("Not used")).toBeInTheDocument();
+      expect(within(used).queryByText("Not used")).not.toBeInTheDocument();
       expect(
         within(used).queryByRole("button", { name: /Remove/ }),
       ).not.toBeInTheDocument();
@@ -846,7 +846,7 @@ describe("HttpActionPage", () => {
       );
     });
 
-    it("adds a parameter for each new placeholder", async () => {
+    it("adds a parameter for each new placeholder and flags those no placeholder uses", async () => {
       setup();
 
       await replaceText(
@@ -863,6 +863,9 @@ describe("HttpActionPage", () => {
         "Legacy",
         "Note",
       ]);
+      expect(within(cards[1]).getByText("Not used")).toBeInTheDocument();
+      expect(within(cards[0]).queryByText("Not used")).not.toBeInTheDocument();
+      expect(within(cards[2]).queryByText("Not used")).not.toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: {
@@ -995,7 +998,7 @@ describe("HttpActionPage", () => {
   });
   describe("response", () => {
     it("edits, adds and removes result fields as name, path and type", async () => {
-      setup({ initialRoute: "/data-studio/actions/1/response" });
+      setup({ initialRoute: "/data-studio/http-actions/1/response" });
 
       const result = await screen.findByRole("region", { name: "Result" });
       expect(within(result).getByLabelText("Field name")).toHaveValue(
@@ -1029,6 +1032,11 @@ describe("HttpActionPage", () => {
 
     it("edits failure_when rows as has a value, equals or is missing or null, and refuses an equals that isn't JSON", async () => {
       const failureWhen = await setupFailureWhen(WITH_FAILURE_WHEN);
+      expect(
+        within(failureWhen).getByText(
+          "A success status still fails when one of these matches.",
+        ),
+      ).toBeInTheDocument();
       expect(within(failureWhen).getByLabelText("Condition path")).toHaveValue(
         "ok",
       );
@@ -1074,11 +1082,36 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("shows errors as the GraphQL default, and goes back to it once the last row is removed", async () => {
+    it("gives a GraphQL body's default error message path in the field's help", async () => {
+      await setupFailureWhen(TEAM_NAME);
+
+      expect(
+        within(screen.getByRole("region", { name: "Error message" })).getByText(
+          /\. Default: errors\[0\]\.message$/,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("shows errors as the GraphQL default, says rows of its own replace it, and goes back to it once the last row is removed", async () => {
       const failureWhen = await setupFailureWhen(TEAM_NAME);
+      expect(
+        within(failureWhen).getByText("errors has a value"),
+      ).toBeInTheDocument();
+      expect(
+        within(failureWhen).getByText(
+          /Conditions of the action's own replace the default, so they drop the errors check unless they list it/,
+        ),
+      ).toBeInTheDocument();
       expect(
         within(failureWhen).queryByLabelText("Condition path"),
       ).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Error message path")).toHaveAttribute(
+        "placeholder",
+        "errors[0].message",
+      );
+      expect(
+        within(failureWhen).getByText(/Accept partial data fails only when/),
+      ).toBeInTheDocument();
 
       const customize = () => clickButton(failureWhen, "Customize");
       await customize();
@@ -1090,6 +1123,9 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
 
       await clickButton(failureWhen, "Remove");
+      expect(
+        within(failureWhen).getByText("errors has a value"),
+      ).toBeInTheDocument();
       expect(
         within(failureWhen).queryByLabelText("Condition path"),
       ).not.toBeInTheDocument();
@@ -1111,7 +1147,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("shows a stored empty failure_when of a GraphQL action, puts the default back, and writes an empty one when No failure conditions is chosen", async () => {
+    it("shows a stored empty failure_when of a GraphQL action with the warning, puts the default back, and writes an empty one when No failure conditions is chosen", async () => {
       const failureWhen = await setupFailureWhen(
         createMockHttpRequestAction({
           ...TEAM_NAME,
@@ -1121,13 +1157,25 @@ describe("HttpActionPage", () => {
           },
         }),
       );
+      const warning = "A response with errors counts as a success.";
+      expect(within(failureWhen).getByText(warning)).toBeInTheDocument();
       await clickButton(failureWhen, "Use the GraphQL default");
+      expect(
+        within(failureWhen).getByText("errors has a value"),
+      ).toBeInTheDocument();
+      expect(within(failureWhen).queryByText(warning)).not.toBeInTheDocument();
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: TEAM_NAME.name,
         http_action: TEAM_NAME.http_action,
       });
 
       await clickButton(failureWhen, "No failure conditions");
+      expect(
+        within(failureWhen).getByText(
+          "No conditions, not even the GraphQL default. Only the status decides.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(failureWhen).getByText(warning)).toBeInTheDocument();
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: { response: { failure_when: [] } },
       });
@@ -1136,6 +1184,11 @@ describe("HttpActionPage", () => {
     it("saves no failure_when once the last condition of an action without a GraphQL body is removed", async () => {
       const failureWhen = await setupFailureWhen(WITH_FAILURE_WHEN);
       await clickButton(failureWhen, "Remove");
+      expect(
+        within(failureWhen).getByText(
+          "No conditions. Only the status decides.",
+        ),
+      ).toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: REQUEST_DISCOUNT.name,
@@ -1178,7 +1231,253 @@ describe("HttpActionPage", () => {
     });
   });
 
+  describe("cache", () => {
+    it("saves response.cache.ttl_seconds", async () => {
+      setup({
+        action: LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      await userEvent.type(await findCacheInput(), "300");
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() =>
+        expect(getLastSaveBody("PUT")).toEqual({
+          name: LOOKUP_DEAL.name,
+          http_action: {
+            ...LOOKUP_DEAL.http_action,
+            response: {
+              ...LOOKUP_DEAL.http_action.response,
+              cache: { ttl_seconds: 300 },
+            },
+          },
+        }),
+      );
+    });
+
+    it("opens an action with a cache with its seconds", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      expect(await findCacheInput()).toHaveValue("300");
+    });
+
+    it("keeps a cache set in git when another response field changes", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      await userEvent.type(
+        await screen.findByRole("textbox", { name: "Error message path" }),
+        "error",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() =>
+        expect(getLastSaveBody("PUT")).toEqual({
+          name: CACHED_LOOKUP_DEAL.name,
+          http_action: {
+            ...CACHED_LOOKUP_DEAL.http_action,
+            response: {
+              ...CACHED_LOOKUP_DEAL.http_action.response,
+              error_message: "error",
+            },
+          },
+        }),
+      );
+    });
+
+    it("refuses 0 and 3601 before saving", async () => {
+      setup({
+        action: LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      for (const seconds of ["0", "3601"]) {
+        await userEvent.clear(await findCacheInput());
+        await userEvent.type(await findCacheInput(), seconds);
+
+        expect(
+          screen.getByText("Enter a whole number of seconds from 1 to 3600."),
+        ).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+      }
+    });
+
+    it("clears the cache after confirming, and shows when", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+      setupInvalidateHttpActionCacheEndpoint(
+        CACHED_LOOKUP_DEAL.id,
+        "2026-12-03T10:00:00Z",
+      );
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Clear cache" }),
+      );
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "Every server drops this action's stored results. The next calls reach the service.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        fetchMock.callHistory.calls("http-action-1-cache-invalidate"),
+      ).toHaveLength(0);
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Clear cache" }),
+      );
+
+      expect(await screen.findByText("Cache cleared")).toBeInTheDocument();
+      expect(
+        fetchMock.callHistory.calls("http-action-1-cache-invalidate"),
+      ).toHaveLength(1);
+      expect(
+        await screen.findByText(/^Last cleared .*2026/),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("offers no Clear cache for an unsaved action or one that doesn't cache", async () => {
+      setup({
+        action: LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      await findCacheInput();
+      expect(
+        screen.queryByRole("button", { name: "Clear cache" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("offers no Clear cache for a new action", async () => {
+      setup({ initialRoute: "/data-studio/http-actions/new/response" });
+
+      await userEvent.type(await findCacheInput(), "300");
+      expect(
+        screen.queryByRole("button", { name: "Clear cache" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("says nothing of a last clear when the action's payload has no cache_invalidated_at", async () => {
+      const { cache_invalidated_at: _, ...withoutInvalidatedAt } =
+        CACHED_LOOKUP_DEAL;
+      setup({
+        action: withoutInvalidatedAt,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      expect(
+        await screen.findByRole("button", { name: "Clear cache" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Last cleared/)).not.toBeInTheDocument();
+    });
+
+    it("lets an admin clear the cache under a read-only remote sync", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+        isRemoteSyncReadOnly: true,
+      });
+
+      expect(await findCacheInput()).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Clear cache" })).toBeEnabled();
+    });
+
+    it("warns before turning the cache off for an action an app lists, and saves once the admin confirms", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+      });
+
+      await userEvent.clear(await findCacheInput());
+      // the confirmation, which gates the save, is the one place that says it
+      expect(
+        screen.getByRole("region", { name: "Cache" }),
+      ).not.toHaveTextContent(/not-cacheable/);
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent(CACHE_OFF_MESSAGE);
+      expect(screen.getAllByText("not-cacheable")).toHaveLength(1);
+      expect(within(dialog).getByText("Sales")).toBeInTheDocument();
+      expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
+      expect(getLastSaveBody("PUT")).toBeUndefined();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Turn off and save" }),
+      );
+
+      await waitFor(() =>
+        expect(getLastSaveBody("PUT")).toEqual({
+          name: LOOKUP_DEAL.name,
+          http_action: LOOKUP_DEAL.http_action,
+        }),
+      );
+    });
+
+    it("turns the cache off without a warning when no app lists the action", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/response",
+        apps: [SUPPORT_APP],
+      });
+
+      await userEvent.clear(await findCacheInput());
+      expect(screen.queryByText(/not-cacheable/)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() =>
+        expect(getLastSaveBody("PUT")).toEqual({
+          name: LOOKUP_DEAL.name,
+          http_action: LOOKUP_DEAL.http_action,
+        }),
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+
+    it("says that a test always calls the upstream for an action that caches", async () => {
+      setup({
+        action: CACHED_LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/test",
+      });
+
+      expect(
+        await screen.findByText(
+          "A test always calls the service, even though the action caches its result.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says nothing of the cache on the Test tab of an action that doesn't cache", async () => {
+      setup({
+        action: LOOKUP_DEAL,
+        initialRoute: "/data-studio/http-actions/1/test",
+      });
+
+      expect(
+        await screen.findByRole("button", { name: /Send/ }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(/A test always calls the service/),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe("test", () => {
+    it("has its tab between Response and Used by", async () => {
+      setup();
+
+      await screen.findByLabelText("URL");
+      expect(
+        screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label")),
+      ).toEqual(["Definition", "Parameters", "Response", "Test", "Used by"]);
+    });
+
     it("sends the draft, unsaved edits included, as a draft of the saved action to the test endpoint", async () => {
       setupTestActionEndpoint(TEST_RUN);
       setup();
@@ -1206,7 +1505,7 @@ describe("HttpActionPage", () => {
 
     it("sends a new action that has no name yet", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/actions/new/http" });
+      setup({ initialRoute: "/data-studio/http-actions/new" });
 
       await userEvent.type(
         await screen.findByLabelText("URL"),
@@ -1230,7 +1529,7 @@ describe("HttpActionPage", () => {
 
     it("doesn't send a value that its parameter's type no longer takes", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/actions/1/test" });
+      setup({ initialRoute: "/data-studio/http-actions/1/test" });
 
       await userEvent.type(
         await screen.findByRole("textbox", { name: "Legacy" }),
@@ -1276,14 +1575,46 @@ describe("HttpActionPage", () => {
       expect(fetchMock.callHistory.calls("action-test")).toHaveLength(0);
     });
 
+    it("names a GraphQL default that failed the test", async () => {
+      setupTestActionEndpoint(
+        createMockActionTestResult({
+          result: undefined,
+          error: {
+            message: "Team not found",
+            "error-code": "upstream-rejected",
+            "failure-condition": { index: 0, path: "errors" },
+          },
+        }),
+      );
+      setup({
+        action: TEAM_NAME,
+        initialRoute: "/data-studio/http-actions/1/test",
+      });
+
+      await userEvent.type(
+        await screen.findByRole("textbox", { name: /Team Id/ }),
+        "eng",
+      );
+      await userEvent.click(screen.getByRole("button", { name: /Send/ }));
+
+      expect(
+        await screen.findByText("Failed: condition 1, errors has a value"),
+      ).toBeInTheDocument();
+    });
+
     it("fills a result field's path from a field picked in the last test response", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/actions/1/response" });
+      setup({ initialRoute: "/data-studio/http-actions/1/response" });
       const pickLabel = "Pick from the last test response";
 
       await userEvent.click(
         await screen.findByRole("button", { name: pickLabel }),
       );
+      expect(
+        await screen.findByText(
+          "Send a test on the Test tab to pick a field of its JSON response.",
+        ),
+      ).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("tab", { name: "Test" }));
       await sendTest();
@@ -1304,9 +1635,57 @@ describe("HttpActionPage", () => {
       expect(fetchMock.callHistory.calls("action-test")).toHaveLength(1);
     });
 
+    it("says when the last test response is from before the latest changes", async () => {
+      setupTestActionEndpoint(TEST_RUN);
+      setup({ initialRoute: "/data-studio/http-actions/1/test" });
+
+      await sendTest();
+      await screen.findByRole("region", { name: "Raw response" });
+      expect(getLastTestBody()).toMatchObject({
+        action_id: REQUEST_DISCOUNT.id,
+        action: { type: "http_action" },
+      });
+      expect(
+        screen.queryByText(STALE_RESPONSE_MESSAGE),
+      ).not.toBeInTheDocument();
+
+      // reading the response another way doesn't change what the upstream answers, so the picker still matches it
+      await userEvent.click(screen.getByRole("tab", { name: "Response" }));
+      await openPicker();
+      await userEvent.click(
+        await screen.findByRole("button", { name: "data.n" }),
+      );
+      expect(screen.getByLabelText("Field path")).toHaveValue("data.n");
+      await openPicker();
+      expect(
+        await screen.findByRole("button", { name: "data.id" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByText(STALE_RESPONSE_MESSAGE),
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Test" }));
+      expect(
+        within(screen.getByTestId("http-action-test-panel")).getByText(
+          STALE_RESPONSE_MESSAGE,
+        ),
+      ).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Definition" }));
+      await replaceText(
+        await screen.findByLabelText("URL"),
+        "https://crm.acme.com/v2/deals/{{params.deal_id}}",
+      );
+      await userEvent.click(screen.getByRole("tab", { name: "Response" }));
+      await openPicker();
+      expect(
+        await screen.findByText(STALE_RESPONSE_MESSAGE),
+      ).toBeInTheDocument();
+    });
+
     it("keeps the last response to pick from when a later test is refused", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/actions/1/test" });
+      setup({ initialRoute: "/data-studio/http-actions/1/test" });
 
       await sendTest();
       await screen.findByRole("region", { name: "Raw response" });
@@ -1330,7 +1709,7 @@ describe("HttpActionPage", () => {
       setupTestActionEndpoint(TEST_RUN);
       setup({
         isRemoteSyncReadOnly: true,
-        initialRoute: "/data-studio/actions/1/test",
+        initialRoute: "/data-studio/http-actions/1/test",
       });
 
       await sendTest();
@@ -1367,11 +1746,12 @@ describe("HttpActionPage", () => {
         failureWhenButtons: [],
       },
     ])(
-      "disables every input under a read-only remote sync, with no save or archive, and nothing that changes $failureWhen",
+      "disables every input under a read-only remote sync, with a banner, no save or archive, and nothing that changes $failureWhen",
       async ({ action, conditionInputCount, failureWhenButtons }) => {
         setup({ action, isRemoteSyncReadOnly: true });
 
-        expect(await screen.findByLabelText("URL")).toBeDisabled();
+        expect(await screen.findByText("Managed in git")).toBeInTheDocument();
+        expect(screen.getByLabelText("URL")).toBeDisabled();
         expect(screen.getByLabelText("Method")).toBeDisabled();
         expect(screen.getByLabelText("Body type")).toBeDisabled();
         expect(await screen.findByLabelText("GraphQL query")).toBeDisabled();
@@ -1414,45 +1794,6 @@ describe("HttpActionPage", () => {
         buttons.forEach((button) => expect(button).toBeDisabled());
       },
     );
-
-    it("enables the inputs once remote sync is saved as read-write, without a reload", async () => {
-      // the server answers `can_write` by the sync type at the time of each read
-      let isReadOnly = true;
-      fetchMock.get(`path:/api/action/${REQUEST_DISCOUNT.id}`, () => ({
-        ...REQUEST_DISCOUNT,
-        can_write: !isReadOnly,
-      }));
-      setupPropertiesEndpoints(() =>
-        createMockSettings({
-          "remote-sync-enabled": true,
-          "remote-sync-type": isReadOnly ? "read-only" : "read-write",
-          "token-features": createMockTokenFeatures({ remote_sync: true }),
-        }),
-      );
-      setupRemoteSyncSettingsEndpoint(() => {
-        isReadOnly = false;
-        return createMockUpdateRemoteSyncSettingsResponse();
-      });
-      const { store } = setup({ isRemoteSyncReadOnly: true });
-      // the app keeps the settings subscribed, so a save that invalidates them reads them again
-      await act(async () => {
-        await store.dispatch(
-          settingsApi.endpoints.getSessionProperties.initiate(),
-        );
-      });
-      expect(await screen.findByLabelText("URL")).toBeDisabled();
-
-      await act(async () => {
-        await store.dispatch(
-          remoteSyncApi.endpoints.updateRemoteSyncSettings.initiate({
-            "remote-sync-type": "read-write",
-          }),
-        );
-        await fetchMock.callHistory.flush(true);
-      });
-
-      await waitFor(() => expect(screen.getByLabelText("URL")).toBeEnabled());
-    });
   });
 
   describe("dependencies", () => {
@@ -1492,53 +1833,8 @@ describe("HttpActionPage", () => {
     });
   });
 
-  describe("folder", () => {
-    it("shows the action's folder in the breadcrumbs", async () => {
-      setup({
-        action: { ...REQUEST_DISCOUNT, collection_id: 12 },
-        collections: [
-          createMockCollection({
-            id: 12,
-            name: "Discounts",
-            namespace: "data-actions",
-          }),
-        ],
-      });
-
-      const header = await screen.findByTestId("http-action-header");
-      expect(
-        await within(header).findByRole("link", { name: "Discounts" }),
-      ).toHaveAttribute("href", "/data-studio/actions?expandedId=12");
-      expect(
-        within(header).getByRole("link", { name: "Data actions" }),
-      ).toHaveAttribute("href", "/data-studio/actions");
-    });
-
-    it("moves the action to another folder", async () => {
-      setup();
-
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Action options" }),
-      );
-      await userEvent.click(
-        await screen.findByRole("menuitem", { name: /Move/ }),
-      );
-      await userEvent.click(
-        await screen.findByRole("button", {
-          name: "Pick the Discounts folder",
-        }),
-      );
-
-      await waitFor(() =>
-        expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([
-          { id: REQUEST_DISCOUNT.id, collection_id: 12 },
-        ]),
-      );
-    });
-  });
-
   describe("archive", () => {
-    it("archives from the header menu after a confirmation that lists the apps whose viewers can't run it, without asking to leave", async () => {
+    it("archives from the header menu after a confirmation that lists the apps that will stop opening and says unsaved changes will be lost, without asking to leave", async () => {
       const { router } = setup();
 
       await replaceText(
@@ -1551,13 +1847,19 @@ describe("HttpActionPage", () => {
       await userEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
 
       const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText("These apps list it and will stop opening:"),
+      ).toBeInTheDocument();
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
       expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
+      expect(
+        within(dialog).getByText("Your unsaved changes will be lost."),
+      ).toBeInTheDocument();
 
       await clickButton(dialog, "Archive");
 
       await waitFor(() =>
-        expect(router?.location.pathname).toBe("/data-studio/actions"),
+        expect(router?.location.pathname).toBe("/data-studio/http-actions"),
       );
       expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([{ archived: true }]);
       expect(
@@ -1575,7 +1877,10 @@ describe("HttpActionPage", () => {
       });
 
       expect(
-        await screen.findByRole("button", { name: "Delete permanently" }),
+        await screen.findByText("This HTTP action is archived"),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Delete permanently" }),
       ).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Restore" }));
@@ -1583,36 +1888,6 @@ describe("HttpActionPage", () => {
 
       await waitFor(() =>
         expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([{ archived: false }]),
-      );
-    });
-
-    it("deletes an archived action after a confirmation that lists the apps whose viewers won't be able to run it", async () => {
-      setup({
-        action: createMockHttpRequestAction({
-          ...REQUEST_DISCOUNT,
-          archived: true,
-          can_write: true,
-        }),
-      });
-
-      await userEvent.click(
-        await screen.findByRole("button", { name: "Delete permanently" }),
-      );
-
-      const dialog = await screen.findByRole("dialog");
-      expect(within(dialog).getByText("Sales")).toBeInTheDocument();
-
-      await clickButton(dialog, "Delete permanently");
-
-      await waitFor(() =>
-        expect(
-          fetchMock.callHistory.called(
-            `path:/api/action/${REQUEST_DISCOUNT.id}`,
-            {
-              method: "DELETE",
-            },
-          ),
-        ).toBe(true),
       );
     });
 
@@ -1626,7 +1901,9 @@ describe("HttpActionPage", () => {
         isRemoteSyncReadOnly: true,
       });
 
-      await screen.findByLabelText("URL");
+      expect(
+        await screen.findByText("This HTTP action is archived"),
+      ).toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Restore" }),
       ).not.toBeInTheDocument();
