@@ -2,10 +2,7 @@
   "`/api/ee/http-action/` endpoints, and the data apps feature's side of `POST /api/action/:id/execute` for an HTTP
   action."
   (:require
-   [clojure.string :as str]
-   [metabase-enterprise.http-actions.execute :as execute]
-   [metabase-enterprise.http-actions.limits :as limits]
-   [metabase-enterprise.http-actions.resolve :as resolve]
+   [metabase-enterprise.http-actions.impl :as impl]
    [metabase-enterprise.http-actions.schema :as http-actions.schema]
    [metabase.actions.core :as actions]
    [metabase.actions.schema :as actions.schema]
@@ -14,16 +11,39 @@
    [metabase.api.macros :as api.macros]
    [metabase.api.routes.common :refer [+auth]]
    [metabase.data-apps.core :as data-apps]
+   [metabase.global-system.system :as system]
    [metabase.premium-features.core :refer [defenterprise]]
-   [metabase.serialization.core :as serialization]
-   [metabase.util :as u]
-   [metabase.util.api-error :as api-error]
    [metabase.util.i18n :refer [tru]]
-   [metabase.util.malli.schema :as ms])
+   [metabase.util.throttle :as u.throttle]
+   [throttle.core :as throttle])
   (:import
    (clojure.lang ExceptionInfo)))
 
 (set! *warn-on-reflection* true)
+
+(defn new-http-action-throttle
+  "A throttle of at most 60 calls of HTTP actions per user in any minute, as each can hold a request thread for up to
+  its timeout."
+  []
+  (throttle/make-throttler :user-id :attempts-threshold 60 :attempt-ttl-ms 60000))
+
+(def ^:private http-action-throttle
+  (system/mutable-component-handle ::http-action-throttle new-http-action-throttle))
+
+(defn http-action-throttle-handle
+  "The [[metabase.global-system.mutable-component/MutableComponentHandle]] for the throttle on calls of HTTP actions, a
+  [[new-http-action-throttle]]."
+  []
+  http-action-throttle)
+
+(defn- check-http-action-admin-request
+  "Throws a 403 unless the current user is a superuser and `request` isn't a data app's, whose code would see what an
+  admin-only HTTP action endpoint answers, and a 402 without the feature HTTP actions need."
+  [request]
+  (api/check-superuser)
+  (when (data-apps/data-app-request? request)
+    (api/throw-403))
+  (actions/check-enabled))
 
 (defn- track-http-action-executed!
   "Send the Snowplow event of a run of the HTTP `action`, saved or a draft, under the grant `http-grant`, which is its
@@ -35,35 +55,29 @@
                                    :type   (keyword (:type action))}
                             (:id action) (assoc :action_id (:id action)))))
 
-(defn- retry-after-response
-  "The error response to `e`, an error of an HTTP action's call that says when to retry, with that as its `Retry-After`
-  header, as the API's error handling would answer `e` otherwise."
-  [^ExceptionInfo e]
-  (let [{:keys [status-code retry-after] :as data} (ex-data e)]
-    {:status  status-code
-     :headers {"Retry-After" (str retry-after)}
-     :body    (merge {:message (ex-message e)} (api-error/response-data data))}))
-
 (defenterprise execute-http-action!
-  "Run the HTTP `action` with `parameters` under the grant a data app's `request` gives, in place of the read check,
-  which only admins pass. The grant is checked before the archived 404. A call over [[limits/check-call!]] gets a 429
-  with a `Retry-After` header."
+  "Run the HTTP `action`, archived or not, which `request` names by `action-id`, its id or entity id, with `parameters`
+  under the grant a data app's `request` gives, in place of the read check, since only admins read HTTP actions. A
+  user who calls more often than [[http-action-throttle]] allows gets a 429 `too-many-requests` with a `Retry-After`
+  header."
   :feature :data-apps
-  [request action parameters]
-  (let [grant             (data-apps/http-action-grant request action)
-        _                 (api/check-404 (not (:archived action)))
-        client-request-id (get-in request [:headers "x-metabase-request-id"])]
-    (try
-      (limits/check-call!)
-      (track-http-action-executed! action (:http-grant grant))
-      ;; a Ring response, as the result's fields come from the upstream: returned as they are, `status`, `body` and
-      ;; `headers` fields would make the response
-      {:status 200
-       :body   (actions/execute-action! action parameters (assoc grant :client-request-id client-request-id))}
-      (catch ExceptionInfo e
-        (if (:retry-after (ex-data e))
-          (retry-after-response e)
-          (throw e))))))
+  [request action action-id parameters]
+  (actions/check-enabled)
+  (let [grant     (data-apps/http-action-grant request action action-id)
+        _         (api/check-404 (not (:archived action)))
+        throttled (try
+                    (throttle/check @http-action-throttle api/*current-user-id*)
+                    nil
+                    (catch ExceptionInfo e
+                      e))]
+    (if throttled
+      (u.throttle/throttle-response throttled {:message (ex-message throttled) :error-code "too-many-requests"})
+      (let [client-request-id (get-in request [:headers "x-metabase-request-id"])]
+        (track-http-action-executed! action (:http-grant grant))
+        ;; a Ring response, as the result's fields come from the upstream: returned as they are, `status`, `body` and
+        ;; `headers` fields would make the response
+        {:status 200
+         :body   (actions/execute-action! action parameters (assoc grant :client-request-id client-request-id))}))))
 
 (api.macros/defendpoint :post "/test" :- [:map {:closed                  true
                                                 :openapi/response-schema ::http-actions.schema/http-action.test-run}
@@ -78,8 +92,9 @@
    :- [:map {:closed true}
        [:action_id  {:optional true} [:maybe ::actions.schema/id]]
        [:action     {:optional true} [:maybe ::http-actions.schema/http-action.draft]]
-       [:parameters {:optional true} [:maybe ::actions.schema/execute-parameter-values]]]]
-  (api/check-superuser)
+       [:parameters {:optional true} [:maybe ::actions.schema/execute-parameter-values]]]
+   request]
+  (check-http-action-admin-request request)
   (api/check-400 (= 1 (count (keep identity [action_id action]))) (tru "Give either action_id or action."))
   (let [action (if action_id
                  (api/check-404 (actions/select-action :id action_id :archived false))
@@ -89,68 +104,7 @@
     ;; a Ring response of its own, so that nothing of the upstream's answer, which the body holds, can be read as one
     {:status 200
      ;; the grant the superuser check above earns
-     :body   (execute/test-http-action! action (update-keys parameters name) {:http-grant :admin-test})}))
-
-(defn- parsed-file
-  "The entity of the HTTP action file whose text is `contents`, read as a pull reads it."
-  [contents]
-  (let [entity (try
-                 (serialization/parse-entity-yaml contents)
-                 (catch Exception e
-                   (throw (ex-info (tru "The file isn''t valid YAML: {0}" (ex-message e)) {:status-code 400} e))))]
-    (api/check-400 (and (map? entity) (actions/http-type? entity))
-                   (tru "The file isn''t an HTTP action: its type is neither http_action nor http_action_provider."))
-    entity))
-
-(defn- import-error
-  "`e`, thrown while an action file is read as a pull reads it, as a 400 when the file names a row the instance doesn't
-  have, such as its collection, on which the file's path depends."
-  [e]
-  (if (serialization/target-not-found? e)
-    (let [{:keys [model id]} (ex-data e)]
-      (ex-info (tru "{0} {1} isn''t on this instance yet. Import the repository with it first: the file''s path depends on it."
-                    (name model) (pr-str id))
-               {:status-code 400}
-               e))
-    e))
-
-(defn- action-file
-  "The `{:path :contents}` of the file of the HTTP action whose file text is `contents`, as an export writes it once a
-  pull reads `contents`. Throws a 400 for an action a save refuses, and for a key a pull would drop."
-  [contents]
-  (let [entity  (parsed-file contents)
-        dropped (remove (set (keys (serialization/external-entity :model/Action entity))) (keys entity))]
-    (api/check-400 (empty? dropped)
-                   (tru "An HTTP action file has no {0}." (str/join ", " (sort (map u/qualified-name dropped)))))
-    ;; a pull would give an action without one a new entity id each time, so its file would never match git
-    (api/check-400 (some? (:entity_id entity)) (tru "An HTTP action file needs an entity_id."))
-    (resolve/validate! entity false)
-    (try
-      (serialization/check-entity :model/Action (serialization/external-entity :model/Action entity))
-      (catch ExceptionInfo e
-        (throw (ex-info (ex-message e) {:status-code 400} e))))
-    ;; the import and export transforms of a pull and the export after it, without saving the row in between
-    (let [exported (first (try
-                            (serialization/export-batch :model/Action (serialization/import :model/Action [entity]))
-                            (catch ExceptionInfo e
-                              (throw (import-error e)))))]
-      (when (instance? Throwable exported)
-        (throw exported))
-      {:path     (first (serialization/entity-file-paths (serialization/file-namer) [exported]))
-       :contents (serialization/entity-yaml exported)})))
-
-(api.macros/defendpoint :post "/generate" :- [:map {:closed true}
-                                              [:path     ms/NonBlankString]
-                                              [:contents :string]]
-  "The file of the HTTP action whose file text is `contents`, as Metabase writes it: its `path` in the synced repository
-  and its `contents`, those an export writes once a pull reads `contents`, so remote sync finds it unchanged. It is
-  checked as a save checks it, and a key a pull would drop is refused. Nothing is saved. Superusers only."
-  [_route-params
-   _query-params
-   {:keys [contents]} :- [:map {:closed true}
-                          [:contents ms/NonBlankString]]]
-  (api/check-superuser)
-  (action-file contents))
+     :body   (impl/test-http-action! action (update-keys parameters name) {:http-grant :admin-test})}))
 
 (def routes
   "`/api/ee/http-action` routes."
