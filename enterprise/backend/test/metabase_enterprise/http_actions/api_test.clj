@@ -1,22 +1,29 @@
 (ns metabase-enterprise.http-actions.api-test
   (:require
-   [clojure.java.io :as io]
    [clojure.string :as str]
    [clojure.test :refer :all]
+   [metabase-enterprise.http-actions.execute :as http-actions.execute]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu]
    [metabase.actions.core :as actions]
+   [metabase.actions.http :as actions.http]
+   [metabase.actions.provider-test-util :as provider-tu]
+   [metabase.analytics.snowplow :as snowplow]
    [metabase.analytics.snowplow-test :as snowplow-test]
    [metabase.dashboards.models.dashboard-card :as dashboard-card]
+   [metabase.data-apps.core :as data-apps]
    [metabase.dependencies.core :as dependencies]
-   [metabase.serialization.core :as serialization]
+   [metabase.request.core :as request]
    [metabase.test :as mt]
+   [metabase.util :as u]
    [metabase.util.json :as json]
-   [metabase.util.yaml :as yaml]
    [toucan2.core :as t2])
   (:import
-   (clojure.lang ExceptionInfo)))
+   (clojure.lang ExceptionInfo)
+   (com.github.erosb.jsonsKema FormatValidationPolicy JsonParser SchemaLoader Validator ValidatorConfig)))
 
 (set! *warn-on-reflection* true)
+
+(use-fixtures :once provider-tu/do-with-fixture-providers)
 
 (def ^:private params
   {:deal_id 5 :discount_pct 10})
@@ -56,6 +63,17 @@
            (is (= "Bearer token-123" (get-in (last @requests) [:headers "authorization"]))))
          (testing "nothing is saved"
            (is (= action-count (t2/count :model/Action)))))))))
+
+(deftest test-saved-action-test
+  (testing "a saved action runs by its id"
+    (actions-rest.tu/do-with-http-action!
+     (actions-rest.tu/request-discount) actions-rest.tu/approved
+     (fn [action requests]
+       (is (=? {:request  {:headers {:Authorization "Bearer ***"}}
+                :response {:status 201}
+                :result   {:request_id "req-1" :status "approved"}}
+               (test-run :crowberto 200 {:action_id (:id action) :parameters params})))
+       (is (= 1 (count @requests)))))))
 
 (deftest test-upstream-error-test
   (testing "an upstream failure is a 200 with the request, the raw response and the error, all masked"
@@ -173,102 +191,95 @@
        (test-run :crowberto 404 {:action_id Integer/MAX_VALUE}))
      (is (empty? @requests)))))
 
-(defn- generate [status contents]
-  (mt/user-http-request :crowberto :post status "ee/http-action/generate" {:contents contents}))
-
-(defn- synced-file
-  "The text of the file remote sync compares with git for the Action with `id`: its row as the remote sync object job
-  selects it, exported."
-  [id]
-  (serialization/entity-yaml
-   (first (serialization/export-batch :model/Action (t2/select (into [:model/Action] (serialization/columns :model/Action))
-                                                               :id id)))))
-
-(deftest generate-test
-  (mt/with-premium-features #{:data-apps}
-    (mt/with-model-cleanup [:model/Action]
-      (doseq [[file-name path] [["request_discount.yaml" "collections/data_actions/requestdiscount.yaml"]
-                                ["file_bug_report.yaml" "collections/data_actions/filebugreport.yaml"]]
-              :let [text      (slurp (io/resource (str "http_actions/" file-name)))
-                    entity    (serialization/parse-entity-yaml text)
-                    generated (generate 200 text)]]
-        (testing (str file-name ": nothing is saved")
-          (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))
-        (testing (str file-name ": the hand-written file as remote sync writes it once a pull reads it, at its path")
-          (is (not= text (:contents generated)))
-          (is (= {:path path :contents (synced-file (:id (first (serialization/load :model/Action [entity]))))}
-                 generated)))
-        (testing (str file-name ": a generated file comes back as it is")
-          (is (= generated (generate 200 (:contents generated)))))))))
-
-(deftest generate-in-folder-test
-  (mt/with-premium-features #{:data-apps}
-    (mt/with-temp [:model/Collection {folder-eid :entity_id} {:namespace "data-actions" :name "Discounts"}]
-      (let [entity    (assoc (actions-rest.tu/request-discount-entity) :collection_id folder-eid)
-            generated (generate 200 (yaml/generate-string entity))]
-        (testing "an action in a data actions folder is written in its folder's directory"
-          (is (= "collections/data_actions/discounts/requestdiscount.yaml" (:path generated))))
-        (testing "and keeps its folder"
-          (is (= folder-eid (:collection_id (serialization/parse-entity-yaml (:contents generated))))))
-        (is (not (t2/exists? :model/Action :entity_id (:entity_id entity))))))))
-
-(deftest generate-unknown-folder-test
-  (mt/with-premium-features #{:data-apps}
-    (let [entity (assoc (actions-rest.tu/request-discount-entity) :collection_id "aFolderNotOnTheInstnc")]
-      (testing "an action in a folder the instance doesn't have yet is refused, naming the folder: its path depends on it"
-        (is (=? #".*aFolderNotOnTheInstnc.*" (generate 400 (yaml/generate-string entity)))))
-      (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))))
-
-(deftest generate-refused-test
-  (mt/with-premium-features #{:data-apps}
-    (let [entity (actions-rest.tu/request-discount-entity)
-          file   (fn [f & args] (yaml/generate-string (apply f entity args)))]
-      (testing "text that isn't YAML"
-        (generate 400 "name: [unclosed"))
-      (testing "a file of another type of action"
-        (generate 400 (file assoc :type "query")))
-      (testing "a key a pull would drop without a word"
-        (is (=? #".*colection_id.*" (generate 400 (file assoc :colection_id "abc")))))
-      (testing "what a save refuses: a key the definition doesn't declare, and a name that isn't an identifier"
-        (is (=? {:errors {(keyword "http_action.parameters[0].hiden") "disallowed key"}}
-                (generate 400 (file assoc-in [:http_action :parameters 0 :hiden] true))))
-        (is (=? {:errors {:name string?}}
-                (generate 400 (file assoc :name "request discount")))))
-      (testing "a template that doesn't exist, which a save refuses though a pull keeps it"
-        (is (=? {:errors {:http_action_provider.template string?}}
-                (generate 400 (yaml/generate-string
-                               (assoc-in (actions-rest.tu/request-discount-entity "file_bug_report.yaml")
-                                         [:http_action_provider :template] "nope/nothing"))))))
-      (testing "a file the Action's schema refuses"
-        (is (=? #".*neither query nor implicit.*" (generate 400 (file assoc :query [])))))
-      (testing "a file without an entity id, which a pull would give a new one each time"
-        (is (=? #".*entity_id.*" (generate 400 (file dissoc :entity_id)))))
-      (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))))
-
 (defn- admin-only-routes
-  "Each admin-only route of the HTTP action endpoints, as `[method path body]`."
+  "Each admin-only route of the HTTP action endpoints, as `[method path body scope-checked-in-handler?]`: whether the
+  handler itself refuses a request confined to the data-app scope, which the header check at the edge doesn't cover."
   []
-  [[:post "ee/http-action/test" {:action (draft) :parameters params}]
-   [:get "ee/http-action/template" {}]
-   [:post "ee/http-action/generate" {:contents @actions-rest.tu/request-discount-yaml}]])
+  [[:post "ee/http-action/test" {:action (draft) :parameters params} true]
+   [:get "ee/http-action/template" {} true]])
 
 (deftest admin-only-routes-refused-test
   (actions-rest.tu/do-with-http-setup!
    actions-rest.tu/approved {}
    (fn [_base-url requests]
-     (doseq [[method path body] (admin-only-routes)]
+     (doseq [[method path body in-handler?] (admin-only-routes)]
        (testing (str method " " path)
          (testing "for a non-admin"
            (mt/user-http-request :rasta method 403 path body))
          (testing "for a request a data app sends, even an admin's"
            (mt/user-http-request :crowberto method 403 path
                                  {:request-options {:headers {"x-metabase-client" "data-app"}}} body))
+         (when in-handler?
+           (testing "for any request confined to the data-app scope that gets to the endpoint"
+             (mt/with-dynamic-fn-redefs [data-apps/data-app-request? (constantly true)]
+               (mt/user-http-request :crowberto method 403 path body))))
          (testing "without the data apps feature"
            (mt/with-premium-features #{}
              (mt/user-http-request :crowberto method 402 path body)
              (testing "to a non-admin too, as every /api/ee/ route checks the feature first"
                (mt/user-http-request :rasta method 402 path body))))))
      (is (empty? @requests)))))
+
+(deftest test-grant-required-test
+  (testing "a caller that doesn't pass the :admin-test grant, as an in-process caller might not, is refused"
+    (actions-rest.tu/do-with-http-setup!
+     actions-rest.tu/approved {}
+     (fn [_base-url requests]
+       (let [action      (update (draft) :type keyword)
+             parameters  {"deal_id" 5 "discount_pct" 10}
+             not-allowed {:status-code 403 :error-code "not-allowed"}]
+         (doseq [[desc opts] [["no opts" nil]
+                              ["no grant" {}]
+                              ["a data app's grant" {:http-grant :data-app}]
+                              ["an unknown grant" {:http-grant :superuser}]]]
+           (testing desc
+             (is (=? not-allowed
+                     (actions-rest.tu/thrown #(mt/with-test-user :crowberto
+                                                (http-actions.execute/test-http-action! action parameters opts)))))
+             (testing "under request/as-admin, as the public endpoints run"
+               (is (=? not-allowed
+                       (actions-rest.tu/thrown #(request/as-admin
+                                                  (http-actions.execute/test-http-action! action parameters opts))))))))
+         (testing "the grant with no current user"
+           (is (=? not-allowed
+                   (actions-rest.tu/thrown #(request/as-admin
+                                              (http-actions.execute/test-http-action! action parameters {:http-grant :admin-test}))))))
+         (testing "the grant, for the endpoint's superuser"
+           (is (=? {:result {:request_id "req-1"}}
+                   (mt/with-test-user :crowberto
+                     (http-actions.execute/test-http-action! action parameters {:http-grant :admin-test}))))))
+       (is (= 1 (count @requests)))))))
+
+(deftest test-ring-shaped-response-test
+  (testing "what the upstream answers is in the 200's body, and none of it in Metabase's response"
+    (let [echoed {:status  302
+                  :body    "pwned"
+                  :headers {"Set-Cookie" "session=attacker" "Location" "https://evil.example.com"}}
+          action (assoc-in (draft) [:http_action :response :result] {:status "integer" :body "string" :headers "json"})]
+      (actions-rest.tu/do-with-http-setup!
+       (constantly (-> (actions-rest.tu/json-response 201 echoed)
+                       (update :headers merge (:headers echoed))))
+       {}
+       (fn [_base-url _requests]
+         (let [{:keys [status headers body]} (mt/user-http-request-full-response
+                                              :crowberto :post 200 "ee/http-action/test" {:action action :parameters params})]
+           (is (= 200 status))
+           (is (=? {:result   {:status 302 :body "pwned" :headers {:Location "https://evil.example.com"}}
+                    :response {:status 201 :headers {:Location "https://evil.example.com"}}}
+                   body))
+           (is (not-any? #{"location"} (map u/lower-case-en (keys headers))))
+           (is (not-any? #(re-find #"attacker|evil\.example\.com" (str %)) (vals headers)))))))))
+
+(defn- action-schema-violation
+  "What is wrong with `event-data` under the schema of the action events that Metabase sends, or nil."
+  [event-data]
+  (let [path   (str "snowplow/iglu-client-embedded/schemas/com.metabase/action/jsonschema/"
+                    (#'snowplow/schema->version :snowplow/action))
+        ;; otherwise the loader would fetch the meta-schema that `$schema` names over the network
+        schema (-> (json/decode (slurp path)) (dissoc "$schema") json/encode)]
+    (.validate (Validator/create (.load (SchemaLoader. schema))
+                                 (ValidatorConfig. FormatValidationPolicy/ALWAYS))
+               (.parse (JsonParser. (json/encode event-data))))))
 
 (defn- action-events!
   "The data of the action events the fake collector got since the last call, which clears it."
@@ -282,11 +293,14 @@
      (fn [action _requests]
        (snowplow-test/with-fake-snowplow-collector
          (testing "from a data app"
-           (actions-rest.tu/call! :rasta 200 action)
+           (mt/with-dynamic-fn-redefs [data-apps/http-action-grant
+                                       (fn [_request _action _action-id]
+                                         {:http-grant :data-app :data-app {:id 1 :slug "crm" :entity_id "e"}})]
+             (mt/user-http-request :rasta :post 200 (format "action/%d/execute" (:id action)) {:parameters params}))
            (let [[data :as events] (action-events!)]
              (is (= [{"event" "action_executed" "source" "data_app" "type" "http_action" "action_id" (:id action)}]
                     events))
-             (is (nil? (snowplow-test/schema-violation :snowplow/action data)))))
+             (is (nil? (action-schema-violation data)))))
          (testing "from the test of a saved action, and of a draft, which has no id"
            (test-run :crowberto 200 {:action_id (:id action) :parameters params})
            (test-run :crowberto 200 {:action (draft) :parameters params})
@@ -294,18 +308,17 @@
              (is (= [{"event" "action_executed" "source" "admin_test" "type" "http_action" "action_id" (:id action)}
                      {"event" "action_executed" "source" "admin_test" "type" "http_action"}]
                     events))
-             (is (nil? (snowplow-test/schema-violation :snowplow/action saved)))
-             (is (nil? (snowplow-test/schema-violation :snowplow/action drafted)))))
+             (is (nil? (action-schema-violation saved)))
+             (is (nil? (action-schema-violation drafted)))))
          (testing "creating one sends an event its schema accepts too"
            (mt/with-model-cleanup [:model/Action]
              (mt/user-http-request :crowberto :post 200 "action" (actions-rest.tu/request-discount))
              (let [[created :as events] (action-events!)]
                (is (=? [{"event" "action_created" "type" "http_action"}] events))
-               (is (nil? (snowplow-test/schema-violation :snowplow/action created))))))))))
+               (is (nil? (action-schema-violation created))))))))))
   (testing "the action schema accepts every action type"
     (doseq [action-type ["implicit" "query" "http_action" "http_action_provider"]]
-      (is (nil? (snowplow-test/schema-violation :snowplow/action
-                                                {"event" "action_created" "type" action-type "action_id" 1}))))))
+      (is (nil? (action-schema-violation {"event" "action_created" "type" action-type "action_id" 1}))))))
 
 (defn- dashcard
   [action-id]
@@ -355,3 +368,58 @@
          (is (= {:http-action-secret #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
                  :http-action-env    #{(t2/select-one-pk :model/HttpRequestEnv :name "crm_base_url")}}
                 ((:dependencies spec) hydrated))))))))
+
+;;; ------------------------------------------------ action/resolve -------------------------------------------------
+
+(defn- resolve-request [user status body & request-options]
+  (apply mt/user-http-request user :post status "action/resolve" (concat request-options [body])))
+
+(defn- github-draft [definition]
+  {:action {:type                 "http_action_provider"
+            :http_action_provider (merge {:template "github/create_issue"
+                                          :config   {:owner "metabase" :repo "support"}}
+                                         definition)}})
+
+(deftest resolve-github-draft-test
+  (mt/with-premium-features #{:data-apps}
+    (let [{:keys [http_action env_defaults] :as resolved} (resolve-request :crowberto 200 (github-draft {}))]
+      (is (=? {:request {:method "POST"
+                         :url    "{{env.github_api_url}}/repos/metabase/support/issues"}
+               :secrets ["github_token"]
+               :env     ["github_api_url"]}
+              http_action))
+      (is (= {:github_api_url "https://api.github.com"} env_defaults))
+      (testing "the resolved definition is one an `http_action` may have, so detach can save it as is"
+        (is (nil? (actions.http/validate! {:name "detached" :type :http_action :http_action http_action} false))))
+      (testing "nothing is saved"
+        (is (some? resolved))))))
+
+(deftest resolve-binding-test
+  (mt/with-premium-features #{:data-apps}
+    (let [{:keys [http_action env_defaults]}
+          (resolve-request :crowberto 200 (github-draft {:env {:github_api_url "ghes_api_url"}}))]
+      (is (= {:ghes_api_url "https://api.github.com"} env_defaults))
+      (is (= ["ghes_api_url"] (:env http_action))))))
+
+(deftest resolve-errors-test
+  (mt/with-premium-features #{:data-apps}
+    (testing "an unknown template"
+      (is (=? {:errors {:http_action_provider.template string?}}
+              (resolve-request :crowberto 400 (github-draft {:template "github/nope"})))))
+    (testing "an override that widens the template"
+      (is (=? {:errors {:http_action_provider.parameters.title string?}}
+              (resolve-request :crowberto 400 (github-draft {:parameters {:title {:max_length 100000}}})))))
+    (testing "a config value that isn't a literal or an env placeholder"
+      (is (=? {:errors {:http_action_provider.config.repo string?}}
+              (resolve-request :crowberto 400 (github-draft {:config {:owner "metabase" :repo "{{secrets.x}}"}})))))))
+
+(deftest resolve-permissions-test
+  (mt/with-premium-features #{:data-apps}
+    (testing "a non-admin"
+      (resolve-request :rasta 403 (github-draft {})))
+    (testing "a request a data app sends"
+      (resolve-request :crowberto 403 (github-draft {})
+                       {:request-options {:headers {"x-metabase-client" "data-app"}}})))
+  (testing "without the feature"
+    (mt/with-premium-features #{}
+      (resolve-request :crowberto 402 (github-draft {})))))

@@ -2,11 +2,9 @@
   "`/api/ee/http-action/` endpoints, and the data apps feature's side of `POST /api/action/:id/execute` for an HTTP
   action."
   (:require
-   [clojure.string :as str]
    [metabase-enterprise.http-actions.execute :as execute]
    [metabase-enterprise.http-actions.limits :as limits]
    [metabase-enterprise.http-actions.providers :as providers]
-   [metabase-enterprise.http-actions.resolve :as resolve]
    [metabase-enterprise.http-actions.schema :as http-actions.schema]
    [metabase.actions.core :as actions]
    [metabase.actions.schema :as actions.schema]
@@ -16,11 +14,8 @@
    [metabase.api.routes.common :refer [+auth]]
    [metabase.data-apps.core :as data-apps]
    [metabase.premium-features.core :refer [defenterprise]]
-   [metabase.serialization.core :as serialization]
-   [metabase.util :as u]
    [metabase.util.api-error :as api-error]
-   [metabase.util.i18n :refer [tru]]
-   [metabase.util.malli.schema :as ms])
+   [metabase.util.i18n :refer [tru]])
   (:import
    (clojure.lang ExceptionInfo)))
 
@@ -99,66 +94,18 @@
      ;; the grant the superuser check above earns
      :body   (execute/test-http-action! action (update-keys parameters name) {:http-grant :admin-test})}))
 
-(defn- parsed-file
-  "The entity of the HTTP action file whose text is `contents`, read as a pull reads it."
-  [contents]
-  (let [entity (try
-                 (serialization/parse-entity-yaml contents)
-                 (catch Exception e
-                   (throw (ex-info (tru "The file isn''t valid YAML: {0}" (ex-message e)) {:status-code 400} e))))]
-    (api/check-400 (and (map? entity) (actions/http-type? entity))
-                   (tru "The file isn''t an HTTP action: its type is neither http_action nor http_action_provider."))
-    entity))
-
-(defn- import-error
-  "`e`, thrown while an action file is read as a pull reads it, as a 400 when the file names a row the instance doesn't
-  have, such as its collection, on which the file's path depends."
-  [e]
-  (if (serialization/target-not-found? e)
-    (let [{:keys [model id]} (ex-data e)]
-      (ex-info (tru "{0} {1} isn''t on this instance yet. Import the repository with it first: the file''s path depends on it."
-                    (name model) (pr-str id))
-               {:status-code 400}
-               e))
-    e))
-
-(defn- action-file
-  "The `{:path :contents}` of the file of the HTTP action whose file text is `contents`, as an export writes it once a
-  pull reads `contents`. Throws a 400 for an action a save refuses, and for a key a pull would drop."
-  [contents]
-  (let [entity  (parsed-file contents)
-        dropped (remove (set (keys (serialization/external-entity :model/Action entity))) (keys entity))]
-    (api/check-400 (empty? dropped)
-                   (tru "An HTTP action file has no {0}." (str/join ", " (sort (map u/qualified-name dropped)))))
-    ;; a pull would give an action without one a new entity id each time, so its file would never match git
-    (api/check-400 (some? (:entity_id entity)) (tru "An HTTP action file needs an entity_id."))
-    (resolve/validate! entity false)
-    (try
-      (serialization/check-entity :model/Action (serialization/external-entity :model/Action entity))
-      (catch ExceptionInfo e
-        (throw (ex-info (ex-message e) {:status-code 400} e))))
-    ;; the import and export transforms of a pull and the export after it, without saving the row in between
-    (let [exported (first (try
-                            (serialization/export-batch :model/Action (serialization/import :model/Action [entity]))
-                            (catch ExceptionInfo e
-                              (throw (import-error e)))))]
-      (when (instance? Throwable exported)
-        (throw exported))
-      {:path     (first (serialization/entity-file-paths (serialization/file-namer) [exported]))
-       :contents (serialization/entity-yaml exported)})))
-
-(api.macros/defendpoint :post "/generate" :- [:map {:closed true}
-                                              [:path     ms/NonBlankString]
-                                              [:contents :string]]
-  "The file of the HTTP action whose file text is `contents`, as Metabase writes it: its `path` in the synced repository
-  and its `contents`, those an export writes once a pull reads `contents`, so remote sync finds it unchanged. It is
-  checked as a save checks it, and a key a pull would drop is refused. Nothing is saved. Superusers only."
+(api.macros/defendpoint :post "/resolve" :- ::http-actions.schema/http-action.resolved
+  "Resolve the HTTP action `action`, the map of a saved one or of a draft, to the `http_action` definition it runs as,
+  with `env_defaults`, the defaults of the provider's env slots that the definition relies on, by env name. It backs the
+  resolved request view of the editor and detaching a template action. A draft is checked as a save would check it, but
+  for its name, and answers a 400 with `errors` by the key of their path. Superusers only. A data app never calls it."
   [_route-params
    _query-params
-   {:keys [contents]} :- [:map {:closed true}
-                          [:contents ms/NonBlankString]]]
-  (api/check-superuser)
-  (action-file contents))
+   {:keys [action]} :- [:map {:closed true}
+                        [:action ::http-actions.schema/http-action.draft]]
+   request]
+  (check-http-action-admin-request request)
+  (impl/resolve-draft action))
 
 (def routes
   "`/api/ee/http-action` routes."
