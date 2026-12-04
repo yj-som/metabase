@@ -1,123 +1,103 @@
-import { useFormikContext } from "formik";
-import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useRef } from "react";
 import { match } from "ts-pattern";
-import { jt, t } from "ttag";
+import { t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
-import { isRootCollection } from "metabase/common/collections/utils";
 import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
-import { Link } from "metabase/common/components/Link";
-import {
-  type PillTab,
-  PillTabNavigation,
-} from "metabase/common/components/PillTabNavigation";
-import { DataStudioBreadcrumbs } from "metabase/common/data-studio/components/DataStudioBreadcrumbs";
-import { MoreMenuButton } from "metabase/common/data-studio/components/MoreMenuButton";
 import { PageContainer } from "metabase/common/data-studio/components/PageContainer";
 import {
-  PaneHeader,
   PaneHeaderActions,
   PaneHeaderInput,
 } from "metabase/common/data-studio/components/PaneHeader";
-import { useCollectionPath } from "metabase/common/data-studio/hooks/use-collection-path/useCollectionPath";
 import { useMetadataToasts } from "metabase/common/hooks";
 import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
-import { MoveActionModal } from "metabase/data-studio/actions/components/ActionHeader/ActionMoreMenu/MoveActionModal";
-import { usePageTitle } from "metabase/hooks/use-page-title";
-import { PLUGIN_DEPENDENCIES } from "metabase/plugins";
 import { useSelector } from "metabase/redux";
-import { type Location, Navigate, useNavigate } from "metabase/router";
-import {
-  Alert,
-  Button,
-  Card,
-  Code,
-  Group,
-  Icon,
-  Menu,
-  Stack,
-  Text,
-} from "metabase/ui";
+import { type Location, useNavigate } from "metabase/router";
+import { Stack } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import {
   useCreateHttpActionMutation,
   useUpdateHttpActionMutation,
 } from "metabase-enterprise/api";
-import type { CollectionId, DataApp, HttpAction } from "metabase-types/api";
+import type { DataApp, HttpAction, HttpActionDraft } from "metabase-types/api";
 
-import { ChangeConfirmModal } from "../../components/ChangeConfirmModal";
-import {
-  type HttpActionArchiveChange,
-  HttpActionArchiveModal,
-  getHttpActionChangeLabel,
-} from "../../components/HttpActionArchiveModal";
-import {
-  ErrorList,
-  HttpActionFormFields,
-  type HttpActionFormState,
-  getErrorMessages,
-  getSaveErrors,
-} from "../../components/HttpActionForm";
+import type { HttpActionArchiveChange } from "../../components/HttpActionArchiveModal";
+import { useHttpActionCacheOffConfirmation } from "../../components/HttpActionCache";
+import { HttpActionErrorList } from "../../components/HttpActionErrorList";
 import { ManagedInGitBanner } from "../../components/ManagedInGitBanner";
 import {
-  HTTP_ACTION_ICON_NAMES,
-  HTTP_ACTION_NAME_MAX_LENGTH,
-} from "../../utils";
+  type HttpActionErrors,
+  getErrorMessages,
+  getHttpActionSaveErrors,
+} from "../../hooks/use-http-action-draft";
+import { HTTP_ACTION_NAME_MAX_LENGTH } from "../../utils";
 
-import { SaveHttpActionModal } from "./SaveHttpActionModal";
 import {
-  type HttpActionPageTab,
-  getHttpActionPageTab,
-  getHttpActionPageTabLabel,
-  getHttpActionPageTabUrl,
-  hasHttpActionPageTabErrors,
-} from "./tabs";
+  HttpActionArchivedBanner,
+  HttpActionHeader,
+  HttpActionMoreMenu,
+  useHttpActionArchiveModal,
+} from "./HttpActionHeader";
+import { type HttpActionPageTab, getHttpActionPageTabUrl } from "./tabs";
 
-type HttpActionPageFrameProps<V, T> = {
+/** Whether the user may change `action`, undefined for a new action. */
+export function useHttpActionAccess(action: HttpAction | undefined) {
+  const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
+  const isArchived = action?.archived ?? false;
+  const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
+  return {
+    isRemoteSyncReadOnly,
+    isArchived,
+    canWrite,
+    readOnly: !canWrite || isArchived,
+  };
+}
+
+type HttpActionPageFrameProps<Draft extends { name: string }> = {
   action: HttpAction | undefined;
-  /** The data apps that list the action, which its archive, delete and cache-off confirmations name. */
   apps: DataApp[];
-  /** The tabs `children` renders, Definition first; a saved action also gets Dependencies, with the feature. */
-  tabs: readonly T[];
-  /** The URL's `:tab` segment. */
-  tabSegment: string | undefined;
-  /** The template a new action starts from, `provider/template`. */
+  tabs: HttpActionPageTab[];
+  tab: HttpActionPageTab;
   newTemplateRef?: string;
-  /** The state of the page's form, inside whose `FormProvider` the frame is. */
-  form: HttpActionFormState<V>;
-  /** Whether the draft turns off the cache that the saved action has, which a save confirms when an app lists it. */
+  access: ReturnType<typeof useHttpActionAccess>;
+  draft: Draft;
+  errors: HttpActionErrors;
+  saveBlocker: string | undefined;
+  isDirty: boolean;
   isTurningCacheOff: boolean;
+  /** What a save of `draft` sends besides the name; undefined when it can't be built, which saves nothing. */
+  getDefinitionBody: (draft: Draft) => HttpActionDraft | undefined;
+  setDraft: (update: (current: Draft) => Draft) => void;
+  setSaved: (draft: Draft) => void;
+  setSaveErrors: (draft: Draft, errors: HttpActionErrors) => void;
+  discardChanges: () => void;
   /** Shown after the archived banner. */
   banners?: ReactNode;
-  children: (tab: T) => ReactNode;
+  modals?: ReactNode;
+  children: ReactNode;
 };
 
-/**
- * The page of an action around the tab `tabSegment` names: the header, banners, save, archive and leave confirmation,
- * and the Dependencies tab, which shows the action in the dependency graph. Another segment redirects to the
- * Definition tab.
- */
-export function HttpActionPageFrame<
-  V extends { name: string },
-  T extends Exclude<HttpActionPageTab, "dependencies">,
->({
+export function HttpActionPageFrame<Draft extends { name: string }>({
   action,
   apps,
-  tabs: pageTabs,
-  tabSegment,
+  tabs,
+  tab,
   newTemplateRef,
-  form: { draft, errors, isDirty, saveBlocker, onSaved, onSaveRefused, cancel },
+  access: { isRemoteSyncReadOnly, isArchived, canWrite, readOnly },
+  draft,
+  errors,
+  saveBlocker,
+  isDirty,
   isTurningCacheOff,
+  getDefinitionBody,
+  setDraft,
+  setSaved,
+  setSaveErrors,
+  discardChanges,
   banners,
+  modals,
   children,
-}: HttpActionPageFrameProps<V, T>) {
-  usePageTitle(action?.name ?? t`New HTTP action`);
-  const type =
-    action?.type ??
-    (newTemplateRef === undefined ? "http_action" : "http_action_provider");
-  const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
-  const { values, setFieldValue } = useFormikContext<V>();
-  const setName = (name: string) => setFieldValue("name", name);
+}: HttpActionPageFrameProps<Draft>) {
   const [createHttpAction, { isLoading: isCreating }] =
     useCreateHttpActionMutation();
   const [updateHttpAction, { isLoading: isUpdating }] =
@@ -125,32 +105,24 @@ export function HttpActionPageFrame<
   const { sendSuccessToast, sendErrorToast } = useMetadataToasts();
   const navigate = useNavigate();
   const isLeavingRef = useRef(false);
-  const [archiveChange, setArchiveChange] = useState<HttpActionArchiveChange>();
-  const [isConfirmingCacheOff, setIsConfirmingCacheOff] = useState(false);
-  const [isMoving, setIsMoving] = useState(false);
-  const [isPickingFolder, setIsPickingFolder] = useState(false);
-  const { path, isLoadingPath } = useCollectionPath({
-    collectionId: action?.collection_id ?? null,
-    namespace: "data-actions",
-  });
-  const folderPath =
-    path?.filter((collection) => !isRootCollection(collection)) ?? [];
   const actionId = action?.id;
-  const isArchived = action?.archived ?? false;
-  const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
-  const readOnly = !canWrite || isArchived;
-  const tabs = useMemo(
-    (): (T | "dependencies")[] =>
-      actionId === undefined || !PLUGIN_DEPENDENCIES.isEnabled
-        ? [...pageTabs]
-        : [...pageTabs, "dependencies"],
-    [actionId, pageTabs],
-  );
 
   const leave = (url: string) => {
     isLeavingRef.current = true;
     navigate(url);
   };
+
+  const { openArchiveModal, archiveModal } = useHttpActionArchiveModal({
+    action,
+    apps,
+    hasUnsavedChanges: isDirty,
+    onSuccess: (change: HttpActionArchiveChange) =>
+      match(change)
+        .with("archive", () => leave(Urls.dataStudioHttpActions()))
+        .with("delete", () => leave(Urls.dataStudioArchivedHttpActions()))
+        .with("restore", () => undefined)
+        .exhaustive(),
+  });
 
   const isLocationAllowed = useCallback(
     (location?: Location) =>
@@ -164,90 +136,61 @@ export function HttpActionPageFrame<
     [actionId, newTemplateRef, tabs],
   );
 
-  const tab = getHttpActionPageTab(tabSegment, tabs);
-  if (tab === undefined) {
-    return (
-      <Navigate
-        to={getHttpActionPageTabUrl(actionId, "definition", newTemplateRef)}
-        replace
-      />
-    );
-  }
-
-  const handleSaveError = (error: unknown) => {
-    const saveErrors = getSaveErrors(error);
-    onSaveRefused(values, saveErrors);
-    sendErrorToast(
-      Object.keys(saveErrors).length > 0
-        ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
-        : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
-    );
-  };
-
-  const handleCreate = async (collectionId: CollectionId | null) => {
-    if (draft === undefined) {
+  const handleSave = async () => {
+    const submittedDraft = draft;
+    const body = getDefinitionBody(submittedDraft);
+    if (body === undefined) {
       return;
     }
     try {
-      const savedAction = await createHttpAction({
-        name: values.name,
-        collection_id: collectionId,
-        ...draft,
-      }).unwrap();
-      sendSuccessToast(t`HTTP action created`);
-      leave(getHttpActionPageTabUrl(savedAction.id, tab));
+      if (action === undefined) {
+        const savedAction = await createHttpAction({
+          name: submittedDraft.name,
+          ...body,
+        }).unwrap();
+        sendSuccessToast(t`HTTP action created`);
+        leave(getHttpActionPageTabUrl(savedAction.id, tab));
+      } else {
+        const { type: _type, ...definition } = body;
+        await updateHttpAction({
+          id: action.id,
+          name: submittedDraft.name,
+          ...definition,
+        }).unwrap();
+        setSaved(submittedDraft);
+        sendSuccessToast(t`HTTP action updated`);
+      }
     } catch (error) {
-      // the page marks what the server refused, which the dialog would cover
-      setIsPickingFolder(false);
-      handleSaveError(error);
+      const saveErrors = getHttpActionSaveErrors(error);
+      setSaveErrors(submittedDraft, saveErrors);
+      sendErrorToast(
+        Object.keys(saveErrors).length > 0
+          ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
+          : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
+      );
     }
   };
 
-  const handleUpdate = async () => {
-    if (draft === undefined || action === undefined) {
-      return;
-    }
-    try {
-      const { type: _type, ...definition } = draft;
-      const savedAction = await updateHttpAction({
-        id: action.id,
-        name: values.name,
-        ...definition,
-      }).unwrap();
-      onSaved(values, savedAction);
-      sendSuccessToast(t`HTTP action updated`);
-    } catch (error) {
-      handleSaveError(error);
-    }
-  };
+  const { save, cacheOffModal } = useHttpActionCacheOffConfirmation({
+    isTurningCacheOff,
+    apps,
+    onSave: handleSave,
+  });
 
-  const handleSave = () => {
-    if (action === undefined) {
-      setIsPickingFolder(true);
-    } else if (isTurningCacheOff && apps.length > 0) {
-      setIsConfirmingCacheOff(true);
-    } else {
-      handleUpdate();
-    }
-  };
-
-  const pillTabs = tabs.map(
-    (other): PillTab => ({
-      label: getHttpActionPageTabLabel(other),
-      to: getHttpActionPageTabUrl(actionId, other, newTemplateRef),
-      icon: hasHttpActionPageTabErrors(other, errors) ? "warning" : undefined,
-    }),
-  );
-  const archiveLabel = getHttpActionChangeLabel("archive");
+  const setName = (name: string) =>
+    setDraft((current) => ({ ...current, name }));
 
   return (
     <>
       <PageContainer data-testid="http-action-page" gap="xl">
-        <PaneHeader
+        <HttpActionHeader
+          actionId={actionId}
+          templateRef={newTemplateRef}
+          breadcrumb={action?.name ?? t`New HTTP action`}
           title={
             <Stack gap="xs">
               <PaneHeaderInput
-                initialValue={values.name}
+                initialValue={draft.name}
                 placeholder={t`Name`}
                 maxLength={HTTP_ACTION_NAME_MAX_LENGTH}
                 // optional, so that clearing it doesn't put back a name the draft no longer has
@@ -256,35 +199,22 @@ export function HttpActionPageFrame<
                 onChange={setName}
                 onContentChange={setName}
               />
-              <ErrorList messages={getErrorMessages(errors, "name")} />
+              <HttpActionErrorList
+                messages={getErrorMessages(errors, "name")}
+              />
             </Stack>
           }
-          icon={HTTP_ACTION_ICON_NAMES[type]}
+          tabs={tabs}
+          errors={errors}
+          appCount={action !== undefined ? apps.length : undefined}
           menu={
             action !== undefined &&
             !readOnly && (
-              <Menu position="bottom-start">
-                <Menu.Target>
-                  <MoreMenuButton aria-label={t`Action options`} />
-                </Menu.Target>
-                <Menu.Dropdown>
-                  <Menu.Item
-                    leftSection={<Icon name="move" />}
-                    onClick={() => setIsMoving(true)}
-                  >
-                    {t`Move`}
-                  </Menu.Item>
-                  <Menu.Item
-                    leftSection={<Icon name={archiveLabel.icon} />}
-                    onClick={() => setArchiveChange("archive")}
-                  >
-                    {archiveLabel.label}
-                  </Menu.Item>
-                </Menu.Dropdown>
-              </Menu>
+              <HttpActionMoreMenu
+                onArchive={() => openArchiveModal("archive")}
+              />
             )
           }
-          tabs={<PillTabNavigation tabs={pillTabs} />}
           actions={
             !readOnly && (
               <PaneHeaderActions
@@ -293,131 +223,34 @@ export function HttpActionPageFrame<
                 isDirty={isDirty || action === undefined}
                 isSaving={isCreating || isUpdating}
                 alwaysVisible={action === undefined}
-                onSave={handleSave}
+                onSave={save}
                 onCancel={() =>
                   action === undefined
-                    ? navigate(Urls.dataStudioActions())
-                    : cancel()
+                    ? navigate(Urls.dataStudioHttpActions())
+                    : discardChanges()
                 }
               />
             )
           }
-          breadcrumbs={
-            <DataStudioBreadcrumbs loading={isLoadingPath}>
-              <Link to={Urls.dataStudioActions()}>{t`Data actions`}</Link>
-              {folderPath.map((collection, index) => (
-                <Link
-                  key={collection.id}
-                  to={Urls.dataStudioActions({
-                    expandedIds: folderPath
-                      .slice(0, index + 1)
-                      .map(({ id }) => id),
-                  })}
-                >
-                  {collection.name}
-                </Link>
-              ))}
-              {action?.name ?? t`New HTTP action`}
-            </DataStudioBreadcrumbs>
-          }
-          data-testid="http-action-header"
         />
         {isRemoteSyncReadOnly && <ManagedInGitBanner />}
         {isArchived && (
-          <Alert
-            variant="light"
-            color="warning"
-            icon={<Icon name="archive" />}
-            title={t`This HTTP action is archived`}
+          <HttpActionArchivedBanner
+            canChange={canWrite}
+            onChange={openArchiveModal}
             flex="none"
-          >
-            <Stack gap="sm">
-              <Text>{t`Apps can't run it until it's restored.`}</Text>
-              {canWrite && (
-                <Group gap="sm">
-                  <Button onClick={() => setArchiveChange("restore")}>
-                    {getHttpActionChangeLabel("restore").label}
-                  </Button>
-                  <Button
-                    color="negative"
-                    onClick={() => setArchiveChange("delete")}
-                  >
-                    {getHttpActionChangeLabel("delete").label}
-                  </Button>
-                </Group>
-              )}
-            </Stack>
-          </Alert>
+          />
         )}
         {banners}
-        {tab === "dependencies" ? (
-          actionId !== undefined && (
-            <PLUGIN_DEPENDENCIES.DependencyGraphPageContext.Provider
-              value={{
-                baseUrl: getHttpActionPageTabUrl(actionId, "dependencies"),
-                defaultEntry: { id: actionId, type: "action" },
-              }}
-            >
-              <Card p={0} withBorder flex={1}>
-                <PLUGIN_DEPENDENCIES.DependencyGraphPage />
-              </Card>
-            </PLUGIN_DEPENDENCIES.DependencyGraphPageContext.Provider>
-          )
-        ) : (
-          <HttpActionFormFields errors={errors} readOnly={readOnly}>
-            {children(tab)}
-          </HttpActionFormFields>
-        )}
+        {children}
       </PageContainer>
-      {action !== undefined && archiveChange !== undefined && (
-        <HttpActionArchiveModal
-          action={action}
-          change={archiveChange}
-          apps={apps}
-          hasUnsavedChanges={isDirty}
-          onSuccess={() =>
-            match(archiveChange)
-              .with("archive", () => leave(Urls.dataStudioActions()))
-              .with("delete", () => leave(Urls.dataStudioArchivedActions()))
-              .with("restore", () => undefined)
-              .exhaustive()
-          }
-          onClose={() => setArchiveChange(undefined)}
-        />
-      )}
-      {isConfirmingCacheOff && (
-        <ChangeConfirmModal
-          title={t`Turn off the cache?`}
-          affected={{ label: t`These apps list the action:`, items: apps }}
-          content={
-            <Text c="text-secondary">
-              {jt`Apps that read this action on render (${getCodeName("useActionQuery")}, ${getCodeName("useActionInfiniteQuery")}) will get ${getCodeName("not-cacheable")} errors until they switch to ${getCodeName("useAction")}.`}
-            </Text>
-          }
-          message={t`To keep it nearly fresh, set 1 second instead.`}
-          confirmButtonText={t`Turn off and save`}
-          onConfirm={handleUpdate}
-          onClose={() => setIsConfirmingCacheOff(false)}
-        />
-      )}
-      {action === undefined && isPickingFolder && (
-        <SaveHttpActionModal
-          onSave={handleCreate}
-          onClose={() => setIsPickingFolder(false)}
-        />
-      )}
-      {action !== undefined && isMoving && (
-        <MoveActionModal action={action} onClose={() => setIsMoving(false)} />
-      )}
+      {archiveModal}
+      {cacheOffModal}
+      {modals}
       <LeaveRouteConfirmModal
         isEnabled={isDirty}
         isLocationAllowed={isLocationAllowed}
       />
     </>
   );
-}
-
-// names in the SDK and its errors, which aren't translated
-function getCodeName(name: string) {
-  return <Code key={name}>{name}</Code>;
 }
