@@ -14,8 +14,8 @@ import {
   PaneHeaderInput,
 } from "metabase/common/data-studio/components/PaneHeader";
 import { useMetadataToasts } from "metabase/common/hooks";
+import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
 import { usePageTitle } from "metabase/hooks/use-page-title";
-import { PLUGIN_REMOTE_SYNC } from "metabase/plugins";
 import { useSelector } from "metabase/redux";
 import { type Location, Navigate, useNavigate } from "metabase/router";
 import { Alert, Icon, Stack } from "metabase/ui";
@@ -103,9 +103,7 @@ export function HttpRequestActionPage({
       getHttpActionEditorDraft(action?.name ?? "", action?.http_action),
     stored: action?.http_action,
   });
-  const isRemoteSyncReadOnly = useSelector(
-    PLUGIN_REMOTE_SYNC.getIsRemoteSyncReadOnly,
-  );
+  const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
   const isArchived = action?.archived ?? false;
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
   const readOnly = !canWrite || isArchived;

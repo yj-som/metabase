@@ -5,8 +5,8 @@ import { Link } from "metabase/common/components/Link";
 import { DataStudioBreadcrumbs } from "metabase/common/data-studio/components/DataStudioBreadcrumbs";
 import { PageContainer } from "metabase/common/data-studio/components/PageContainer";
 import { PaneHeader } from "metabase/common/data-studio/components/PaneHeader";
+import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
 import { usePageTitle } from "metabase/hooks/use-page-title";
-import { PLUGIN_REMOTE_SYNC } from "metabase/plugins";
 import { useSelector } from "metabase/redux";
 import { Card, FixedSizeIcon, Icon, Menu, Stack, TextInput } from "metabase/ui";
 import * as Urls from "metabase/urls";
@@ -32,9 +32,7 @@ export function ArchivedHttpActionListPage() {
   usePageTitle(t`Archived HTTP actions`);
   const [searchQuery, setSearchQuery] = useState("");
   const [rowChange, setRowChange] = useState<ArchivedRowChange>();
-  const isRemoteSyncReadOnly = useSelector(
-    PLUGIN_REMOTE_SYNC.getIsRemoteSyncReadOnly,
-  );
+  const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
   const { rows, isLoading, error } = useHttpActionRows({ archived: true });
 
   const renderRowMenu = useCallback(

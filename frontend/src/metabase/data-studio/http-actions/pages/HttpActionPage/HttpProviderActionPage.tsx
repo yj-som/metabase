@@ -18,8 +18,8 @@ import {
 } from "metabase/common/data-studio/components/PaneHeader";
 import { TitleSection } from "metabase/common/data-studio/components/TitleSection";
 import { useMetadataToasts } from "metabase/common/hooks";
+import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
 import { usePageTitle } from "metabase/hooks/use-page-title";
-import { PLUGIN_REMOTE_SYNC } from "metabase/plugins";
 import { useSelector } from "metabase/redux";
 import { type Location, Navigate, useNavigate } from "metabase/router";
 import { getApplicationName } from "metabase/selectors/whitelabel";
@@ -88,9 +88,7 @@ export function HttpProviderActionPage({
   tabSegment,
 }: HttpProviderActionPageProps) {
   usePageTitle(action?.name ?? t`New HTTP action`);
-  const isRemoteSyncReadOnly = useSelector(
-    PLUGIN_REMOTE_SYNC.getIsRemoteSyncReadOnly,
-  );
+  const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
   const isArchived = action?.archived ?? false;
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
   const readOnly = !canWrite || isArchived;
