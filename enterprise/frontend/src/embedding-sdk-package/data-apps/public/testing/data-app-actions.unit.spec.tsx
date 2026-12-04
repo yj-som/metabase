@@ -128,6 +128,21 @@ function ProjectsPager() {
   );
 }
 
+function ProjectsErrorsReader() {
+  const { error } = useActionQuery(LINEAR_PROJECTS, { first: 50 });
+
+  if (!error) {
+    return null;
+  }
+
+  return (
+    <p>
+      {error.data.message}
+      {error.data.errors === undefined ? " without errors" : " with errors"}
+    </p>
+  );
+}
+
 function RefundButton({ parameters }: RefundButtonProps) {
   const { execute, result, error } = useDataAppAction(REFUND_ORDER);
   const [thrownMessage, setThrownMessage] = useState("");
@@ -373,6 +388,26 @@ describe("mockDataAppActionError with an HTTP action", () => {
       ),
     ).toBeInTheDocument();
     expect(linearProjects.lastCall()).toEqual({ parameters: { first: 50 } });
+  });
+});
+
+describe("mockDataAppActionError with an upstream refusal", () => {
+  it("rejects without the field errors the server sets only for invalid parameters", async () => {
+    const linearProjects = mockDataAppActionError(LINEAR_PROJECTS, {
+      status: 400,
+      message: "Upstream refused",
+      errorCode: "upstream-rejected",
+      upstreamStatus: 403,
+    });
+    render(
+      <MetabaseTestProvider dataAppActions={[linearProjects]}>
+        <ProjectsErrorsReader />
+      </MetabaseTestProvider>,
+    );
+
+    expect(
+      await screen.findByText("Upstream refused without errors"),
+    ).toBeInTheDocument();
   });
 });
 

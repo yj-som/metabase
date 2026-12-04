@@ -1,7 +1,6 @@
 import type { ExecuteActionResult } from "embedding-sdk-bundle/lib/execute-action";
 import type {
   ActionDefinition,
-  ActionExecuteError,
   ActionKindFromDefinition,
   ActionParametersFromDefinition,
   ActionResultForKind,
@@ -42,9 +41,16 @@ export type DataAppActionMockError<TAction extends ActionDefinition> =
  * The error an HTTP action's mock rejects with: the `ActionExecuteError`
  * fields the server sets for a failed call.
  */
-export type DataAppHttpActionMockError = DataAppMockError &
-  Pick<ActionExecuteError["data"], "errorCode" | "upstreamStatus"> &
-  Pick<ActionExecuteError, "retryAfter">;
+export type DataAppHttpActionMockError = DataAppMockError & {
+  /** The failure's name, e.g. `upstream-rejected` or `too-many-requests`. */
+  errorCode?: string;
+  /** The status the action's upstream answered with. */
+  upstreamStatus?: number;
+  /** The seconds of the response's `Retry-After`. */
+  retryAfter?: number;
+  /** The message of each wrong parameter, which the server sends only for `invalid-parameters`. */
+  errors?: Partial<Record<string, string>>;
+};
 
 function createActionMock<TAction extends MockedActionDefinition>(
   definition: TAction,
@@ -141,9 +147,7 @@ export function mockDataAppActionError<TAction extends ActionDefinition>(
 ): DataAppActionMock<ActionParametersFromDefinition<TAction>>;
 export function mockDataAppActionError<TAction extends MockedActionDefinition>(
   action: TAction,
-  error: DataAppHttpActionMockError & {
-    errors?: Partial<Record<string, string>>;
-  } = {},
+  error: DataAppHttpActionMockError = {},
 ): DataAppActionMock<MockedActionParameters<TAction>> {
   // The shape the API client rejects with, which `ActionExecuteError` reads.
   return createActionMock(action, () =>
@@ -151,11 +155,14 @@ export function mockDataAppActionError<TAction extends MockedActionDefinition>(
       status: error.status ?? 500,
       data: {
         message: error.message,
-        errors: error.errors ?? {},
+        errors: error.errors,
         "error-code": error.errorCode,
         "upstream-status": error.upstreamStatus,
-        "retry-after": error.retryAfter,
       },
+      headers:
+        error.retryAfter === undefined
+          ? {}
+          : { "retry-after": String(error.retryAfter) },
     }),
   );
 }
