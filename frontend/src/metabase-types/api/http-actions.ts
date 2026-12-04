@@ -1,5 +1,6 @@
 import type {
-  WritebackAction,
+  ActionExecutionResult,
+  ParametersForActionExecution,
   WritebackActionId,
   WritebackParameter,
 } from "./actions";
@@ -169,26 +170,6 @@ export type HttpProviderAction = HttpActionBase &
 
 export type HttpAction = HttpRequestAction | HttpProviderAction;
 
-/** An action of the Data actions tree: a query or implicit action, or an HTTP action. */
-export type DataStudioAction = WritebackAction | HttpAction;
-
-/**
- * An HTTP action in `GET /api/action`'s list, which leaves out its definition when the instance lacks the Data apps
- * feature.
- */
-export type HttpActionListItem =
-  | (HttpActionBase & {
-      type: "http_action";
-      http_action?: HttpActionDefinition;
-    })
-  | (HttpActionBase & {
-      type: "http_action_provider";
-      http_action_provider?: HttpActionProviderDefinition;
-    });
-
-/** An action of the Data actions tree's list. */
-export type DataActionListItem = WritebackAction | HttpActionListItem;
-
 export type CreateHttpActionRequest = HttpActionDraft & {
   name: string;
   description?: string | null;
@@ -200,7 +181,6 @@ export type UpdateHttpActionRequest = {
   name?: string;
   description?: string | null;
   archived?: boolean;
-  collection_id?: CollectionId | null;
   /** Changing it, as detaching a template action does, needs the other type's definition to be null. */
   type?: HttpActionType;
   http_action?: HttpActionDefinition | null;
@@ -209,6 +189,33 @@ export type UpdateHttpActionRequest = {
 
 export type InvalidateHttpActionCacheResponse = {
   cache_invalidated_at: string;
+};
+
+export type ExecuteHttpActionRequest = {
+  id: WritebackActionId | BaseEntityId;
+  parameters: ParametersForActionExecution;
+  /** Sent as `X-Metabase-Request-Id`, the key an HTTP action's upstream deduplicates a submission by. */
+  requestId?: string;
+};
+
+/** A read of an HTTP action that caches. Its key is the action and the parameters. */
+export type QueryHttpActionRequest = {
+  id: WritebackActionId | BaseEntityId;
+  parameters: ParametersForActionExecution;
+  /** The app schema's TTL: a result is kept for the smaller of it and the server's. */
+  maxTtlSeconds: number;
+  /** Skips the server's stored result and stores a new one, for a superuser only. */
+  fresh?: boolean;
+  /** Skips the result the frontend keeps, but not the server's. */
+  skipMemory?: boolean;
+};
+
+export type HttpActionRead = {
+  result: ActionExecutionResult;
+  /** When the upstream answered, in ms on the browser's clock. */
+  fetchedAt: number;
+  /** How long after `fetchedAt` the frontend serves the result again: 0 when the server didn't say. */
+  ttlSeconds: number;
 };
 
 export type ResolveHttpActionRequest = {
