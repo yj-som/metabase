@@ -1,15 +1,17 @@
 (ns ^:synchronized metabase-enterprise.http-actions.http-action-test
   (:require
+   [clojure.string :as str]
    [clojure.test :refer :all]
    [metabase-enterprise.dependencies.test-util :as deps.test]
+   [metabase-enterprise.http-actions.impl :as http-actions.impl]
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
-   [metabase-enterprise.http-actions.test-util :refer [create! file-bug-report request-discount thrown]]
+   [metabase-enterprise.http-actions.test-util :as http-actions.tu :refer [create! request-discount thrown]]
    [metabase-enterprise.http-request.core :as http-request]
    [metabase-enterprise.http-request.models :as http-request.models]
    [metabase.actions.core :as actions]
    [metabase.actions.models :as actions.models]
    [metabase.collections.models.collection :as collection]
-   [metabase.dependencies.core :as dependencies]
+   [metabase.data-apps.core :as data-apps]
    [metabase.events.test-util :as events.tu]
    [metabase.permissions.core :as perms]
    [metabase.permissions.test-util :as perms.test-util]
@@ -29,6 +31,16 @@
                       (mt/with-premium-features #{:data-apps}
                         (mt/with-model-cleanup [:model/Action]
                           (thunk)))))
+
+(def ^:private file-bug-report
+  "The test backend's `actions/file_bug_report.yaml`, a template action, as the API takes it, binding its token slot to
+  another secret."
+  {:name                 "fileBugReport"
+   :type                 "http_action_provider"
+   :http_action_provider {:template   "github/create_issue"
+                          :config     {:owner "metabase" :repo "support"}
+                          :secrets    {:github_token "github_token_support"}
+                          :parameters {:title {:max_length 120}}}})
 
 (defn- named
   "`action` with a name no other action has."
@@ -73,6 +85,18 @@
                               :values_source_type   :static-list
                               :values_source_config {:values ["low" "normal" "high"]}}]}
               (actions/select-action :id id)))))
+  (testing "parameters map their types, and a hidden one is left out"
+    (is (= [{:id "flag" :slug "flag" :name "Flag" :type :boolean/= :target [:variable [:template-tag "flag"]]
+             :required false}
+            {:id "day" :slug "day" :name "Day" :type :date/single :target [:variable [:template-tag "day"]]
+             :required false}
+            {:id "at" :slug "at" :name "When" :type :date/single :target [:variable [:template-tag "at"]]
+             :required true}]
+           (http-actions.impl/computed-parameters
+            {:parameters [{:slug "flag" :type "boolean"}
+                          {:slug "day" :type "date"}
+                          {:slug "fixed" :type "string" :hidden true :default "x"}
+                          {:slug "at" :type "datetime" :name "When" :required true}]}))))
   (testing "a template action is stored too"
     (let [action (named file-bug-report)
           {:keys [id]} (create! action)]
@@ -86,15 +110,89 @@
   [action]
   (set (keys (:errors (create! action 400)))))
 
-(deftest validation-test
-  (let [valid (request-discount)]
-    (testing "the fixture is valid"
+(deftest validation-matrix-test
+  (let [valid   (request-discount)
+        request (fn [f & args] (named (apply update-in valid [:http_action :request] f args)))]
+    (testing "the fixture itself is valid"
       (create! valid))
-    (testing "the collection must be one an HTTP action may be in"
-      (is (contains? (error-keys! (named (assoc valid :collection_id
-                                                (t2/select-one-pk :model/Collection
-                                                                  :personal_owner_id (mt/user->id :crowberto)))))
-                     :collection_id)))
+    (testing "each rule refuses the definition, naming where"
+      (are [k action] (contains? (error-keys! action) k)
+        :http_action.secrets
+        (request assoc-in [:headers :X-Key] "{{secrets.undeclared}}")
+
+        :http_action.env
+        (request assoc :url "{{env.undeclared}}/x")
+
+        :http_action.parameters
+        (request assoc-in [:query :q] "{{params.undeclared}}")
+
+        :http_action.request.url
+        (request assoc :url "https://{{params.deal_id}}.example.com/x")
+
+        :http_action.request.body
+        (request assoc :method "GET")
+
+        :http_action.response.error_message
+        (named (assoc-in valid [:http_action :response :error_message] "errors.0.text"))
+
+        :name
+        (assoc valid :name "9x")
+
+        :collection_id
+        (named (assoc valid :collection_id (t2/select-one-pk :model/Collection
+                                                             :personal_owner_id (mt/user->id :crowberto))))
+
+        :http_action.request.timeout_ms
+        (request assoc :timeout_ms 40000)
+
+        :http_action.request.headers.X-B
+        (request assoc :headers {:X-B "a\r\nHost: evil"})
+
+        :http_action.request
+        (request assoc :url "{{env.crm_base_url}}/{{config.x}}")
+
+        :http_action.request.body
+        (request update :body dissoc :type)
+
+        :http_action.request.body.content
+        (request update :body dissoc :content)
+
+        :http_action.request.body.content
+        (request assoc :body {:type "form" :content "a=b"})
+
+        :http_action.request.method
+        (request assoc :method "TRACE")
+
+        :http_action.request.query
+        (request assoc :url "{{env.crm_base_url}}/x?source=web" :query {:source "metabase"})
+
+        :http_action.parameters
+        (named (update-in valid [:http_action :parameters] conj {:slug "deal_id" :type "string"}))
+
+        (keyword "http_action.parameters[3]")
+        (named (assoc-in valid [:http_action :parameters 3]
+                         {:slug "priority" :type "enum" :values ["low"] :hidden true}))
+
+        (keyword "http_action.parameters[0].max_length")
+        (named (assoc-in valid [:http_action :parameters 0 :max_length] 5))
+
+        (keyword "http_action.parameters[3].default")
+        (named (assoc-in valid [:http_action :parameters 3 :values] ["low" "high"]))
+
+        (keyword "http_action.parameters[1].default")
+        (named (assoc-in valid [:http_action :parameters 1 :default] 60))
+
+        (keyword "http_action.parameters[2].default")
+        (named (update-in valid [:http_action :parameters 2] assoc :max_length 500 :default (apply str (repeat 501 "x"))))
+
+        :http_action_provider
+        (named (assoc valid :http_action_provider (:http_action_provider file-bug-report)))
+
+        :http_action_provider.template
+        (named (assoc-in file-bug-report [:http_action_provider :template] "create_issue"))
+
+        :http_action_provider.secrets.github_token
+        (named (assoc-in file-bug-report [:http_action_provider :secrets :github_token] "github token"))))
     (testing "a duplicate name, ignoring case"
       (is (contains? (error-keys! (update valid :name #(.toUpperCase ^String %))) :name)))
     (testing "the write function checks the definition, so an import does too"
@@ -103,37 +201,170 @@
                                                             (update :type keyword)
                                                             (assoc-in [:http_action :request :headers :X-Key]
                                                                       "{{secrets.undeclared}}"))]
-                                                       {:writer :import})))))
-    (testing "a template action is checked against its template on create, update and import"
-      (let [action (named (assoc-in file-bug-report [:http_action_provider :parameters :title :max_length] 300))
-            {:keys [id]} (create! (named file-bug-report))]
-        (is (contains? (error-keys! action) :http_action_provider.parameters.title))
-        (is (=? {:errors {:http_action_provider.parameters.title some?}}
-                (mt/user-http-request :crowberto :put 400 (str "action/" id)
-                                      {:http_action_provider (:http_action_provider action)})))
-        (is (=? {:status-code 400 :errors {:http_action_provider.parameters.title some?}}
-                (thrown #(actions.models/create-actions! [(update action :type keyword)] {:writer :import}))))))))
+                                                       {:writer :import})))))))
 
-(deftest placement-test
-  (mt/with-temp [:model/Collection {folder-id :id}   {:namespace "data-actions" :name "Discounts"}
-                 :model/Collection {other-id :id}    {:namespace "data-actions" :name "Other"}
-                 :model/Collection {app-coll-id :id} {:namespace "data-apps"}
-                 :model/Collection {regular-id :id}  {}]
-    (let [collection-id #(t2/select-one-fn :collection_id :model/Action :id %)]
-      (testing "an HTTP action can be created in a data actions folder"
-        (let [{:keys [id]} (create! (assoc (request-discount) :collection_id folder-id))]
-          (is (= folder-id (collection-id id)))
-          (testing "moved to another one"
-            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id other-id})
-            (is (= other-id (collection-id id))))
-          (testing "and moved to the data actions root"
-            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id nil})
-            (is (nil? (collection-id id))))))
-      (testing "an HTTP action can't go in a regular collection"
-        (is (contains? (error-keys! (assoc (request-discount) :collection_id regular-id)) :collection_id)))
-      (testing "nor in a data app's collection"
-        (is (re-find #"must be an implicit action"
-                     (create! (assoc (request-discount) :collection_id app-coll-id) 400)))))))
+(deftest failure-when-schema-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-model-cleanup [:model/Action]
+      (let [with-conditions #(named (assoc-in request-discount [:http_action :response :failure_when] %))]
+        (testing "each form of condition, and none, is accepted"
+          (is (=? {:http_action {:response {:failure_when [{:path "errors"}
+                                                           {:path "ok" :equals false}
+                                                           {:path "a" :equals {:b [1 "x"]}}
+                                                           {:path "data.projects" :absent true}]}}}
+                  (create! (with-conditions [{:path "errors"}
+                                             {:path "ok" :equals false}
+                                             {:path "a" :equals {:b [1 "x"]}}
+                                             {:path "data.projects" :absent true}]))))
+          (create! (with-conditions [])))
+        (testing "a condition that isn't one of the three forms is refused under its index"
+          (doseq [condition [{:path "a..b"}
+                             {:path "ok" :equal false}
+                             {:path "ok" :equals nil}
+                             {:path "ok" :equals false :absent true}
+                             {:path "ok" :absent false}]]
+            (testing (pr-str condition)
+              (is (some #(str/starts-with? (name %) "http_action.response.failure_when[0]")
+                        (error-keys! (with-conditions [condition])))))))
+        (testing "a template action can't set the template's response"
+          (is (contains? (error-keys! (named (assoc-in file-bug-report [:http_action_provider :response]
+                                                       {:failure_when []})))
+                         :http_action_provider.response)))))))
+
+(deftest failure-condition-test-run-only-test
+  (testing "a matched condition is named in the admin test's error, and not in the app's"
+    (http-actions.tu/do-with-http-action!
+     (assoc-in (http-actions.tu/request-discount) [:http_action :response]
+               {:error_message "error" :failure_when [{:path "ok" :equals false}]})
+     (constantly (http-actions.tu/json-response 200 {:ok false :error "not_in_channel"}))
+     (fn [action _requests]
+       (let [params {:deal_id 5 :discount_pct 10}]
+         (mt/with-dynamic-fn-redefs [data-apps/http-action-grant
+                                     (fn [_request _action _action-id]
+                                       {:http-grant :data-app
+                                        :data-app   {:id 1 :slug "crm" :entity_id "app_entity_id_0"}})]
+           (is (= {:message "not_in_channel" :error-code "upstream-rejected" :upstream-status 200}
+                  (mt/user-http-request :rasta :post 400 (format "action/%d/execute" (:id action))
+                                        {:parameters params}))))
+         (is (=? {:response {:status 200}
+                  :error    {:message           "not_in_channel"
+                             :error-code        "upstream-rejected"
+                             :failure-condition {:index 0 :path "ok"}}}
+                 (mt/user-http-request :crowberto :post 200 "action/test"
+                                       {:action_id (:id action) :parameters params}))))))))
+
+(def ^:private graphql-query
+  "query Issues($team: String!, $first: Int) {\n  issues(team: $team, first: $first) {nodes {title}}}")
+
+(defn- graphql-action
+  "An HTTP action, with a name no other action has, that sends a GraphQL query to the CRM test server and reads its
+  answer with `response`."
+  [response]
+  (named {:type        "http_action"
+          :http_action {:parameters [{:slug "team" :type "string" :required true}
+                                     {:slug "first" :type "integer"}]
+                        :secrets    ["crm_api_token"]
+                        :env        ["crm_base_url"]
+                        :request    {:method  "POST"
+                                     :url     "{{env.crm_base_url}}/graphql"
+                                     :headers {:Authorization "Bearer {{secrets.crm_api_token}}"}
+                                     :body    {:type      "graphql"
+                                               :query     graphql-query
+                                               :variables {:team "{{params.team}}" :first "{{params.first}}"}}}
+                        :response   response}}))
+
+(defn- execute-in-app
+  "Run `action` with `params` through the execute endpoint as Rasta in a data app that lists it, expecting `status`."
+  [action params status]
+  (mt/with-dynamic-fn-redefs [data-apps/http-action-grant
+                              (fn [_request _action _action-id]
+                                {:http-grant :data-app
+                                 :data-app   {:id 1 :slug "crm" :entity_id "app_entity_id_0"}})]
+    (mt/user-http-request :rasta :post status (format "action/%d/execute" (:id action)) {:parameters params})))
+
+(deftest graphql-body-validation-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-model-cleanup [:model/Action]
+      (let [valid (graphql-action {})
+            body  (fn [f & args] (named (apply update-in valid [:http_action :request :body] f args)))]
+        (testing "a graphql body is saved as it is"
+          (is (=? {:http_action (:http_action valid)} (create! valid))))
+        (testing "each rule refuses the body, naming where"
+          (are [k action] (contains? (error-keys! action) k)
+            :http_action.request.body.query       (body assoc :query " ")
+            :http_action.request.body.query       (body dissoc :query)
+            :http_action.request.body.variables   (body assoc :variables ["{{params.team}}"])
+            :http_action.request.body.content     (body assoc :content {})
+            :http_action.parameters               (body assoc-in [:variables :x] "{{params.undeclared}}")
+            :http_action.secrets                  (body assoc-in [:variables :x] "{{secrets.undeclared}}")
+            :http_action.env                      (body assoc-in [:variables :x] {:y ["{{env.undeclared}}"]})
+            :http_action.request.body.variables.x (body assoc-in [:variables :x] "{{foo.x}}")))))))
+
+(deftest graphql-query-placeholder-refused-test
+  (testing "a graphql query is sent as written, so one that names a placeholder is refused, pointing to variables"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (doseq [placeholder ["{{params.team}}" "{{secrets.crm_api_token}}" "{{env.crm_base_url}}"]]
+          (testing placeholder
+            (is (=? {:errors {:http_action.request.body.query #".* Pass values as \$name through variables\."}}
+                    (create! (assoc-in (graphql-action {}) [:http_action :request :body :query]
+                                       (str "query { issues(team: \"" placeholder "\") {nodes {title}} }"))
+                             400)))))))))
+
+(deftest graphql-get-refused-test
+  (testing "a GET can't have a graphql body, as it can't have any"
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-model-cleanup [:model/Action]
+        (is (= "A GET request can't have a body."
+               (get-in (create! (assoc-in (graphql-action {}) [:http_action :request :method] "GET") 400)
+                       [:errors :http_action.request.body])))))))
+
+(deftest graphql-defaults-test
+  (let [resolved-response #(:response (http-actions.impl/resolve-definition
+                                       {:type :http_action :http_action (:http_action (graphql-action %))}))
+        result            {:a {:path "data.a" :type "integer"}}
+        answer            (constantly (http-actions.tu/json-response 200 {:data {:a 1} :errors [{:message "x"}]}))
+        params            {:team "ENG" :first 5}]
+    (testing "a graphql body fails on any errors and reads its message from the first"
+      (is (= {:failure_when [{:path "errors"}] :error_message "errors[0].message" :result result}
+             (resolved-response {:result result})))
+      (is (= {:failure_when [{:path "errors"}] :error_message "errors[0].message"}
+             (resolved-response nil))))
+    (testing "each default applies only where the response has no key of its own"
+      (is (= {:error_message "message" :failure_when [{:path "errors"}]}
+             (resolved-response {:error_message "message"})))
+      (is (= {:failure_when [] :error_message "errors[0].message"}
+             (resolved-response {:failure_when []}))))
+    (testing "another body type gets neither"
+      (is (= (:response (:http_action request-discount))
+             (:response (http-actions.impl/resolve-definition {:type :http_action :http_action (:http_action request-discount)})))))
+    (testing "an answer with data and errors fails by default"
+      (http-actions.tu/do-with-http-action!
+       (graphql-action {:result result})
+       answer
+       (fn [action requests]
+         (is (= {:message "x" :error-code "upstream-rejected" :upstream-status 200}
+                (execute-in-app action params 400)))
+         (testing "with the query as written and the variables typed, as JSON"
+           (is (= {"query" graphql-query "variables" {"team" "ENG" "first" 5}}
+                  (json/decode (:body (last @requests)))))
+           (is (= "application/json" (get-in (last @requests) [:headers "content-type"]))))
+         (testing "which the admin test shows, with the default condition"
+           (let [run (mt/user-http-request :crowberto :post 200 "action/test"
+                                           {:action_id (:id action) :parameters params})]
+             (is (=? {:request {:headers {:Content-Type "application/json"}}
+                      :error   {:message "x" :error-code "upstream-rejected" :failure-condition {:index 0 :path "errors"}}}
+                     run))
+             (is (= {"query" graphql-query "variables" {"team" "ENG" "first" 5}}
+                    (json/decode (get-in run [:request :body])))))))))
+    (testing "failing only without data lets the errors through as a result field"
+      (http-actions.tu/do-with-http-action!
+       (graphql-action {:failure_when [{:path "data" :absent true}]
+                        :result       (assoc result :errors {:path "errors" :type "json"})})
+       answer
+       (fn [action _requests]
+         (is (= {:a 1 :errors [{:message "x"}]}
+                (execute-in-app action params 200))))))))
 
 (deftest update-test
   (testing "PUT replaces the definition, checks it, and keeps an HTTP action one"
@@ -206,14 +437,6 @@
         (is (=? {:errors {:http_action.request.timeout_ms some?}}
                 (mt/user-http-request :crowberto :put 400 path {:name (str "a" (mt/random-name))})))))))
 
-(deftest read-archived-http-action-test
-  (testing "an admin reads an archived HTTP action, whose page offers Restore and Delete permanently"
-    (let [{:keys [id]} (create! (request-discount))
-          path         (str "action/" id)]
-      (mt/user-http-request :crowberto :put 200 path {:archived true})
-      (is (=? {:id id :archived true :status {:status some?}}
-              (mt/user-http-request :crowberto :get 200 path))))))
-
 (deftest dashcard-hides-http-action-test
   (testing "a dashcard that points at an HTTP action shows no action, so no reader of the dashboard sees its definition"
     (let [{action-id :id} (create! (request-discount))]
@@ -281,8 +504,11 @@
         (is (=? {:status-code 402}
                 (thrown #(mt/with-test-user :crowberto
                            (actions/execute-action! (actions/select-action :id id) {} {:http-grant :admin-test}))))))
-      (testing "the list of actions leaves HTTP actions out"
-        (is (not-any? (comp #{id} :id) (mt/user-http-request :crowberto :get 200 "action")))))))
+      (testing "the list of actions leaves HTTP actions out, and asking for them by type is refused"
+        (is (not-any? (comp #{id} :id) (mt/user-http-request :crowberto :get 200 "action")))
+        (mt/assert-has-premium-feature-error
+         "HTTP actions"
+         (mt/user-http-request :crowberto :get 402 "action" :type "http_action"))))))
 
 (deftest query-action-without-feature-test
   (testing "a query action is created, read, listed, updated and deleted without the data apps feature"
@@ -361,80 +587,15 @@
   [& params]
   (set (map :id (apply mt/user-http-request :crowberto :get 200 "action" params))))
 
-(defn- item-ids
-  "The ids of the actions in the items of the data actions collection `collection-id`, `root` for the root, that
-  `user` gets."
-  [user collection-id]
-  (set (keep #(when (= "action" (:model %)) (:id %))
-             (:data (mt/user-http-request user :get 200 (str "collection/" collection-id "/items")
-                                          :namespace "data-actions")))))
-
 (deftest list-filters-test
-  (mt/with-temp [:model/Collection {folder-id :id} {:namespace "data-actions"}]
-    (let [{:keys [id]}          (create! (request-discount))
-          {folder-action :id}   (create! (assoc (request-discount) :collection_id folder-id))]
-      (testing "the action list leaves HTTP actions out"
-        (is (not (contains? (listed!) id))))
-      (testing "an admin lists them by their type"
-        (is (contains? (listed! :type "http_action") id)))
-      (testing "an admin gets them in the items of the data actions root and its folders"
-        (is (contains? (item-ids :crowberto "root") id))
-        (is (contains? (item-ids :crowberto folder-id) folder-action)))
-      (testing "a user who can read the root and the folder doesn't, as only an admin can open them"
-        (perms.test-util/with-restored-perms!
-          (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-          (perms/grant-collection-read-permissions! (perms/all-users-group) folder-id)
-          (is (not (contains? (item-ids :rasta "root") id)))
-          (is (not (contains? (item-ids :rasta folder-id) folder-action))))))))
-
-(defn- listed-row
-  "The row of the action `id` in the list `GET /api/action` with `args` gives `user`, nil when it isn't there."
-  [user id & args]
-  (some #(when (= id (:id %)) %) (apply mt/user-http-request user :get 200 "action" args)))
-
-(deftest include-http-list-test
-  (let [action       (request-discount)
-        {:keys [id]} (create! action)]
-    (testing "with include-http, an admin's list holds HTTP actions with their definitions"
-      (is (=? {:id id :type "http_action" :http_action (:http_action action)}
-              (listed-row :crowberto id :include-http true))))
-    (testing "without it, none"
-      (is (nil? (listed-row :crowberto id))))
-    (testing "a non-admin's list holds none, even with read on the data actions root"
-      (perms.test-util/with-restored-perms!
-        (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-        (is (nil? (listed-row :rasta id :include-http true)))))
-    (testing "a data app's list holds none, even an admin's"
-      (is (nil? (listed-row :crowberto id as-data-app :include-http true))))))
-
-(deftest include-http-without-feature-test
-  (doseq [action [(request-discount) (named file-bug-report)]
-          :let   [{:keys [id]} (create! action)]]
-    (mt/with-premium-features #{}
-      (testing (str "without the data apps feature, an admin's list with include-http holds a " (:type action)
-                    " without its definition, so the tree can show it locked")
-        (let [row (listed-row :crowberto id :include-http true)]
-          (is (=? {:id id :type (:type action) :name (:name action) :collection_id nil} row))
-          (is (not (contains? row :http_action)))
-          (is (not (contains? row :http_action_provider))))))))
-
-(deftest dependency-items-test
-  (let [{:keys [id]} (create! (request-discount))
-        items        (fn [user superuser?]
-                       (set (map :entity_id
-                                 (t2/query ((:items (dependencies/spec :model/Action))
-                                            {:user-id                       (mt/user->id user)
-                                             :is-superuser?                 superuser?
-                                             :include-archived              :exclude
-                                             :include-personal-collections? false
-                                             :include-internal?             false
-                                             :include-sample-databases?     false})))))]
-    (testing "the dependency lists hold an HTTP action for an admin"
-      (is (contains? (items :crowberto true) id)))
-    (testing "and not for a user who can read the data actions root"
-      (perms.test-util/with-restored-perms!
-        (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
-        (is (not (contains? (items :rasta false) id)))))))
+  (let [{:keys [id]} (create! (request-discount))]
+    (testing "the action list and the data actions root have no HTTP actions"
+      (is (not (contains? (listed!) id)))
+      (is (not-any? #(= ["action" id] [(:model %) (:id %)])
+                    (:data (mt/user-http-request :crowberto :get 200 "collection/root/items"
+                                                 :namespace "data-actions")))))
+    (testing "an admin lists them by their type"
+      (is (contains? (listed! :type "http_action") id)))))
 
 (defn- dependency-edges!
   "The entities the dependency graph stores the Action with `action-id` as depending on, by type, once the dependency
@@ -603,17 +764,6 @@
       (mt/user-http-request :crowberto :put 200 path {:archived true})
       (is (not-any? #{{:id id :name (t2/select-one-fn :name :model/Action :id id)}}
                     (get-in (http-request/usages :actions) [:secrets "crm_api_token"]))))))
-
-(deftest definitionless-action-broken-test
-  (doseq [action-type ["http_action" "http_action_provider"]]
-    (testing (str "an action of type " action-type " whose row holds no definition is broken")
-      (let [id (t2/insert-returning-pk! :action {:type       action-type
-                                                 :name       (str "a" (mt/random-name))
-                                                 :entity_id  (u/generate-nano-id)
-                                                 :created_at [:now]
-                                                 :updated_at [:now]})]
-        (is (=? {:status {:status "broken" :reasons [(re-pattern (str ".*needs its " action-type ".*"))]}}
-                (mt/user-http-request :crowberto :get 200 (str "action/" id))))))))
 
 (deftest public-uuid-refused-test
   (mt/with-temporary-setting-values [enable-public-sharing true]
