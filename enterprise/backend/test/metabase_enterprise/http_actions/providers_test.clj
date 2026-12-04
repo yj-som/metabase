@@ -2,13 +2,12 @@
   (:require
    [clojure.string :as str]
    [clojure.test :refer :all]
-   [metabase-enterprise.http-actions.definition :as http-actions.definition]
+   [metabase-enterprise.http-actions.impl :as http-actions.impl]
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
    [metabase-enterprise.http-actions.providers :as providers]
-   [metabase-enterprise.http-actions.resolve :as http-actions.resolve]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu]
    [metabase-enterprise.http-request.core :as http-request]
-   [metabase-enterprise.http-request.send :as http-request.send]
+   [metabase.data-apps.core :as data-apps]
    [metabase.test :as mt]
    [metabase.util.json :as json]))
 
@@ -22,7 +21,7 @@
   (testing "each provider is one its schema accepts, and each of its templates is checked like an http_action"
     (doseq [provider (providers/all)]
       (testing (:id provider)
-        (is (= nil (http-actions.definition/provider-errors provider)))))))
+        (is (= nil (http-actions.impl/provider-errors provider)))))))
 
 (defn- github
   "The GitHub fixture provider, which only tests have."
@@ -32,9 +31,9 @@
 (deftest provider-errors-test
   (let [broken (fn [f & args] (apply update-in (github) [:templates 0] f args))]
     (testing "the fixture itself is valid"
-      (is (= nil (http-actions.definition/provider-errors (github)))))
+      (is (= nil (http-actions.impl/provider-errors (github)))))
     (testing "each rule refuses the provider, naming where"
-      (are [k provider] (contains? (http-actions.definition/provider-errors provider) k)
+      (are [k provider] (contains? (http-actions.impl/provider-errors provider) k)
         :templates
         (update (github) :templates conj (first (:templates (github))))
 
@@ -81,16 +80,16 @@
         (assoc (github) :id "GitHub")))
     (testing "a slot named twice is named as Data Studio names it"
       (is (= "Each variable slot needs its own name: github_api_url."
-             (:env (http-actions.definition/provider-errors (update (github) :env conj (first (:env (github)))))))))
+             (:env (actions.http/provider-errors (update (github) :env conj (first (:env (github)))))))))
     (testing "a config entry can't be a list"
-      (is (contains? (http-actions.definition/provider-errors
+      (is (contains? (http-actions.impl/provider-errors
                       (assoc-in (github) [:templates 0 :config 0]
                                 {:slug "owner" :name "Owner" :type "list" :items {:type "string"}}))
                      (keyword "templates[0].config[0]"))))
     (testing "a template's own timeout and identity, which an action may override, are accepted"
-      (is (= nil (http-actions.definition/provider-errors (broken assoc :timeout_ms 5000 :sign_identity false)))))
+      (is (= nil (http-actions.impl/provider-errors (broken assoc :timeout_ms 5000 :sign_identity false)))))
     (testing "a template's failure conditions are accepted"
-      (is (= nil (http-actions.definition/provider-errors
+      (is (= nil (http-actions.impl/provider-errors
                   (broken assoc-in [:response :failure_when] [{:path "ok" :equals false}
                                                               {:path "data" :absent true}
                                                               {:path "errors"}])))))))
@@ -112,7 +111,7 @@
             :when                                 default
             {:keys [allowed_hosts] :as secret}    secrets]
       (testing [provider-id slot (:slot secret)]
-        (is (http-request.send/allowed-origin? (http-request.send/origin default) allowed_hosts))))))
+        (is (http-request/allowed-origin? (http-request/origin default) allowed_hosts))))))
 
 (defn- do-with-template-action!
   "Calls `f` with a function of an expected status and parameters that runs, as Rasta in a data app, a saved action of
@@ -125,8 +124,11 @@
     :http_action_provider (cond-> {:template template-ref}
                             config (assoc :config config))}
    handler opts
-   (fn [action requests]
-     (f #(:body (actions-rest.tu/call! :rasta %1 action %2)) requests))))
+   (fn [{:keys [id]} requests]
+     (mt/with-dynamic-fn-redefs [data-apps/http-action-grant (fn [_request _action _action-id] actions-rest.tu/app-grant)]
+       (f (fn [status parameters]
+            (mt/user-http-request :rasta :post status (format "action/%d/execute" id) {:parameters parameters}))
+          requests)))))
 
 (deftest slack-failure-when-test
   (testing "Slack's post_message fails on a 200 that says `ok: false`, and keeps its whole result on a success"
@@ -143,42 +145,74 @@
          (is (= {:ok true :channel "C1" :ts "1.2"}
                 (call! 200 {"text" "hi"}))))))))
 
+(def ^:private linear-status-types
+  "The types of a Linear project status, `ProjectStatusType` in Linear's schema, in lifecycle order."
+  ["backlog" "planned" "started" "paused" "completed" "canceled"])
+
 (def ^:private linear-templates
-  "Each Linear template: its reference, the path of the connection its result reads, and `[parameters variables]` of a
-  call with no parameters and of one with every parameter, the variables being those the call sends."
+  "Each Linear template: its reference, the path of the connection its result reads, its parameters, and
+  `[parameters variables]` of calls, the variables being those a call with the parameters sends."
   [{:template-ref "linear/list_projects"
     :connection   "data.projects"
+    :parameters   [{:slug "first" :type "integer" :min 1 :max 50 :default 50}
+                   {:slug "after" :type "string"}
+                   {:slug "include_archived" :type "boolean" :default false}
+                   {:slug "status_type" :type "enum" :values linear-status-types}]
     :calls        [[{}
                     {"first" 50 "includeArchived" false}]
-                   [{"first" 2 "after" "c1" "include_archived" true "status_type" "started"}
-                    {"first" 2 "after" "c1" "includeArchived" true "statusType" "started"}]]}
+                   [{"first" 2 "after" "c1" "include_archived" true}
+                    {"first" 2 "after" "c1" "includeArchived" true}]
+                   [{"status_type" "started"}
+                    {"first" 50 "includeArchived" false "statusType" "started"}]]}
    {:template-ref "linear/list_project_updates"
     :connection   "data.projectUpdates"
+    :parameters   [{:slug "first" :type "integer" :min 1 :max 50 :default 50}
+                   {:slug "after" :type "string"}
+                   {:slug "project_id" :type "string"}
+                   {:slug "project_status_type" :type "enum" :values linear-status-types}]
     :calls        [[{}
                     {"first" 50}]
-                   [{"first" 2 "after" "c1" "project_id" "p1" "project_status_type" "planned"}
-                    {"first" 2 "after" "c1" "projectId" "p1" "projectStatusType" "planned"}]]}
+                   [{"first" 2 "after" "c1"}
+                    {"first" 2 "after" "c1"}]
+                   [{"project_id" "p1"}
+                    {"first" 50 "projectId" "p1"}]
+                   [{"project_status_type" "started"}
+                    {"first" 50 "projectStatusType" "started"}]
+                   [{"project_id" "p1" "project_status_type" "planned"}
+                    {"first" 50 "projectId" "p1" "projectStatusType" "planned"}]]}
    {:template-ref "linear/list_issues"
     :connection   "data.issues"
+    :parameters   [{:slug "first" :type "integer" :min 1 :max 250 :default 50}
+                   {:slug "after" :type "string"}
+                   {:slug "include_archived" :type "boolean" :default false}
+                   {:slug "project_id" :type "string"}
+                   {:slug "project_status_type" :type "enum" :values linear-status-types}]
     :calls        [[{}
                     {"first" 50 "includeArchived" false}]
-                   [{"first" 250 "after" "c1" "include_archived" true "project_id" "p1" "project_status_type" "paused"}
-                    {"first" 250 "after" "c1" "includeArchived" true "projectId" "p1" "projectStatusType" "paused"}]]}])
+                   [{"first" 250 "after" "c1" "include_archived" true}
+                    {"first" 250 "after" "c1" "includeArchived" true}]
+                   [{"project_id" "p1"}
+                    {"first" 50 "includeArchived" false "projectId" "p1"}]
+                   [{"project_status_type" "started"}
+                    {"first" 50 "includeArchived" false "projectStatusType" "started"}]
+                   [{"project_id" "p1" "project_status_type" "planned"}
+                    {"first" 50 "includeArchived" false "projectId" "p1" "projectStatusType" "planned"}]]}])
 
 (defn- linear-definition
   "The definition an action of the Linear template `template-ref` resolves to."
   [template-ref]
-  (http-actions.resolve/resolve-definition {:name                 "linearPage"
-                                            :type                 :http_action_provider
-                                            :http_action_provider {:template template-ref}}))
+  (http-actions.impl/resolve-definition {:name                 "linearPage"
+                                    :type                 :http_action_provider
+                                    :http_action_provider {:template template-ref}}))
 
 (deftest linear-templates-resolve-test
-  (doseq [{:keys [template-ref connection]} linear-templates]
+  (doseq [{:keys [template-ref connection parameters]} linear-templates]
     (testing template-ref
       (let [definition (linear-definition template-ref)]
         (testing "resolves to a POST of a GraphQL query to the API root, with the API key as it is, and a page of
                   results, failing on any GraphQL errors"
-          (is (=? {:secrets    ["linear_api_key"]
+          (is (=? {:parameters parameters
+                   :secrets    ["linear_api_key"]
                    :env        ["linear_api_url"]
                    :request    {:method  "POST"
                                 :url     "{{env.linear_api_url}}/graphql"
@@ -191,10 +225,11 @@
                                                                 :type "boolean"}
                                                 :end_cursor    {:path (str connection ".pageInfo.endCursor")
                                                                 :type "string"}}}}
-                  definition)))
+                  definition))
+          (is (= (count parameters) (count (:parameters definition)))))
         (testing "only reads, so it keeps its result for 5 minutes"
-          (is (nil? (http-request/write-reason (:request definition) (http-request/template-names (:request definition)))))
-          (is (= 300 (get-in definition [:response :cache :ttl_seconds]))))))))
+          (is (not (http-request/graphql-writes? (get-in definition [:request :body :query]))))
+          (is (= 300 (http-actions.impl/cache-ttl-seconds definition))))))))
 
 (def ^:private linear-server
   "The options of [[do-with-template-action!]] for the Linear provider, with an API key."
