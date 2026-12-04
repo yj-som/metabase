@@ -21,22 +21,27 @@ summary: Breaking changes to the Metabase API, listed by release.
   - `POST /api/action` takes `{name, description, type: "http_action", http_action: {...}}` or
     `{name, description, type: "http_action_provider", http_action_provider: {...}}`. Only superusers create HTTP
     actions. The name starts with a letter, holds only letters, digits and underscores, and no other HTTP action has
-    it, ignoring case. An HTTP action's `collection_id` is a collection of the `data-actions` namespace, or `null`
-    for the root of that namespace; any other collection is answered with `400`. An HTTP action has no `model_id`,
-    `parameters`, `parameter_mappings` or `visualization_settings`; its `parameters` in responses are computed
-    from its definition. An invalid definition is answered with `400` and an `errors` map from the path of each
-    wrong part to what is wrong.
+    it, ignoring case. An HTTP action has no `collection_id`, `model_id`, `parameters`, `parameter_mappings` or
+    `visualization_settings`; its `parameters` in responses are computed from its definition. An invalid definition
+    is answered with `400` and an `errors` map from the path of each wrong part to what is wrong.
+  - An `http_action_provider` must name a known template, or the answer is `400` with the error at
+    `http_action_provider.template`; only a serialization import keeps an unknown one, whose `status` then says it is
+    broken. It must only narrow the template's parameters (limits only tighten, enum `values` only shrink, `required`
+    and `hidden` can't be turned off, `hidden` needs a `default`, and a `default` must fit its own limits and values),
+    give a value to each required `config` entry, hold only literals and `{{env.*}}` in `config` values and bind only
+    the provider's slots; its `parameters` in responses are computed from the definition its template resolves to.
+    An `http_action` parameter's `default` must fit its own limits and values too.
   - `PUT /api/action/:id` replaces the `http_action` or `http_action_provider` map whole.
-  - `GET /api/action` leaves HTTP actions out, unless `type` names an HTTP type, or `include-http=true` asks for
-    them with the other actions. Without the Data Apps premium feature, the HTTP actions it lists have no definition.
-    Only superusers read HTTP actions, there, with `GET /api/action/:id`, and among the items of
-    `GET /api/collection/:id/items` for a `data-actions` collection or its root. A data app never reads them:
-    `GET /api/action/:id` answers `403`.
+  - `GET /api/action` leaves HTTP actions out, unless `type` names an HTTP type. Only superusers read HTTP actions,
+    there and with `GET /api/action/:id`. A data app never reads them: `GET /api/action/:id` answers `403`.
+  - Both return each HTTP action with `status: {status, reasons}`. `status` is `ok`, `needs-setup` when a secret or
+    env value it uses isn't set (an env slot with a `default` counts as set) or it signs the user's identity and JWT
+    SSO or the identity origins aren't set up, or `broken` when its template is unknown or doesn't resolve. `reasons`
+    say what is missing or wrong.
   - `POST /api/action/:id/execute` runs an HTTP action only for a data app that lists it in its `allowed_actions`,
-    called by a user who can open the app and one of whose groups can read the action's `data-actions` collection,
-    or its root for an action at the root, or for a data app's dev preview that a superuser's API key authenticates
-    and that names the action by its entity id, with no list. It answers `403` with the `error-code` `no-access`
-    to a user whose groups can't read that collection, and `403` with `not-allowed` otherwise. Success is a `200` whose body holds only the result fields the action declares. An error's body is
+    called by a user who can open the app, or for a data app's dev preview that a superuser's API key authenticates
+    and that names the action by its entity id, with no list. It answers `403` with the `error-code` `not-allowed`
+    otherwise. Success is a `200` whose body holds only the result fields the action declares. An error's body is
     `{message, error-code, upstream-status?, errors?}`. The codes are `action-missing` (`404`) for an action the app
     lists, or the dev preview names, that is archived, no longer exists or has no HTTP type,
     `invalid-parameters` (`400`, with `errors` by parameter), `not-configured` and `host-not-allowed` (`400`),
@@ -57,6 +62,14 @@ summary: Breaking changes to the Metabase API, listed by release.
     uses, and of the `X-Metabase-Identity` header, are `***`
     everywhere in it. What stops the request from being built, such as invalid parameters or a secret that isn't set,
     is answered as an error of the endpoint. A data app can't call it: it answers `403`.
+  - The new `GET /api/action/template` lists, for superusers only, the providers of the templates that an action of
+    type `http_action_provider` names as `provider/template`, such as `github/create_issue`. Each provider has `id`,
+    `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `env`, its env slots
+    `{slot, name, description, default?}`, whose `default` is the API root used when the instance hasn't set the
+    value, and `templates`. Each template has `id`, `name`, `description`, `config` and `parameters`, typed parameters
+    as in an `http_action`, `request` and `response`, as in an `http_action` but with the request's `timeout_ms` and
+    `sign_identity` on the template itself, where they are optional. A data app can't call it: it answers `403`.
+    Without the Data Apps feature it answers `402`.
   - A dashcard can't hold an HTTP action: `PUT /api/dashboard/:id` answers a dashcard with the `action_id` of one with
     `400`, and a serialization import refuses it. The dashcards of `GET /api/dashboard/:id` have no `action` for one.
   - The new `/api/ee/http-request/secret` and `/api/ee/http-request/env` endpoints manage, for superusers only, the
@@ -78,17 +91,12 @@ summary: Breaking changes to the Metabase API, listed by release.
   - `GET /api/ee/apps/generate/schema` takes `action-ids`, the entity ids of the HTTP actions to type, and answers
     `schemaVersion: 4`, with `httpActions`: each action's `entityId`, `name`, `parameters` and `result`. An id that
     names no HTTP action that isn't archived is skipped.
-  - `GET /api/ee/apps/:slug/bundle` answers with the header `X-Metabase-Data-App-Runnable-Actions`, a JSON array
-    of the entity ids of the HTTP actions in the app's `allowed_actions` that the user can run, sorted, and
-    `Cache-Control: private, no-cache`, on a `200` and on a `304` alike. A data app whose `allowed_actions` names
-    an action that doesn't exist, is archived, or isn't an HTTP action still opens, and that id is in no user's list.
-    The data apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have
-    `missing_actions` for superusers, those of the entity ids in `allowed_actions` that name no live HTTP action,
-    sorted.
-  - Each group of `GET /api/ee/apps/:slug/group-permission-warnings` has `missing_actions` next to
-    `missing_tables`: the live HTTP actions the app lists that neither the group nor All Users (All tenant users for
-    a tenant group) can run, each `{id, entity_id, name, type, collection, other_action_count}`, with `template`
-    for an `http_action_provider`. A group with missing actions and no missing tables is now listed.
+  - A data app whose `allowed_actions` names an action that doesn't exist, is archived, or isn't an HTTP action no
+    longer opens. `GET /api/ee/apps/:slug` answers other users with `409` and the `error-code`
+    `data-app-action-missing`, and `GET /api/ee/apps/:slug/bundle` answers everyone that way, also for a matching
+    `If-None-Match`; for superusers its body also has `missing-action-ids`. Superusers still read the app: the data
+    apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have `missing_actions` for
+    them, those of the entity ids in `allowed_actions` that name no live HTTP action, sorted.
 
 ## Metabase 0.66.0
 
