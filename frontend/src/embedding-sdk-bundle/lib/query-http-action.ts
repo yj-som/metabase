@@ -12,10 +12,12 @@ import {
 import type {
   BaseEntityId,
   HttpActionRead,
-  ParametersForActionExecution,
+  HttpActionTestParameters,
   QueryHttpActionPagesRequest,
   QueryHttpActionRequest,
 } from "metabase-types/api";
+
+import type { ExecuteActionResult } from "./execute-action";
 
 export type HttpActionReadTarget = {
   /** An entry of the app's schema that declares a cache. */
@@ -24,10 +26,23 @@ export type HttpActionReadTarget = {
 };
 
 /** A reader's list of an HTTP action that caches, from the first page's parameters. */
-export type HttpActionPagesTarget = HttpActionReadTarget &
-  Pick<QueryHttpActionPagesRequest, "listId" | "getNextParams">;
+export type HttpActionPagesTarget = HttpActionReadTarget & {
+  /** Keeps each reader's list apart, as two lists of the same first page may read on differently. */
+  listId: string;
+  /** The next page's parameters, or `null` (or `undefined`) for none. */
+  getNextParams: (
+    lastPage: ExecuteActionResult,
+    pages: ExecuteActionResult[],
+    pageParams: Record<string, unknown>[],
+  ) => Record<string, unknown> | null | undefined;
+};
 
-type ReadOptions = Pick<QueryHttpActionPagesRequest, "fresh" | "skipMemory">;
+type ReadOptions = {
+  /** Asks the server for a new result, which it honors for a superuser only. */
+  fresh?: boolean;
+  /** Skips the results kept in memory, but not the server's. */
+  skipMemory?: boolean;
+};
 
 export type QueryHttpActionParams = HttpActionReadTarget & ReadOptions;
 
@@ -65,7 +80,7 @@ const getQueryArgs = ({
   id: definition.entityId as BaseEntityId,
   // Forwarded unchanged: the SDK keeps the parameter bag loose, and the
   // endpoint validates the values server-side.
-  parameters: parameters as ParametersForActionExecution,
+  parameters: parameters as HttpActionTestParameters,
   maxTtlSeconds: definition.cache.ttlSeconds,
 });
 
@@ -76,37 +91,44 @@ const getPagesArgs = ({
 }: HttpActionPagesTarget): QueryHttpActionPagesRequest => ({
   ...getQueryArgs(target),
   listId,
-  getNextParams,
+  // Loose for the same reason as the parameters.
+  getNextParams: getNextParams as QueryHttpActionPagesRequest["getNextParams"],
 });
 
 /**
- * Dispatches `initiate` once `wait` settles. `release` lets go of a read that
- * starts at once: one that waits is a refetch, which subscribes nothing, as
- * RTK's own `refetch` doesn't.
+ * Dispatches `initiate` once `wait` settles, unless the read is released
+ * first, and holds what it starts until `release`.
  */
 function startRead(
   wait: Promise<unknown> | undefined,
-  initiate: () => Promise<unknown> & { unsubscribe: () => void },
+  initiate: () => PromiseLike<unknown> & { unsubscribe: () => void },
 ): QueryHttpActionResult {
-  if (wait !== undefined) {
-    return {
-      promise: wait.then(initiate).then(() => undefined),
-      release: () => undefined,
-    };
-  }
-  // Without a wait, the read starts now, so that a call right after joins it.
-  const read = initiate();
+  let subscription: { unsubscribe: () => void } | undefined;
+  let isReleased = false;
+
+  const start = async () => {
+    if (!isReleased) {
+      const started = initiate();
+      subscription = started;
+      await started;
+    }
+  };
+
   return {
-    promise: read.then(() => undefined),
-    release: () => read.unsubscribe(),
+    // Without a wait, the read starts now, so that a call right after joins it.
+    promise: wait === undefined ? start() : wait.then(start),
+    release: () => {
+      isReleased = true;
+      subscription?.unsubscribe();
+    },
   };
 }
 
 /**
  * Starts a read of an HTTP action that caches, through the store's RTK Query
  * cache: identical reads join the one in flight, and a result is served again
- * until the smaller of the server's and the schema's TTL passes. A read
- * without `fresh` or `skipMemory` keeps the result until `release`.
+ * until the smaller of the server's and the schema's TTL passes. The read's
+ * subscription keeps the result until `release`.
  */
 export const queryHttpAction =
   (reduxStore: SdkStore) =>
@@ -116,7 +138,6 @@ export const queryHttpAction =
     ...target
   }: QueryHttpActionParams): QueryHttpActionResult => {
     const args = { ...getQueryArgs(target), fresh };
-    const isRefetch = fresh === true || skipMemory === true;
 
     return startRead(
       // A read in flight would answer this one, without `fresh`.
@@ -128,8 +149,7 @@ export const queryHttpAction =
       () =>
         reduxStore.dispatch(
           queryHttpActionEndpoint.initiate(args, {
-            subscribe: !isRefetch,
-            forceRefetch: isRefetch,
+            forceRefetch: fresh === true || skipMemory === true,
           }),
         ),
     );
@@ -140,9 +160,8 @@ export const queryHttpAction =
  * for the list: its first page, the next page with `direction`, or every page
  * again with `fresh` or `skipMemory`. Each page is a read like
  * `queryHttpAction`'s, so a page another reader holds comes from memory. A
- * list whose last read failed, or one of whose pages expired, is read again.
- * A read without `direction`, `fresh` or `skipMemory` keeps the list until
- * `release`.
+ * list whose last read failed, or one of whose pages expired, is read again,
+ * and so is a list whose refetch failed, when its next page is read.
  */
 export const queryHttpActionPages =
   (reduxStore: SdkStore) =>
@@ -154,15 +173,21 @@ export const queryHttpActionPages =
   }: QueryHttpActionPagesParams): QueryHttpActionResult => {
     const args = { ...getPagesArgs(target), fresh, skipMemory };
     const isRefetch = fresh === true || skipMemory === true;
-    // RTK never checks an infinite entry's own `forceRefetch`.
-    const isStale = () => {
-      const { data, status } = queryHttpActionPagesEndpoint.select(args)(
-        reduxStore.getState(),
-      );
-      return (
-        status === QueryStatus.rejected ||
-        (data?.pages.some((page) => !isUnexpiredRead(page)) ?? false)
-      );
+    const getReadOptions = () => {
+      const { data, isError, isFetchNextPageError } =
+        queryHttpActionPagesEndpoint.select(args)(reduxStore.getState());
+      // A failed refetch keeps the list it had, so the page that failed is
+      // the next page, which only reading the list again reaches.
+      const readDirection =
+        isError && !isFetchNextPageError ? undefined : direction;
+      // RTK never checks an infinite entry's own `forceRefetch`.
+      const isStale =
+        isError ||
+        (data?.pages.some((page) => !isUnexpiredRead(page)) ?? false);
+      return {
+        direction: readDirection,
+        forceRefetch: isRefetch || (readDirection === undefined && isStale),
+      };
     };
 
     return startRead(
@@ -175,10 +200,8 @@ export const queryHttpActionPages =
       () =>
         reduxStore.dispatch(
           queryHttpActionPagesEndpoint.initiate(args, {
-            subscribe: direction === undefined && !isRefetch,
-            direction,
+            ...getReadOptions(),
             initialPageParam: args.parameters,
-            forceRefetch: isRefetch || (direction === undefined && isStale()),
           }),
         ),
     );
