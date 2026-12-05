@@ -59,6 +59,7 @@ function TestPanel(props: Required<Pick<SetupOpts, "parameters">>) {
       {...props}
       failureWhen={[]}
       target={TARGET}
+      isCaching={false}
       state={state}
       onStateChange={setState}
     />
