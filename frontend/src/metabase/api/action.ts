@@ -13,7 +13,6 @@ import type {
   DataStudioAction,
   ExecuteActionRequest,
   ExecuteDashcardActionRequest,
-  ExecuteHttpActionRequest,
   ExecuteUnsavedActionRequest,
   GetActionRequest,
   HttpActionRead,
@@ -21,6 +20,7 @@ import type {
   ParametersForActionExecution,
   PrefetchActionValuesRequest,
   PrefetchDashcardValuesRequest,
+  QueryHttpActionPagesRequest,
   QueryHttpActionRequest,
   UpdateActionRequest,
   WritebackAction,
@@ -30,6 +30,7 @@ import type { GetPublicAction } from "metabase-types/api/actions";
 import { isObject } from "metabase-types/guards";
 
 import { Api, type baseQuery } from "./api";
+import { parseSeconds } from "./client/errors";
 import {
   idTag,
   invalidateTags,
@@ -44,18 +45,18 @@ const RESULT_AGE_HEADER = "X-Metabase-Result-Age";
 const RESULT_TTL_HEADER = "X-Metabase-Result-TTL";
 /* eslint-enable metabase/no-literal-metabase-strings */
 
-type RunHttpActionRequest = {
+type RunActionRequest = {
   id: WritebackActionId | BaseEntityId;
   body: Record<string, unknown>;
   headers?: Record<string, string>;
 };
 
-/** Runs an HTTP action on the raw response: `toData` gets a success's headers, and an error keeps its own. */
-async function runHttpAction<TData>(
+/** Runs an action on the raw response: `toData` gets a success's headers, and an error keeps its own, such as an HTTP action's `Retry-After`. */
+async function runAction<TData>(
   runBaseQuery: (
     args: Parameters<typeof baseQuery>[0],
   ) => ReturnType<typeof baseQuery>,
-  { id, body, headers }: RunHttpActionRequest,
+  { id, body, headers }: RunActionRequest,
   toData: (result: ActionExecutionResult, headers: Headers) => TData,
 ): Promise<QueryReturnValue<TData, unknown, undefined>> {
   const { data: response, error } = await runBaseQuery({
@@ -85,9 +86,6 @@ async function runHttpAction<TData>(
   }
 }
 
-const parseSeconds = (value: string | null): number | null =>
-  value !== null && /^\d+$/.test(value) ? Number(value) : null;
-
 /** `fetchedAt` comes from the result's age, not a server clock; without both of the server's headers the result isn't kept. */
 function toHttpActionRead(
   result: ActionExecutionResult,
@@ -107,8 +105,12 @@ function toHttpActionRead(
   };
 }
 
-const isUnexpiredRead = (read: HttpActionRead | undefined): boolean =>
+export const isUnexpiredRead = (read: HttpActionRead | undefined): boolean =>
   read !== undefined && Date.now() < read.fetchedAt + read.ttlSeconds * 1000;
+
+// An app may read per row or per keystroke, so what no reader holds goes after
+// this many seconds, before its TTL if that is longer.
+const UNUSED_READ_SECONDS = 300;
 
 export const actionApi = Api.injectEndpoints({
   endpoints: (builder) => ({
@@ -260,23 +262,13 @@ export const actionApi = Api.injectEndpoints({
       ActionExecutionResult,
       ExecuteActionRequest
     >({
-      query: ({ id, parameters }) => ({
-        method: "POST",
-        url: `/api/action/${id}/execute`,
-        body: { parameters },
-      }),
-    }),
-    executeHttpAction: builder.mutation<
-      ActionExecutionResult,
-      ExecuteHttpActionRequest
-    >({
       queryFn: (
         { id, parameters, requestId },
         _api,
         _extraOptions,
         baseQuery,
       ) =>
-        runHttpAction(
+        runAction(
           baseQuery,
           {
             id,
@@ -296,7 +288,7 @@ export const actionApi = Api.injectEndpoints({
         _extraOptions,
         baseQuery,
       ) =>
-        runHttpAction(
+        runAction(
           baseQuery,
           { id, body: { parameters, read: true, fresh } },
           (result, headers) => toHttpActionRead(result, headers, maxTtlSeconds),
@@ -309,15 +301,66 @@ export const actionApi = Api.injectEndpoints({
         }),
       // RTK keeps the data of an entry whose last read failed, and would answer
       // a new reader with that read's error until the data expires.
-      forceRefetch: ({ currentArg, endpointState }) =>
-        currentArg?.fresh === true ||
-        currentArg?.skipMemory === true ||
+      forceRefetch: ({ endpointState }) =>
         endpointState?.status === QueryStatus.rejected ||
         // RTK types every entry's data as unknown; this entry's is this endpoint's result
         !isUnexpiredRead(endpointState?.data as HttpActionRead | undefined),
-      // An app may read per row or per keystroke, so what no reader holds goes
-      // after this many seconds, before its TTL if that is longer.
-      keepUnusedDataFor: 300,
+      keepUnusedDataFor: UNUSED_READ_SECONDS,
+    }),
+    queryHttpActionPages: builder.infiniteQuery<
+      HttpActionRead,
+      QueryHttpActionPagesRequest,
+      ParametersForActionExecution
+    >({
+      infiniteQueryOptions: {
+        // Unused: each read passes its first page's parameters.
+        initialPageParam: {},
+        getNextPageParam: (
+          lastPage,
+          pages,
+          _lastPageParams,
+          pageParams,
+          { getNextParams },
+        ) =>
+          getNextParams(
+            lastPage.result,
+            pages.map(({ result }) => result),
+            pageParams,
+          ),
+      },
+      // Each page is a read of `queryHttpAction`, so that a page that hasn't
+      // expired comes from memory, and every reader of a page shares it.
+      queryFn: async (
+        { queryArg: { id, maxTtlSeconds, fresh, skipMemory }, pageParam },
+        { dispatch },
+      ): Promise<QueryReturnValue<HttpActionRead, unknown, undefined>> => {
+        const args = { id, parameters: pageParam, maxTtlSeconds, fresh };
+        if (fresh === true) {
+          // A read in flight would answer this one, without `fresh`.
+          await dispatch(
+            actionApi.util.getRunningQueryThunk("queryHttpAction", args),
+          );
+        }
+        const read = dispatch(
+          actionApi.endpoints.queryHttpAction.initiate(args, {
+            forceRefetch: fresh === true || skipMemory === true,
+          }),
+        );
+        try {
+          return { data: await read.unwrap() };
+        } catch (error) {
+          return { error };
+        } finally {
+          read.unsubscribe();
+        }
+      },
+      serializeQueryArgs: ({ endpointName, endpointDefinition, queryArgs }) =>
+        defaultSerializeQueryArgs({
+          endpointName,
+          endpointDefinition,
+          queryArgs: _.pick(queryArgs, "listId", "id", "parameters"),
+        }),
+      keepUnusedDataFor: UNUSED_READ_SECONDS,
     }),
     executeUnsavedAction: builder.mutation<
       ActionExecutionResult,
@@ -385,8 +428,8 @@ export const {
     deleteActionPublicLink,
     createActionPublicLink,
     executeAction,
-    executeHttpAction,
     queryHttpAction,
+    queryHttpActionPages,
     executeUnsavedAction,
     prefetchActionValues,
     executeDashcardAction,

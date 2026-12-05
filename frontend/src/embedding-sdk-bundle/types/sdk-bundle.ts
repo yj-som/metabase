@@ -31,8 +31,11 @@ import type {
   QueryDatasetResult,
 } from "embedding-sdk-bundle/lib/query-dataset";
 import type {
+  HttpActionPagesSnapshot,
+  HttpActionPagesTarget,
   HttpActionReadSnapshot,
   HttpActionReadTarget,
+  QueryHttpActionPagesParams,
   QueryHttpActionParams,
   QueryHttpActionResult,
 } from "embedding-sdk-bundle/lib/query-http-action";
@@ -120,6 +123,9 @@ type ReduxStoreUtilityFunctionExports = {
   queryHttpAction: ReduxStoreUtilityFunction<
     (params: QueryHttpActionParams) => QueryHttpActionResult
   >;
+  queryHttpActionPages: ReduxStoreUtilityFunction<
+    (params: QueryHttpActionPagesParams) => QueryHttpActionResult
+  >;
 };
 
 type ReduxStoreSelectorsExports = {
@@ -130,6 +136,9 @@ type ReduxStoreSelectorsExports = {
   getHttpActionReadSelector: (
     target: HttpActionReadTarget,
   ) => ReduxStoreSelector<HttpActionReadSnapshot>;
+  getHttpActionPagesSelector: (
+    target: HttpActionPagesTarget,
+  ) => ReduxStoreSelector<HttpActionPagesSnapshot>;
 };
 
 type InternalHooksExports = {

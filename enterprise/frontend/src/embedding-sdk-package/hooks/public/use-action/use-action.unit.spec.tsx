@@ -6,13 +6,18 @@ import { executeAction } from "embedding-sdk-bundle/lib/execute-action";
 import { getLoginStatus } from "embedding-sdk-bundle/store/selectors";
 import { renderWithSDKProviders } from "embedding-sdk-bundle/test/__support__/ui";
 import { createMockSdkConfig } from "embedding-sdk-bundle/test/mocks/config";
+import {
+  type ExecuteResponse,
+  REQUEST_DISCOUNT,
+  respondInOrder,
+} from "embedding-sdk-bundle/test/mocks/http-action";
 import { setupSdkState } from "embedding-sdk-bundle/test/server-mocks/sdk-init";
 import type { SdkActionId } from "embedding-sdk-bundle/types/action";
 import { ensureMetabaseProviderPropsStore } from "embedding-sdk-shared/lib/ensure-metabase-provider-props-store";
 import { defer } from "metabase/utils/promise";
 import { isUuid } from "metabase/utils/uuid";
 
-import { type ExecuteResponse, REQUEST_DISCOUNT } from "./tests/fixtures";
+import { renderReaders } from "./tests/setup";
 import { useAction, useDataAppAction } from "./use-action";
 
 const TEST_ACTION_ID = 42;
@@ -301,23 +306,9 @@ type HttpActionSetupOpts = {
 };
 
 function setupHttpAction({ responses }: HttpActionSetupOpts) {
-  const pendingResponses = [...responses];
-  fetchMock.post(HTTP_EXECUTE_PATH, () => {
-    const response = pendingResponses.shift();
-    if (response === undefined) {
-      throw new Error("No response left for the HTTP action");
-    }
-    return response;
-  });
-
-  const { state } = setupSdkState();
-
-  renderWithSDKProviders(<HttpActionTestComponent />, {
-    metabaseEmbeddingSdkBundleExports: { executeAction, getLoginStatus },
-    storeInitialState: state,
-    componentProviderProps: {
-      authConfig: createMockSdkConfig(),
-    },
+  respondInOrder(HTTP_EXECUTE_PATH, responses);
+  renderReaders(<HttpActionTestComponent />, {
+    bundleExports: { executeAction, getLoginStatus },
   });
 }
 
