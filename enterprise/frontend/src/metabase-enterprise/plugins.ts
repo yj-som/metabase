@@ -29,7 +29,6 @@ import { initializePlugin as initializeEmbeddingIframeSdk } from "./embedding_if
 import { initializePlugin as initializeEmbeddingIframeSdkSetup } from "./embedding_iframe_sdk_setup";
 import { initializePlugin as initializeFeatureLevelPermissions } from "./feature_level_permissions";
 import { initializePlugin as initializeGroupManagers } from "./group_managers";
-import { initializePlugin as initializeHttpActions } from "./http-actions";
 import { initializePlugin as initializeMetabot } from "./metabot";
 import { initializePlugin as initializeModelPersistence } from "./model_persistence";
 import { initializePlugin as initializeMonitorApiKeyUsage } from "./monitor/api-key-usage";
@@ -88,7 +87,6 @@ export function initializePlugins() {
   initializeEmbeddingSdk();
   initializeFeatureLevelPermissions();
   initializeGroupManagers();
-  initializeHttpActions();
   initializeLibrary();
   initializeMetabot();
   initializeModelPersistence();
