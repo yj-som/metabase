@@ -146,25 +146,31 @@ describe("toActionExecuteError", () => {
       });
     });
 
-    it("omits errorCode and upstreamStatus when the body has none, or they are mistyped", () => {
+    it("omits errorCode, upstreamStatus and retryAfter when the body has none, or they are mistyped", () => {
       const result = toActionExecuteError({
         status: 400,
-        data: { message: "x", "error-code": 7, "upstream-status": "422" },
+        data: {
+          message: "x",
+          "error-code": 7,
+          "upstream-status": "422",
+          "retry-after": "540",
+        },
         isCancelled: false,
       });
 
       expect(result.data).not.toHaveProperty("errorCode");
       expect(result.data).not.toHaveProperty("upstreamStatus");
+      expect(result).not.toHaveProperty("retryAfter");
     });
 
-    it("passes the seconds of Retry-After as retryAfter, however long", () => {
+    it("passes the body's retry-after as retryAfter", () => {
       const result = toActionExecuteError({
         status: 429,
         data: {
           message: "Too many attempts",
           "error-code": "too-many-requests",
+          "retry-after": 540,
         },
-        headers: { "content-type": "application/json", "retry-after": "540" },
       });
 
       expect(result).toEqual({
@@ -173,22 +179,6 @@ describe("toActionExecuteError", () => {
         isCancelled: false,
         retryAfter: 540,
       });
-    });
-
-    it("omits retryAfter without a Retry-After of seconds", () => {
-      const withoutHeader = toActionExecuteError({
-        status: 429,
-        data: { message: "x" },
-        headers: {},
-      });
-      const withDate = toActionExecuteError({
-        status: 429,
-        data: { message: "x" },
-        headers: { "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" },
-      });
-
-      expect(withoutHeader).not.toHaveProperty("retryAfter");
-      expect(withDate).not.toHaveProperty("retryAfter");
     });
 
     it("omits `errors` when the body has none", () => {

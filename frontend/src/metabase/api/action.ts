@@ -38,9 +38,9 @@ import {
   provideActionListTags,
   provideActionTags,
 } from "./tags";
+import { runRtkEndpoint } from "./utils";
 
 /* eslint-disable metabase/no-literal-metabase-strings -- HTTP header names */
-const REQUEST_ID_HEADER = "X-Metabase-Request-Id";
 const RESULT_AGE_HEADER = "X-Metabase-Result-Age";
 const RESULT_TTL_HEADER = "X-Metabase-Result-TTL";
 /* eslint-enable metabase/no-literal-metabase-strings */
@@ -48,22 +48,20 @@ const RESULT_TTL_HEADER = "X-Metabase-Result-TTL";
 type RunActionRequest = {
   id: WritebackActionId | BaseEntityId;
   body: Record<string, unknown>;
-  headers?: Record<string, string>;
 };
 
-/** Runs an action on the raw response: `toData` gets a success's headers, and an error keeps its own, such as an HTTP action's `Retry-After`. */
+/** Runs an action on the raw response, so that `toData` gets a success's headers. */
 async function runAction<TData>(
   runBaseQuery: (
     args: Parameters<typeof baseQuery>[0],
   ) => ReturnType<typeof baseQuery>,
-  { id, body, headers }: RunActionRequest,
+  { id, body }: RunActionRequest,
   toData: (result: ActionExecutionResult, headers: Headers) => TData,
 ): Promise<QueryReturnValue<TData, unknown, undefined>> {
   const { data: response, error } = await runBaseQuery({
     method: "POST",
     url: `/api/action/${id}/execute`,
     body,
-    headers,
     rawResponse: true,
   });
 
@@ -262,24 +260,16 @@ export const actionApi = Api.injectEndpoints({
       ActionExecutionResult,
       ExecuteActionRequest
     >({
-      queryFn: (
-        { id, parameters, requestId },
-        _api,
-        _extraOptions,
-        baseQuery,
-      ) =>
-        runAction(
-          baseQuery,
-          {
-            id,
-            body: { parameters },
-            headers:
-              requestId === undefined
-                ? undefined
-                : { [REQUEST_ID_HEADER]: requestId },
-          },
-          (result) => result,
-        ),
+      query: ({ id, parameters, requestId }) => ({
+        method: "POST",
+        url: `/api/action/${id}/execute`,
+        body: { parameters },
+        headers:
+          requestId === undefined
+            ? undefined
+            : // eslint-disable-next-line metabase/no-literal-metabase-strings -- HTTP header name
+              { "X-Metabase-Request-Id": requestId },
+      }),
     }),
     queryHttpAction: builder.query<HttpActionRead, QueryHttpActionRequest>({
       queryFn: (
@@ -341,17 +331,17 @@ export const actionApi = Api.injectEndpoints({
             actionApi.util.getRunningQueryThunk("queryHttpAction", args),
           );
         }
-        const read = dispatch(
-          actionApi.endpoints.queryHttpAction.initiate(args, {
-            forceRefetch: fresh === true || skipMemory === true,
-          }),
-        );
         try {
-          return { data: await read.unwrap() };
+          return {
+            data: await runRtkEndpoint(
+              args,
+              dispatch,
+              actionApi.endpoints.queryHttpAction,
+              { forceRefetch: fresh === true || skipMemory === true },
+            ),
+          };
         } catch (error) {
           return { error };
-        } finally {
-          read.unsubscribe();
         }
       },
       serializeQueryArgs: ({ endpointName, endpointDefinition, queryArgs }) =>

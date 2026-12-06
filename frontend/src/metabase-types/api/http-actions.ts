@@ -208,9 +208,9 @@ export type QueryHttpActionPagesRequest = QueryHttpActionRequest & {
   getNextParams: (
     lastPage: ActionExecutionResult,
     pages: ActionExecutionResult[],
-    pageParams: ParametersForActionExecution[],
+    pageParams: Record<string, unknown>[],
   ) => ParametersForActionExecution | null | undefined;
-  /** Skips the pages the frontend keeps, but not the server's. */
+  /** Skips the results the frontend keeps, but not the server's. */
   skipMemory?: boolean;
 };
 

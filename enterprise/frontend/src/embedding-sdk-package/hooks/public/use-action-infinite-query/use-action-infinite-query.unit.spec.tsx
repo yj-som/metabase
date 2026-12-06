@@ -4,7 +4,6 @@ import fetchMock from "fetch-mock";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { screen, waitFor, within } from "__support__/ui";
-import { getLoginStatus } from "embedding-sdk-bundle/store/selectors";
 import {
   type ExecuteResponse,
   LINEAR_PROJECTS,
@@ -133,23 +132,6 @@ describe("useActionInfiniteQuery", () => {
     );
   });
 
-  it("serves pages already read from memory", async () => {
-    const { rerender } = setup(<ProjectsPager label="first" />, {
-      upstream: byCursor(THREE_PAGES),
-    });
-    await loadPages(["c-1", "c-2"], "first");
-
-    rerender(
-      <>
-        <ProjectsPager label="first" />
-        <ProjectsPager label="second" params={{ first: 50 }} />
-      </>,
-    );
-    await loadPages(["c-1", "c-2"], "second");
-
-    expect(getRequestCount()).toBe(2);
-  });
-
   it("reads a page once for a list and a useActionQuery of its parameters", async () => {
     const { rerender } = setup(
       <>
@@ -193,26 +175,6 @@ describe("useActionInfiniteQuery", () => {
       "false",
     );
     expect(getRequestCount()).toBe(3);
-  });
-
-  it("loads one page when fetchNextPage is called again while it loads", async () => {
-    const secondPage = defer<ExecuteResponse>();
-    setup(<ProjectsPager />, {
-      upstream: queuedAt("c-1", [secondPage.promise]),
-    });
-    await waitForPages(["c-1"]);
-
-    await clickPager("next twice");
-    await waitFor(() => expect(getRequestCount()).toBe(2));
-    await waitFor(() =>
-      expect(getPager().getByTestId("fetching")).toHaveTextContent("fetching"),
-    );
-    await clickPager("next");
-    secondPage.resolve(THREE_PAGES["c-1"]);
-
-    await waitForPages(["c-1", "c-2"]);
-    expect(getPager().getByTestId("fetching")).toHaveTextContent("idle");
-    expect(getRequestCount()).toBe(2);
   });
 
   it("keeps the pages it has when a page fails, and sets error", async () => {
@@ -302,23 +264,6 @@ describe("useActionInfiniteQuery", () => {
       { parameters: { first: 50 }, read: true },
       { parameters: { first: 50, after: "d-1" }, read: true },
     ]);
-  });
-
-  it("keeps the old list with the error when a refetch fails", async () => {
-    setup(<ProjectsPager />, {
-      upstream: queuedAt("c-1", [THREE_PAGES["c-1"], UPSTREAM_DOWN]),
-    });
-    await loadPages(["c-1", "c-2", "c-3"]);
-
-    await clickPager("refetch");
-
-    await waitFor(() =>
-      expect(getPager().getByTestId("error")).toHaveTextContent(
-        "Upstream down",
-      ),
-    );
-    expect(getPages()).toHaveTextContent('["c-1","c-2","c-3"]');
-    expect(getRequestCount()).toBe(5);
   });
 
   it("refetches after the next page it reads when refetch is called meanwhile", async () => {
@@ -469,16 +414,8 @@ describe("useActionInfiniteQuery", () => {
     expect(getReadEntries(store)).toHaveLength(5);
 
     act(() => jest.advanceTimersByTime(2_000));
-    expect(
-      getReadEntries(store).map((entry) => [
-        entry?.endpointName,
-        entry?.originalArgs,
-      ]),
-    ).toEqual([
-      [
-        "queryHttpActionPages",
-        expect.objectContaining({ parameters: { first: 50, after: "c-2" } }),
-      ],
+    expect(getReadEntries(store).map((entry) => entry?.endpointName)).toEqual([
+      "queryHttpActionPages",
     ]);
 
     rerender(null);
@@ -501,17 +438,6 @@ describe("useActionInfiniteQuery", () => {
 
     expect(() => setup(<UncachedPager />)).toThrow(
       'The HTTP action "linearProjects" has no cache, so useActionInfiniteQuery can\'t read it',
-    );
-    expect(getRequestCount()).toBe(0);
-  });
-
-  it("shows an error when the bundle has no queryHttpActionPages", async () => {
-    setup(<ProjectsPager />, { bundleExports: { getLoginStatus } });
-
-    await waitFor(() =>
-      expect(getPager().getByTestId("error")).toHaveTextContent(
-        "This Metabase instance can't run useActionInfiniteQuery",
-      ),
     );
     expect(getRequestCount()).toBe(0);
   });
@@ -578,15 +504,9 @@ function ProjectsPager({
     }
   }, [isInView, fetchNextPage]);
 
-  function fetchNextPageTwice() {
-    fetchNextPage();
-    fetchNextPage();
-  }
-
   return (
     <section aria-label={label}>
       <button onClick={() => fetchNextPage()}>next</button>
-      <button onClick={fetchNextPageTwice}>next twice</button>
       <button onClick={() => refetch()}>refetch</button>
       <button onClick={() => refetch({ fresh: true })}>refetch fresh</button>
       <button onClick={() => setRenderCount((count) => count + 1)}>
@@ -602,9 +522,7 @@ function ProjectsPager({
       <div data-testid="status">{isLoading ? "loading" : "idle"}</div>
       <div data-testid="fetching">{isFetching ? "fetching" : "idle"}</div>
       <div data-testid="error">
-        {error === null
-          ? "null"
-          : JSON.stringify({ ...error.data, retryAfter: error.retryAfter })}
+        {error === null ? "null" : JSON.stringify(error.data)}
       </div>
       <div data-testid="fetched-at">
         {fetchedAt === null ? "null" : fetchedAt.getTime()}

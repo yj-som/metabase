@@ -34,8 +34,11 @@ const SUCCESS: ExecuteResponse = {
 
 const TOO_MANY_REQUESTS: ExecuteResponse = {
   status: 429,
-  body: { message: "Too many attempts", "error-code": "too-many-requests" },
-  headers: { "Retry-After": "540" },
+  body: {
+    message: "Too many attempts",
+    "error-code": "too-many-requests",
+    "retry-after": 540,
+  },
 };
 
 const UPSTREAM_REJECTED: ExecuteResponse = {

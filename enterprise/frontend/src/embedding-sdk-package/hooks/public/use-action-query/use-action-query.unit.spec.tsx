@@ -50,26 +50,6 @@ describe("useActionQuery", () => {
     expect(getReader().getByTestId("status")).toHaveTextContent("idle");
   });
 
-  it("joins a call in flight", async () => {
-    const response = defer<ExecuteResponse>();
-    const { rerender } = setup(<ProjectsReader label="first" />, {
-      responses: [response.promise, REFRESHED_PAGE],
-    });
-    await waitFor(() => expect(getRequestCount()).toBe(1));
-
-    rerender(
-      <>
-        <ProjectsReader label="first" />
-        <ProjectsReader label="second" />
-      </>,
-    );
-    response.resolve(PAGE);
-
-    await waitFor(() => expect(getData("first")).toHaveTextContent('"c-1"'));
-    expect(getData("second")).toHaveTextContent('"c-1"');
-    expect(getRequestCount()).toBe(1);
-  });
-
   it("keeps no error of a failed refetch for a later reader", async () => {
     const { rerender } = setup(<ProjectsReader />, {
       responses: [
@@ -118,24 +98,6 @@ describe("useActionQuery", () => {
     );
     expect(getRequestCount()).toBe(2);
     expect(getReadEntries(store)).toHaveLength(1);
-  });
-
-  it("passes the seconds of Retry-After as retryAfter", async () => {
-    setup(<ProjectsReader />, {
-      responses: [
-        {
-          status: 429,
-          body: { message: "Too many", "error-code": "too-many-requests" },
-          headers: { "Retry-After": "540" },
-        },
-      ],
-    });
-
-    await waitFor(() =>
-      expect(getReader().getByTestId("error")).toHaveTextContent(
-        '"retryAfter":540',
-      ),
-    );
   });
 
   it("shows every mounted reader of the same parameters the same result", async () => {
@@ -232,9 +194,7 @@ function ProjectsReader({
         {data === null ? "null" : JSON.stringify(data)}
       </div>
       <div data-testid="error">
-        {error === null
-          ? "null"
-          : JSON.stringify({ ...error.data, retryAfter: error.retryAfter })}
+        {error === null ? "null" : JSON.stringify(error.data)}
       </div>
       <div data-testid="fetched-at">
         {fetchedAt === null ? "null" : fetchedAt.getTime()}

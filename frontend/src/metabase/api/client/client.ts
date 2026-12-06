@@ -89,9 +89,8 @@ export class ApiClient extends EventEmitter<EventMap> {
   /**
    * Send a prepared request: run it over the network (optionally retrying
    * transient transport failures), read and parse the body, emit auth/error
-   * events, and throw `{ status, data }` on a non-2xx response, with the
-   * response's `headers` too for a `rawResponse` caller. The single attempt
-   * lives in `attempt` so `retry` can re-run it.
+   * events, and throw `{ status, data }` on a non-2xx response. The single
+   * attempt lives in `attempt` so `retry` can re-run it.
    */
   private async _send(
     init: RequestInit,
@@ -117,13 +116,7 @@ export class ApiClient extends EventEmitter<EventMap> {
       if (!ok) {
         const metabaseVersion = response.headers.get("X-Metabase-Version");
         this.emit("responseError", { metabaseVersion });
-        throw init.rawResponse
-          ? {
-              status,
-              data: body,
-              headers: Object.fromEntries(response.headers.entries()),
-            }
-          : { status, data: body };
+        throw { status, data: body };
       }
 
       return body;

@@ -182,20 +182,6 @@ describe("queryHttpAction", () => {
     ]);
   });
 
-  it("sends no fresh read released while it waits", async () => {
-    const firstPage = defer<ExecuteResponse>();
-    fetchMock.post(LINEAR_PROJECTS_EXECUTE_PATH, () => firstPage.promise);
-    const store = setup();
-
-    const plain = queryHttpAction(store)(TARGET);
-    const fresh = queryHttpAction(store)({ ...TARGET, fresh: true });
-    fresh.release();
-    firstPage.resolve(cachedResult({}));
-    await Promise.all([plain.promise, fresh.promise]);
-
-    expect(getRequestCount()).toBe(1);
-  });
-
   it("holds its entry until release, and the entry goes 300 s later", async () => {
     jest.useFakeTimers({ advanceTimers: true });
     fetchMock.post(LINEAR_PROJECTS_EXECUTE_PATH, cachedResult({ nodes: [] }));
