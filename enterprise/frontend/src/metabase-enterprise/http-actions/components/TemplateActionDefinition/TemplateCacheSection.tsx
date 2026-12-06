@@ -1,7 +1,7 @@
 import { t } from "ttag";
 
 import { Group, Stack, Switch, Text } from "metabase/ui";
-import { duration } from "metabase/utils/formatting";
+import { formatDuration } from "metabase/utils/formatting";
 import type {
   HttpActionCache,
   HttpActionProviderDefinition,
@@ -17,10 +17,9 @@ import {
   useHttpActionField,
 } from "../HttpActionForm";
 
-import { CACHE_KEY } from "./utils";
+import { CACHE_KEY, isActionCaching } from "./utils";
 
 const TTL_KEY = `${CACHE_KEY}.ttl_seconds`;
-const MS_PER_SECOND = 1000;
 
 type TemplateCacheSectionProps = {
   templateCache: HttpActionCache;
@@ -41,7 +40,10 @@ export function TemplateCacheSection({
     keepBlank: true,
   });
   const isOff = cache === false;
-  const templateDuration = duration(templateCache.ttl_seconds * MS_PER_SECOND);
+  const templateDuration = formatDuration(templateCache.ttl_seconds, {
+    duration_unit: "second",
+    duration_style: "narrow",
+  });
 
   return (
     <FormSection
@@ -63,13 +65,12 @@ export function TemplateCacheSection({
             <Text>{t`seconds`}</Text>
           </Group>
           <Text c="text-secondary">{t`${templateDuration}, from the template`}</Text>
-          {action !== undefined &&
-            action.http_action_provider.cache !== false && (
-              <HttpActionCacheClearButton
-                actionId={action.id}
-                invalidatedAt={action.cache_invalidated_at}
-              />
-            )}
+          {action !== undefined && isActionCaching(templateCache, action) && (
+            <HttpActionCacheClearButton
+              actionId={action.id}
+              invalidatedAt={action.cache_invalidated_at}
+            />
+          )}
         </Group>
         <Switch
           label={t`Don't cache`}

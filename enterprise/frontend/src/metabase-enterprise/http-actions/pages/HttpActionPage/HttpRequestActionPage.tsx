@@ -7,7 +7,6 @@ import { FormProvider } from "metabase/forms";
 import { Alert, Icon } from "metabase/ui";
 import type { DataApp, HttpRequestAction } from "metabase-types/api";
 
-import { HttpActionCacheClearButton } from "../../components/HttpActionCache";
 import { ErrorList } from "../../components/HttpActionForm";
 import {
   HttpActionTestPanel,
@@ -109,15 +108,8 @@ function HttpRequestActionForm({
                 lastRun !== undefined &&
                 isTestRequestChanged(lastRun.target, testTarget)
               }
-              cacheActions={
-                action !== undefined &&
-                isSavedActionCaching && (
-                  <HttpActionCacheClearButton
-                    actionId={action.id}
-                    invalidatedAt={action.cache_invalidated_at}
-                  />
-                )
-              }
+              action={action}
+              cacheRefusal={form.resolution.cacheRefusal}
             />
           ))
           .with("test", () => (

@@ -19,5 +19,7 @@ export function useHttpRequestForm(action: HttpRequestAction | undefined) {
     toDraft: (http_action) => ({ type: "http_action", http_action }),
     getClientErrors: getRequestClientErrors,
     getMissingTest: getMissingRequestMessage,
+    // a saved action resolves as it opens too, for the server's reason it can't cache
+    resolveUnchanged: action !== undefined,
   });
 }

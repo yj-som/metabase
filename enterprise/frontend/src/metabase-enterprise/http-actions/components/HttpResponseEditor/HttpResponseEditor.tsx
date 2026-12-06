@@ -1,9 +1,9 @@
 import { useFormikContext } from "formik";
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 import { t } from "ttag";
 
 import { Group, Stack, Text } from "metabase/ui";
-import type { ActionTestResult } from "metabase-types/api";
+import type { ActionTestResult, HttpRequestAction } from "metabase-types/api";
 
 import type {
   HttpRequestFormValues,
@@ -47,15 +47,18 @@ type HttpResponseEditorProps = {
   /** The last test that ran, whose response a result field's path can be picked from. */
   testRun: ActionTestResult | undefined;
   isTestRunStale: boolean;
-  /** Shown beside the Cache field: what can be done with the saved action's cache. */
-  cacheActions?: ReactNode;
+  /** The saved action, whose cache can be cleared; undefined for a new one. */
+  action: HttpRequestAction | undefined;
+  /** Why the request can't cache its result, as the server's check of the draft says. */
+  cacheRefusal: string | undefined;
 };
 
 /** The response of the `http_action` of the form it's in, whose request's GraphQL body sets defaults it doesn't. */
 export function HttpResponseEditor({
   testRun,
   isTestRunStale,
-  cacheActions,
+  action,
+  cacheRefusal,
 }: HttpResponseEditorProps) {
   const { values } = useFormikContext<HttpRequestFormValues>();
   const { request, response } = values.http_action;
@@ -120,7 +123,11 @@ export function HttpResponseEditor({
         testResponse={testResponse}
         isTestRunStale={isTestRunStale}
       />
-      <HttpCacheSection testRun={testRun} cacheActions={cacheActions} />
+      <HttpCacheSection
+        action={action}
+        cacheRefusal={cacheRefusal}
+        testRun={testRun}
+      />
     </Stack>
   );
 }

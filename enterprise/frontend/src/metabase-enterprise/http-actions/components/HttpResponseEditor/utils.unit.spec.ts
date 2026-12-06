@@ -1,7 +1,11 @@
 import type { ActionTestResult } from "metabase-types/api";
 import { createMockActionTestResult } from "metabase-types/api/mocks";
 
-import { formatResponsePath, getPickableResponse } from "./utils";
+import {
+  formatResponsePath,
+  getOverriddenCacheDirective,
+  getPickableResponse,
+} from "./utils";
 
 function getRun(
   body: unknown,
@@ -79,4 +83,25 @@ describe("formatResponsePath", () => {
   ])("writes %j as %s", (keys, path) => {
     expect(formatResponsePath(keys)).toBe(path);
   });
+});
+
+describe("getOverriddenCacheDirective", () => {
+  it.each<[Record<string, unknown>, string | undefined]>([
+    [{ "Cache-Control": "no-store" }, "no-store"],
+    [{ "cache-control": "PRIVATE, max-age=0" }, "PRIVATE"],
+    [{ "Cache-Control": "public, max-age=30" }, "max-age=30"],
+    [
+      { "Cache-Control": ["public", 'private="Set-Cookie"'] },
+      'private="Set-Cookie"',
+    ],
+    [{ "Cache-Control": "no-cache, max-age=60" }, undefined],
+  ])(
+    "finds in %j what a cache of 60 seconds overrides: %s",
+    (headers, directive) => {
+      const run = createMockActionTestResult({
+        response: { status: 200, headers, body: "{}", truncated: false },
+      });
+      expect(getOverriddenCacheDirective(run, 60)).toBe(directive);
+    },
+  );
 });

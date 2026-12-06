@@ -1,1 +1,1 @@
-export { AffectedItemList, ChangeConfirmModal } from "./ChangeConfirmModal";
+export { ChangeConfirmModal } from "./ChangeConfirmModal";

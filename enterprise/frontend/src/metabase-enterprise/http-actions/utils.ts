@@ -146,11 +146,6 @@ function hideEscapedPairs(template: string): string {
   );
 }
 
-export type PlaceholderScan = PlaceholderNames & {
-  /** Whether a placeholder names the request, as `{{request.id}}` does. */
-  request: boolean;
-};
-
 /**
  * The names the `{{params.*}}`, `{{secrets.*}}` and `{{env.*}}` placeholders of `templates` use, each once, in order.
  * An escaped placeholder, as `\{{params.x}}`, is text, so it uses none. `outsideOptionalBlocks` leaves out those inside
@@ -159,7 +154,7 @@ export type PlaceholderScan = PlaceholderNames & {
 export function scanPlaceholders(
   templates: readonly string[],
   { outsideOptionalBlocks = false } = {},
-): PlaceholderScan {
+): PlaceholderNames {
   const placeholders = templates.flatMap((template) => {
     const text = hideEscapedPairs(template);
     const scanned = outsideOptionalBlocks
@@ -181,7 +176,6 @@ export function scanPlaceholders(
     params: namesIn("params"),
     secrets: namesIn("secrets"),
     env: namesIn("env"),
-    request: placeholders.some(({ namespace }) => namespace === "request"),
   };
 }
 

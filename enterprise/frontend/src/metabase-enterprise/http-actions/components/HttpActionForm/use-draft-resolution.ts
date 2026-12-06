@@ -19,6 +19,7 @@ export type DraftResolution = {
   isCurrent: boolean;
   error: unknown;
   errors: FormErrors;
+  cacheRefusal: string | undefined;
 };
 
 /**
@@ -32,6 +33,8 @@ export type DraftResolution = {
  * - `errors` are those of the last resolve that finished, keyed as a save's are. They stay while the next resolve runs,
  *   so an error that is still true doesn't go away and come back. They are a new object each time a resolve finishes,
  *   and once `action` is undefined, so a caller can tell an answer that is newer than something else it holds.
+ * - `cacheRefusal` is why the request can't cache its result, as the last resolve that finished says. It stays while
+ *   the next resolve runs, as `errors` do; a refused resolve, and an undefined `action`, have none.
  */
 export function useDraftResolution(
   action: HttpActionDraft | undefined,
@@ -58,11 +61,16 @@ export function useDraftResolution(
   if (!isFetching && errors !== requestErrors) {
     setErrors(requestErrors);
   }
+  const [cacheRefusal, setCacheRefusal] = useState(currentData?.cache_refusal);
+  if (!isFetching && cacheRefusal !== currentData?.cache_refusal) {
+    setCacheRefusal(currentData?.cache_refusal);
+  }
 
   return {
     resolved: data,
     isCurrent: isRequestCurrent && currentData !== undefined,
     error: isRequestCurrent ? error : undefined,
     errors,
+    cacheRefusal,
   };
 }

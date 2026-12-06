@@ -50,7 +50,7 @@ describe("getProviderIconName", () => {
 });
 
 describe("scanPlaceholders", () => {
-  it("finds each parameter, secret and env name once, in order, and the request", () => {
+  it("finds each parameter, secret and env name once, in order", () => {
     expect(
       scanPlaceholders([
         "{{env.crm_url}}/deals/{{params.deal_id}}[[?note={{ params.note }}]]",
@@ -61,7 +61,6 @@ describe("scanPlaceholders", () => {
       params: ["deal_id", "note"],
       secrets: ["crm_token"],
       env: ["crm_url"],
-      request: true,
     });
   });
 
@@ -70,7 +69,6 @@ describe("scanPlaceholders", () => {
       params: [],
       secrets: [],
       env: [],
-      request: false,
     });
   });
 
@@ -84,14 +82,12 @@ describe("scanPlaceholders", () => {
         "{{params.closed\\}} \\{{request.id}}",
       ],
       params: ["after_backslash"],
-      request: false,
     },
     {
       title: "an escaped pair inside or around a block is text",
       templates: ["\\[[{{params.required}}]] [[a \\]] {{params.optional}}]]"],
       outsideOptionalBlocks: true,
       params: ["required"],
-      request: false,
     },
     {
       title:
@@ -99,18 +95,16 @@ describe("scanPlaceholders", () => {
       templates: ["\\\\\\\\\\\\{{params.live}}"],
       outsideOptionalBlocks: true,
       params: ["live"],
-      request: false,
     },
     {
       title: "a block hides its placeholders only when asked to",
       templates: ["[[?key={{request.id}}&id={{params.id}}]]"],
       params: ["id"],
-      request: true,
     },
-  ])("$title", ({ templates, outsideOptionalBlocks, params, request }) => {
+  ])("$title", ({ templates, outsideOptionalBlocks, params }) => {
     expect(
       scanPlaceholders(templates, { outsideOptionalBlocks }),
-    ).toMatchObject({ params, request });
+    ).toMatchObject({ params });
   });
 });
 

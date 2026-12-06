@@ -188,10 +188,6 @@ export type UpdateHttpActionRequest = {
   http_action_provider?: HttpActionProviderDefinition | null;
 };
 
-export type InvalidateHttpActionCacheResponse = {
-  cache_invalidated_at: string;
-};
-
 /** A read of an HTTP action that caches. Its key is the action and the parameters. */
 export type QueryHttpActionRequest = Omit<ExecuteActionRequest, "requestId"> & {
   /** The app schema's TTL: a result is kept for the smaller of it and the server's. */
@@ -231,6 +227,8 @@ export type ResolvedHttpAction = {
   http_action: HttpActionDefinition;
   /** The defaults of the provider's env slots that the definition relies on, by env name. */
   env_defaults: Record<string, string>;
+  /** Why the request can't cache its result, as a save that sets a cache would say; absent when it can. */
+  cache_refusal?: string;
 };
 
 export type ListHttpActionsRequest = {

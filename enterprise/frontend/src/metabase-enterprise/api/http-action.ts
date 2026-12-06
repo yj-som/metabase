@@ -4,7 +4,6 @@ import type {
   CreateHttpActionRequest,
   GetActionRequest,
   HttpAction,
-  InvalidateHttpActionCacheResponse,
   ListHttpActionsRequest,
   ResolveHttpActionRequest,
   ResolvedHttpAction,
@@ -100,7 +99,7 @@ export const httpActionApi = EnterpriseApi.injectEndpoints({
     }),
     // the action's cache_invalidated_at changes
     invalidateHttpActionCache: builder.mutation<
-      InvalidateHttpActionCacheResponse,
+      void,
       { id: WritebackActionId }
     >({
       query: ({ id }) => ({

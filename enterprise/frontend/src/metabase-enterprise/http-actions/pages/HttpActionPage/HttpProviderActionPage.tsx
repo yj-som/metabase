@@ -114,7 +114,7 @@ function HttpProviderActionForm({
       newTemplateRef={action === undefined ? templateRef : undefined}
       form={form}
       isTurningCacheOff={
-        isActionCaching(found?.template, action) && definition.cache === false
+        isActionCaching(templateCache, action) && definition.cache === false
       }
       banners={
         action?.status?.status === "broken" && (

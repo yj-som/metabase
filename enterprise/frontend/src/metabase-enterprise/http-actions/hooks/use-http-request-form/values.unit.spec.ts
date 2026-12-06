@@ -200,15 +200,6 @@ describe("toFormValues and buildDefinition", () => {
       expect(getDefinition(values)).toBeUndefined();
     },
   );
-
-  it("leaves out a cache whose seconds are cleared", () => {
-    const values = withPart(toFormValues("", AUTH_TEST), "response", {
-      failure_when: undefined,
-      cache: {},
-    });
-
-    expect(getDefinition(values)).not.toHaveProperty("response");
-  });
 });
 
 describe("buildKeepingStored with the stored definition", () => {

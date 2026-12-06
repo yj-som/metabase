@@ -10,26 +10,10 @@ type AffectedItem = {
   name: string;
 };
 
-type AffectedItems = { label: string; items: AffectedItem[] };
-
-/** What a change affects: `label`, then the names of `items`. */
-export function AffectedItemList({ label, items }: AffectedItems) {
-  return (
-    <Stack gap="sm">
-      <Text>{label}</Text>
-      <List>
-        {items.map((item) => (
-          <List.Item key={item.id}>{item.name}</List.Item>
-        ))}
-      </List>
-    </Stack>
-  );
-}
-
 type ChangeConfirmModalProps = {
   title: string;
   /** What the change affects, listed under `label` when there is any. */
-  affected?: AffectedItems;
+  affected?: { label: string; items: AffectedItem[] };
   /** What else the confirmation says, under the affected items. */
   content?: ReactNode;
   message: string;
@@ -37,7 +21,8 @@ type ChangeConfirmModalProps = {
   confirmButtonProps?: ComponentProps<
     typeof ConfirmModal
   >["confirmButtonProps"];
-  successMessage: string;
+  /** Toasted once the change is made; none when `onConfirm` says it itself. */
+  successMessage?: string;
   /** Makes the change. A rejection keeps the confirmation open with its error. */
   onConfirm: () => Promise<unknown>;
   /** Called after the change is made, before `onClose`. */
@@ -66,7 +51,9 @@ export function ChangeConfirmModal({
   const handleConfirm = async () => {
     try {
       await onConfirm();
-      sendSuccessToast(successMessage);
+      if (successMessage !== undefined) {
+        sendSuccessToast(successMessage);
+      }
       onSuccess?.();
       onClose();
     } catch (error) {
@@ -81,8 +68,15 @@ export function ChangeConfirmModal({
       content={
         hasBody ? (
           <Stack gap="sm">
-            {affected !== undefined && affectedItems.length > 0 && (
-              <AffectedItemList {...affected} />
+            {affectedItems.length > 0 && (
+              <>
+                <Text>{affected?.label}</Text>
+                <List>
+                  {affectedItems.map((item) => (
+                    <List.Item key={item.id}>{item.name}</List.Item>
+                  ))}
+                </List>
+              </>
             )}
             {content}
           </Stack>

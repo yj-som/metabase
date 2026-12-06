@@ -189,7 +189,7 @@ function getStrings(content: unknown): string[] {
   return isObject(content) ? Object.values(content).flatMap(getStrings) : [];
 }
 
-/** The names the placeholders of `request` use, and whether one sends `{{request.id}}`, an idempotency key. */
+/** The names the placeholders of `request` use. */
 export function scanRequestPlaceholders(request: RequestValues) {
   return scanPlaceholders(getRequestTemplates(request));
 }

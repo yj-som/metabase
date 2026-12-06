@@ -1,16 +1,15 @@
 import { useFormikContext } from "formik";
-import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { Group, Text } from "metabase/ui";
-import type { ActionTestResult } from "metabase-types/api";
+import type { ActionTestResult, HttpRequestAction } from "metabase-types/api";
 
 import {
   type HttpRequestFormValues,
   MAX_CACHE_TTL_SECONDS,
-  getCacheRefusal,
 } from "../../hooks/use-http-request-form";
 import { NUMBER_INPUT_WIDTH } from "../../utils";
+import { HttpActionCacheClearButton } from "../HttpActionCache";
 import { ErrorList, FormSection, NumberField } from "../HttpActionForm";
 
 import { getOverriddenCacheDirective } from "./utils";
@@ -19,22 +18,24 @@ const CACHE_KEY = "http_action.response.cache";
 const TTL_KEY = `${CACHE_KEY}.ttl_seconds`;
 
 type HttpCacheSectionProps = {
+  /** The saved action, whose cache can be cleared while it keeps results; undefined for a new one. */
+  action: HttpRequestAction | undefined;
+  /** Why the request can't cache its result, as the server's check of the draft says. */
+  cacheRefusal: string | undefined;
   /** The last test that ran, whose `Cache-Control` the field notes when the setting overrides it. */
   testRun: ActionTestResult | undefined;
-  /** Shown beside the field: what can be done with the saved action's cache. */
-  cacheActions?: ReactNode;
 };
 
 export function HttpCacheSection({
+  action,
+  cacheRefusal,
   testRun,
-  cacheActions,
 }: HttpCacheSectionProps) {
   const { values } = useFormikContext<HttpRequestFormValues>();
   const { request, response } = values.http_action;
   const ttlSeconds = response.cache?.ttl_seconds;
-  const refusal = getCacheRefusal(request);
   // a cache the request can't have stays editable, so that it can be cleared; the server says why it can't stay
-  const isRefused = refusal !== undefined && ttlSeconds === undefined;
+  const isRefused = cacheRefusal !== undefined && ttlSeconds === undefined;
   const isReadUnsure =
     ttlSeconds !== undefined &&
     request.method === "POST" &&
@@ -66,9 +67,15 @@ export function HttpCacheSection({
           />
           <Text>{t`seconds`}</Text>
         </Group>
-        {cacheActions}
+        {action !== undefined &&
+          action.http_action.response?.cache !== undefined && (
+            <HttpActionCacheClearButton
+              actionId={action.id}
+              invalidatedAt={action.cache_invalidated_at}
+            />
+          )}
       </Group>
-      {isRefused && <Text c="text-secondary">{refusal}</Text>}
+      {isRefused && <Text c="text-secondary">{cacheRefusal}</Text>}
       {isReadUnsure && (
         <Text c="text-secondary">{t`Only cache a request that reads, such as a GraphQL query.`}</Text>
       )}
