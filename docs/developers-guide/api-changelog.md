@@ -58,33 +58,33 @@ summary: Breaking changes to the Metabase API, listed by release.
     `Retry-After`) for a user who runs HTTP actions more than 60 times a minute.
   - `POST /api/action/execute` answers an ad-hoc HTTP action with `400` and the `error-code` `invalid-parameters`, and
     `POST /api/action/:id/public_link` answers an HTTP action with `400`.
-  - The new `POST /api/ee/http-action/test` runs an HTTP action for a superuser: the saved one with `action_id`, or a
-    draft, `action: {type, http_action}` or `action: {type, http_action_provider}`, with `parameters`. A draft is
-    checked as a save would check it, but for its name, and is not saved. The answer is a `200` with `request: {method,
-    url, headers, body, content_type}`, the request as sent, `response: {status, headers, body, content_type,
-    truncated}`, the raw response when one arrived, and either `result`, the declared result fields, or
-    `error: {message, error-code}` when the request failed. A whole `body` of a JSON media type (`application/json`,
-    or one ending in `+json`) is its JSON value, with the `content_type` `application/json`. Any other `body` is its
-    text, with its media type as `content_type`: `text/plain` for JSON that was cut or doesn't parse, and null without
-    one. A request without a body has a null `body` and `content_type`. The values of the secrets that the request
-    uses, and of the `X-Metabase-Identity` header, are `***`
-    everywhere in it. What stops the request from being built, such as invalid parameters or a secret that isn't set,
-    is answered as an error of the endpoint. A data app can't call it: it answers `403`.
+  - The new `POST /api/ee/http-action/test` runs an HTTP action for a superuser, with `parameters`: the saved one with
+    `action_id`, a draft, `action: {type, http_action}` or `action: {type, http_action_provider}`, or both, a draft of
+    the saved action. A draft of a saved action runs as that action, so its audit row and `{{action.entity_id}}` name
+    it. A draft is checked as a save would check it, but for its name, and is not saved. The answer is a `200` with
+    `request: {method, url, headers, body}`, the request as sent, `response: {status, headers, body, truncated}`, the
+    raw response when one arrived, and either `result`, the declared result fields, or
+    `error: {message, error-code}` when the request failed. The values of the secrets that the request uses, and of
+    the `X-Metabase-Identity` header, are `***` everywhere in it. What stops the request from being built, such as
+    invalid parameters or a secret that isn't set, is answered as an error of the endpoint. A data app can't call it:
+    it answers `403`.
   - The new `GET /api/ee/http-action/template` lists, for superusers only, the providers of the templates that an
     action of type `http_action_provider` names as `provider/template`, such as `slack/post_message`. Each provider
-    has `id`,
-    `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `env`, its env slots
-    `{slot, name, description, default?}`, whose `default` is the API root used when the instance hasn't set the
+    has `id`, `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `env`, its env
+    slots `{slot, name, description, default?}`, whose `default` is the API root used when the instance hasn't set the
     value, and `templates`. Each template has `id`, `name`, `description`, `config` and `parameters`, typed parameters
     as in an `http_action`, `request` and `response`, as in an `http_action` but with the request's `timeout_ms` and
     `sign_identity` on the template itself, where they are optional. A data app can't call it: it answers `403`.
     Without the data apps feature it answers `402`, for a non-superuser too.
-  - The new `POST /api/ee/http-action/resolve` takes `action: {type, http_action_provider}`, a saved template
-    action's map or a draft, and answers, for superusers only, `http_action`, the definition the template resolves to,
-    which an action of type `http_action` may have as it is, and `env_defaults`, the defaults of the provider's env
-    slots that it relies on, by env name after the action's bindings. A draft that a save would refuse, including an
-    unknown template, is a `400` with `errors` by the key of their path. A data app can't call it: it answers
-    `403`. Without the data apps feature it answers `402`, for a non-superuser too.
+  - The new `POST /api/ee/http-action/resolve` takes `action`, a draft or a saved action's map, as
+    `{type, http_action}` or `{type, http_action_provider}`, and checks it as a save would, but for its name. It
+    answers, for superusers only, `{http_action, env_defaults}`. `http_action` is the definition the action runs as:
+    an `http_action`'s own, or the one a template action's template resolves to, which an action of type
+    `http_action` may save as it is. `env_defaults` maps each env name that the definition reads, after the action's
+    bindings, to its provider slot's default, which applies while the instance hasn't set it; it is empty for an
+    `http_action`. An action that a save would refuse, including one with an unknown template, is a `400` whose
+    `errors` map the path of each wrong part to what is wrong. A data app can't call it: it answers `403`. Without
+    the data apps feature it answers `402`, for a non-superuser too.
   - A dashcard can't hold an HTTP action: `PUT /api/dashboard/:id` answers a dashcard with the `action_id` of one with
     `400`, and a serialization import refuses it. The dashcards of `GET /api/dashboard/:id` have no `action` for one.
   - The new `/api/ee/http-request/secret` and `/api/ee/http-request/env` endpoints manage, for superusers only, the
@@ -97,6 +97,8 @@ summary: Breaking changes to the Metabase API, listed by release.
     superusers only, and an HTTP action depends on each stored secret and env value it names. For a node of one of
     these types, `GET /api/ee/dependencies/graph` and `GET /api/ee/dependencies/graph/dependents` bring the
     dependencies of the HTTP actions up to date first, so they count a write of a secret or env value at once.
+    A `used_by` item of an env value has `default` when the action's template gives one: the value the action falls
+    back to while the env value isn't set.
   - The data apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have
     `allowed_actions` for superusers: the entity ids of the HTTP actions the app may call, sorted. The new
     `PUT /api/ee/apps/:slug/allowed-actions` takes `{entity_ids}` and replaces the list, for superusers only, and
