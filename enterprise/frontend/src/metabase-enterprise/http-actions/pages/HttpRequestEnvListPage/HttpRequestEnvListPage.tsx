@@ -9,12 +9,13 @@ import {
 import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type { HttpRequestEnv, StoredHttpRequestEnv } from "metabase-types/api";
 
+import { getStatusColumn } from "../../components/HttpListTable";
 import { HttpRequestEnvModal } from "../../components/HttpRequestEnvModal";
 import {
   HttpRequestValueList,
   type HttpRequestValueRow,
+  HttpRequestValueStatusBadge,
   getNameColumn,
-  getStatusColumn,
   getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
 import { getUrlWithoutScheme } from "../../utils";
@@ -34,13 +35,7 @@ export function HttpRequestEnvListPage() {
       isLoading={isLoading}
       error={error}
       columns={columns}
-      renderModal={({ stored, name, onClose }) => (
-        <HttpRequestEnvModal
-          env={stored}
-          initialName={name}
-          onClose={onClose}
-        />
-      )}
+      Modal={HttpRequestEnvModal}
       onDelete={(env) => deleteEnv(env.id).unwrap()}
     />
   );
@@ -77,8 +72,14 @@ function getColumns(
         );
       },
     },
-    getStatusColumn((name) =>
-      defaultLabels.has(name) ? t`Default in use` : undefined,
+    getStatusColumn(
+      ({ name, stored }) => (
+        <HttpRequestValueStatusBadge
+          isSet={stored !== undefined}
+          defaultLabel={defaultLabels.has(name) ? t`Default in use` : undefined}
+        />
+      ),
+      100,
     ),
     ...(hasPremiumFeature("dependencies")
       ? [getUsedByColumn<StoredHttpRequestEnv>("env")]
