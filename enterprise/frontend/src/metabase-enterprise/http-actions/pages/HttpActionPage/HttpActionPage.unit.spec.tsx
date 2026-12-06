@@ -1269,9 +1269,7 @@ describe("HttpActionPage", () => {
       expect(
         fetchMock.callHistory.calls("http-action-1-cache-invalidate"),
       ).toHaveLength(0);
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Clear cache" }),
-      );
+      await clickButton(dialog, "Clear cache");
 
       expect(await screen.findByText("Cache cleared")).toBeInTheDocument();
       expect(
@@ -1345,9 +1343,7 @@ describe("HttpActionPage", () => {
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
       expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
       expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([]);
-      await userEvent.click(
-        within(dialog).getByRole("button", { name: "Turn off and save" }),
-      );
+      await clickButton(dialog, "Turn off and save");
 
       await waitFor(() =>
         expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([

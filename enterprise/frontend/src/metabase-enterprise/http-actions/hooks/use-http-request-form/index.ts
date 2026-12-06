@@ -16,11 +16,10 @@ export {
   MAX_TIMEOUT_MS,
   getDeclaredNames,
   getParameterItems,
-  keepStored,
   scanRequestPlaceholders,
   setMethod,
   toFailureRow,
   toFormValues,
 } from "./values";
-export { FORM_KEY, getCacheRefusal, getMissingNameMessage } from "./errors";
+export { FORM_KEY, getCacheRefusal } from "./errors";
 export { useHttpRequestForm } from "./use-http-request-form";
