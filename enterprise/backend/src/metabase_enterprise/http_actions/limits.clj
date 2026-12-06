@@ -68,11 +68,6 @@
                   seconds)))))))
 
 (defn hold!
-  "Hold the HTTP action with `action-id` back for `seconds`, as its upstream asked, and forget the holds that ended."
+  "Hold the HTTP action with `action-id` back for `seconds`, as its upstream asked."
   [action-id seconds]
-  (when (pos? seconds)
-    (mc/swap! limits update :holds
-              (fn [holds]
-                (let [now (http-cache/now-nanos)]
-                  (-> (into {} (filter (fn [[_ ends]] (< now ends))) holds)
-                      (assoc action-id (+ now (* seconds 1000000000)))))))))
+  (mc/swap! limits assoc-in [:holds action-id] (+ (http-cache/now-nanos) (* seconds 1000000000))))

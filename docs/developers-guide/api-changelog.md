@@ -53,7 +53,7 @@ summary: Breaking changes to the Metabase API, listed by release.
     `Retry-After`, at most 300 seconds, or 30 when it sent none. For that long, every call of the action, by any
     user, that the same Metabase node gets is answered `429` with the seconds left in `Retry-After`, and isn't sent.
     An upstream `503` with `Retry-After` stays `502` `upstream-unavailable`, has the header too, and holds the action
-    back the same way.
+    back the same way. Every answer with `Retry-After` has the same seconds in its body, as the number `retry-after`.
   - `POST /api/action/:id/execute` answers an HTTP action whose `response` declares `cache: {ttl_seconds}` from the
     result that a call with the same request stored on the same Metabase node, for up to `ttl_seconds`. Such an
     action's success answers `X-Metabase-Result-Age`, the seconds, rounded up, since the stored result's request was
@@ -94,9 +94,10 @@ summary: Breaking changes to the Metabase API, listed by release.
     an `http_action`'s own, or the one a template action's template resolves to, which an action of type
     `http_action` may save as it is. `env_defaults` maps each env name that the definition reads, after the action's
     bindings, to its provider slot's default, which applies while the instance hasn't set it; it is empty for an
-    `http_action`. An action that a save would refuse, including one with an unknown template, is a `400` whose
-    `errors` map the path of each wrong part to what is wrong. A data app can't call it: it answers `403`. Without
-    the data apps feature it answers `402`, for a non-superuser too.
+    `http_action`. The answer also has `cache_refusal`, why the definition's request can't cache its result, when it
+    can't, whether or not the action sets a cache. An action that a save would refuse, including one with an unknown
+    template, is a `400` whose `errors` map the path of each wrong part to what is wrong. A data app can't call it: it
+    answers `403`. Without the data apps feature it answers `402`, for a non-superuser too.
   - The new `POST /api/ee/http-action/:id/cache/invalidate` clears, for superusers only, the result cache of the HTTP
     action with `id`, its id or entity id, on every node, and answers `{cache_invalidated_at}`: a result stored before
     that time isn't served again. An action that doesn't cache has nothing to clear and is answered the same way. Any

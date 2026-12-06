@@ -87,13 +87,14 @@
                        (throw e)))]
     (if ttl
       (http-cache/fetch! (http-cache/cache-key (:id action) (:rendered prepared) response
-                                               ;; who calls, as far as the upstream may tell them apart
-                                               (or (:claims prepared) (when (seq (:user names)) (:id user))))
+                                               ;; who calls, as far as the upstream may tell them apart, and the last
+                                               ;; clear, so that a clear changes the key on every node at once
+                                               [(or (:claims prepared) (when (seq (:user names)) (:id user)))
+                                                (:cache_invalidated_at action)])
                          ttl
                          ;; never `api/*is-superuser?*`: the public endpoints run as an admin
-                         {:fresh?         (and (:fresh? opts) (:is_superuser @api/*current-user*))
-                          :invalidated-at (:cache_invalidated_at action)
-                          :on-miss!       upstream!}
+                         {:fresh?   (and (:fresh? opts) (:is_superuser @api/*current-user*))
+                          :on-miss! upstream!}
                          send!)
       (do (upstream!)
           {:result (send!)}))))
@@ -106,7 +107,7 @@
 
 (defn- client-error
   "`e`, an error with an `:error-code`, as the execute endpoints answer it, with the message of [[viewer-messages]] for
-  a user who isn't an admin. Its `:retry-after`, which isn't in the body, is kept for the endpoint's header."
+  a user who isn't an admin. Its `:retry-after` is kept for the endpoint, which answers it as a header and in the body."
   [^ExceptionInfo e]
   (let [{:keys [error-code] :as data} (ex-data e)
         message (if-let [generic (and (not api/*is-superuser?*) (viewer-messages error-code))]

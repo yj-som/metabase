@@ -187,11 +187,14 @@
 
 (defn resolve-draft
   "What `draft`, an unsaved HTTP action or a saved one's map, resolves to: `{:http_action definition :env_defaults
-  {env-name default}}`, for the editor's resolved view and detaching. Throws what [[check-draft]] throws."
+  {env-name default}}`, for the editor's resolved view and detaching, and, when the definition's request can't cache,
+  why as `:cache_refusal`, whether or not it sets a cache. Throws what [[check-draft]] throws."
   [draft]
   (check-draft draft)
-  (let [{:keys [definition env-defaults]} (resolve-action draft)]
-    {:http_action definition :env_defaults env-defaults}))
+  (let [{{:keys [request]} :definition :keys [definition env-defaults]} (resolve-action draft)
+        refusal (http-request/write-reason request (http-request/template-names request))]
+    (cond-> {:http_action definition :env_defaults env-defaults}
+      refusal (assoc :cache_refusal refusal))))
 
 (def ^:private undeclared-keys-remover
   ;; only the maps that refuse a key they don't declare; Malli's strip-extra-keys transformer would also drop the

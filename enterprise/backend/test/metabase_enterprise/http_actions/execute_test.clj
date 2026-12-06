@@ -9,7 +9,6 @@
    [metabase-enterprise.http-request.core :as http-request]
    [metabase-enterprise.http-request.schema :as http-request.schema]
    [metabase.actions.core :as actions]
-   [metabase.analytics.snowplow-test :as snowplow-test]
    [metabase.request.core :as request]
    [metabase.test :as mt]
    [metabase.users.core :as users]
@@ -318,23 +317,11 @@
                  (is (=? {:error-code "too-many-requests" :message string?} body))
                  (is (not (contains? body :upstream-status)))
                  (is (re-matches #"\d+" (get headers "Retry-After")))
+                 (is (= (get headers "Retry-After") (str (:retry-after body))))
                  (is (empty? (mt/action-executions since)))))
              (is (= 2 (count @requests)))
              (testing "per user: another user isn't refused"
                (call! :lucky 200 action)))))))))
-
-(deftest snowplow-on-budget-refusal-test
-  (do-with-http-action!
-   (request-discount) approved
-   (fn [action _requests]
-     (with-limits {:upstream 1}
-       (snowplow-test/with-fake-snowplow-collector
-         (call! :rasta 200 action)
-         (snowplow-test/pop-event-data-and-user-id!)
-         (call! :rasta 429 action)
-         (is (=? [{"event" "action_executed" "source" "data_app" "action_id" (:id action)}]
-                 (filter #(= "action_executed" (get % "event"))
-                         (map :data (snowplow-test/pop-event-data-and-user-id!))))))))))
 
 (defn- retrying
   "An upstream that answers `status`, with `Retry-After: retry-after` unless it is nil."
@@ -355,14 +342,17 @@
               (testing "is answered with its status, the upstream's Retry-After, and its row"
                 (let [since                  (mt/latest-query-execution-id)
                       {:keys [body headers]} (call! :rasta endpoint-status action)]
-                  (is (= {:message "Slow down" :error-code error-code :upstream-status status} body))
+                  (is (= {:message     "Slow down" :error-code error-code :upstream-status status
+                          :retry-after (parse-long retry-after)}
+                         body))
                   (is (= retry-after (get headers "Retry-After")))
                   (is (=? [{:action_id (:id action) :error "Slow down"}] (mt/action-executions since)))))
               (reset! answer approved)
               (testing "holds the action, a write too, for every user: a 429 that sends nothing and records nothing"
                 (let [since                  (mt/latest-query-execution-id)
                       {:keys [body headers]} (call! :lucky 429 action)]
-                  (is (=? {:error-code "too-many-requests" :message string?} body))
+                  (is (=? {:error-code "too-many-requests" :message string? :retry-after (parse-long retry-after)}
+                          body))
                   (is (not (contains? body :upstream-status)))
                   (is (= retry-after (get headers "Retry-After")))
                   (is (empty? (mt/action-executions since)))

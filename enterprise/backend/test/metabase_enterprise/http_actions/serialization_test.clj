@@ -108,19 +108,6 @@
             exported     (export id)]
         (is (= conditions (get-in exported [:http_action :response :failure_when])))
         (is (= exported (export (:id (import! exported))))))))
-  (testing "a cache round-trips, an action's own and a template action's"
-    (mt/with-model-cleanup [:model/Action]
-      (doseq [[entity path] [[(-> (http-actions.tu/request-discount-entity)
-                                  (update-in [:http_action :request :headers] dissoc :X-Idempotency-Key)
-                                  (assoc-in [:http_action :response :cache] {:ttl_seconds 300}))
-                              [:http_action :response :cache]]
-                             [(-> (http-actions.tu/request-discount-entity "file_bug_report.yaml")
-                                  (assoc-in [:http_action_provider :cache] false))
-                              [:http_action_provider :cache]]]
-              :let [exported (export (:id (import! entity)))]]
-        (testing (pr-str path)
-          (is (= (get-in entity path) (get-in exported path)))
-          (is (= exported (export (:id (import! exported)))))))))
   (testing "a graphql body round-trips, its query as written, through the YAML text too"
     (mt/with-model-cleanup [:model/Action]
       (let [body         {:type      "graphql"

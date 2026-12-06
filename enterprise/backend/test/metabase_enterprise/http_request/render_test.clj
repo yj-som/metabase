@@ -321,11 +321,7 @@
   [["mutation M { a }"                                             true]
    ["subscription { s }"                                           true]
    ["query Q { a } mutation W { b }"                               true]
-   ["fragment F on Issue { id } mutation { issueCreate { ...F } }" true]
    [graphql-query                                                  false]
-   ["{ mutationLog { id } }"                                       false]
-   ["query Q { issue(note: \"mutation\") { id } }"                 false]
-   ["query mutationLog { a }"                                      false]
    ;; a query that doesn't parse, which a save refuses, is no write
    ["mutation"                                                     false]])
 

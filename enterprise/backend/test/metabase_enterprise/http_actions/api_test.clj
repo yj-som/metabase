@@ -247,10 +247,14 @@
      (actions-rest.tu/request-discount) actions-rest.tu/approved
      (fn [action _requests]
        (snowplow-test/with-fake-snowplow-collector
-         (testing "from a data app"
+         (testing "from a data app, for a call that fails after it too"
            (actions-rest.tu/call! :rasta 200 action)
+           (actions-rest.tu/call! :rasta 400 action {"deal_id" "five"})
            (let [[data :as events] (action-events!)]
-             (is (= [{"event" "action_executed" "source" "data_app" "type" "http_action" "action_id" (:id action)}]
+             (is (= (repeat 2 {"event"     "action_executed"
+                               "source"    "data_app"
+                               "type"      "http_action"
+                               "action_id" (:id action)})
                     events))
              (is (nil? (snowplow-test/schema-violation :snowplow/action data)))))
          (testing "from the test of a saved action, of a draft of it, and of a draft, which has no id"
@@ -358,6 +362,18 @@
   (testing "a config value that isn't a literal or an env placeholder"
     (is (=? {:errors {:http_action_provider.config.repo string?}}
             (resolve-request :crowberto 400 (github-draft {:config {:owner "metabase" :repo "{{secrets.x}}"}}))))))
+
+(deftest resolve-cache-refusal-test
+  (let [resolved #(resolve-request :crowberto 200 {:action %})
+        refusal  #(:cache_refusal (resolved (update-in (draft) [:http_action :request] %)))]
+    (testing "a draft whose request can't cache answers why, though it sets no cache"
+      (is (= "A PUT request writes, so it can't cache its result."
+             (refusal #(-> % (assoc :method "PUT") (update :headers dissoc :X-Idempotency-Key)))))
+      (is (= "A request that sends {{request.id}}, an idempotency key, can't cache its result."
+             (refusal identity))))
+    (testing "a GET draft answers none"
+      (is (not (contains? (resolved {:type "http_action_provider" :http_action_provider {:template "github/get_issue"}})
+                          :cache_refusal))))))
 
 (defn- invalidate-cache
   "The answer to `user`'s request to clear the result cache of the action with `id`, its id or entity id."
