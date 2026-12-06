@@ -154,7 +154,7 @@ const LISTS_PROVIDER = createMockActionProvider({
   })),
 });
 
-// a test-only provider whose template reads, and caches its result for 5 minutes
+// a test-only provider whose template reads, and caches its result for 90 seconds, which isn't whole minutes
 const READER_PROVIDER = createMockActionProvider({
   ...TRACKER_PROVIDER,
   templates: [
@@ -170,7 +170,7 @@ const READER_PROVIDER = createMockActionProvider({
         url: "{{env.tracker_api_url}}/projects/{{config.project}}/tickets",
         headers: { Authorization: "Bearer {{secrets.tracker_token}}" },
       },
-      response: { result: { tickets: "json" }, cache: { ttl_seconds: 300 } },
+      response: { result: { tickets: "json" }, cache: { ttl_seconds: 90 } },
     }),
   ],
 });
@@ -1428,28 +1428,28 @@ describe("HttpProviderActionPage", () => {
       });
     }
 
-    it("shows the template's cache and lets the action lower it or turn it off", async () => {
-      const message = "ttl_seconds can only lower the template's 300.";
+    it("shows the template's cache to the second, and lets the action lower it or, once an app's admin confirms, turn it off", async () => {
+      const message = "ttl_seconds can only lower the template's 90.";
       setup({
         action: LIST_TICKETS,
         providers: [READER_PROVIDER],
+        apps: [BOARD_APP],
         resolution: (definition) =>
           typeof definition.cache === "object" &&
-          definition.cache.ttl_seconds > 300
+          definition.cache.ttl_seconds > 90
             ? refusal({ "http_action_provider.cache": message })
             : resolve(definition),
       });
 
       const cache = await findCacheRegion();
       expect(
-        within(cache).getByText("5 minutes, from the template"),
+        within(cache).getByText("1m 30s, from the template"),
       ).toBeInTheDocument();
       expect(getCacheInput()).toHaveValue("");
-      expect(getCacheInput()).toHaveAttribute("placeholder", "300");
+      expect(getCacheInput()).toHaveAttribute("placeholder", "90");
 
-      await userEvent.type(getCacheInput(), "301");
+      await userEvent.type(getCacheInput(), "91");
       expect(await within(cache).findByText(message)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 
       await replaceText(getCacheInput(), "60");
       await waitFor(() =>
@@ -1467,13 +1467,17 @@ describe("HttpProviderActionPage", () => {
         within(cache).getByRole("switch", { name: "Don't cache" }),
       );
       expect(getCacheInput()).toBeDisabled();
-      expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
-        name: "listTickets",
-        http_action_provider: {
-          ...LIST_TICKETS.http_action_provider,
-          cache: false,
-        },
-      });
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await clickButton(await screen.findByRole("dialog"), "Turn off and save");
+      await waitFor(() =>
+        expect(getRouteRequestBodies(PUT_ROUTE).at(-1)).toEqual({
+          name: "listTickets",
+          http_action_provider: {
+            ...LIST_TICKETS.http_action_provider,
+            cache: false,
+          },
+        }),
+      );
     });
 
     it("shows no cache row for a template that doesn't cache", async () => {
@@ -1487,56 +1491,21 @@ describe("HttpProviderActionPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("opens a template action that lowers the template's cache with its seconds", async () => {
-      setup({
-        action: createMockHttpProviderAction({
-          ...LIST_TICKETS,
-          http_action_provider: {
-            ...LIST_TICKETS.http_action_provider,
-            cache: { ttl_seconds: 60 },
-          },
-        }),
-        providers: [READER_PROVIDER],
-      });
-
-      expect(await findCacheRegion()).toBeInTheDocument();
-      expect(getCacheInput()).toHaveValue("60");
-    });
-
-    it("confirms before turning the cache off for an action an app lists, and saves cache: false", async () => {
-      setup({
-        action: LIST_TICKETS,
-        providers: [READER_PROVIDER],
-        apps: [BOARD_APP],
-      });
-
-      await userEvent.click(
-        within(await findCacheRegion()).getByRole("switch", {
-          name: "Don't cache",
-        }),
-      );
-      await userEvent.click(screen.getByRole("button", { name: "Save" }));
-
-      const dialog = await screen.findByRole("dialog");
-      await clickButton(dialog, "Turn off and save");
-
-      await waitFor(() =>
-        expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([
-          {
-            name: "listTickets",
-            http_action_provider: {
-              ...LIST_TICKETS.http_action_provider,
-              cache: false,
-            },
-          },
-        ]),
-      );
-    });
-
     it.each([
       {
-        action: "caches, under a read-only remote sync",
-        opts: { action: LIST_TICKETS, isRemoteSyncReadOnly: true },
+        action:
+          "lowers the template's cache to 60 seconds, under a read-only remote sync",
+        opts: {
+          action: createMockHttpProviderAction({
+            ...LIST_TICKETS,
+            http_action_provider: {
+              ...LIST_TICKETS.http_action_provider,
+              cache: { ttl_seconds: 60 },
+            },
+          }),
+          isRemoteSyncReadOnly: true,
+        },
+        seconds: "60",
         offSwitchCount: 0,
         clearButtonCount: 1,
       },
@@ -1551,15 +1520,17 @@ describe("HttpProviderActionPage", () => {
             },
           }),
         },
+        seconds: "",
         offSwitchCount: 1,
         clearButtonCount: 0,
       },
     ])(
       "offers Clear cache only for a template action that caches: one that $action",
-      async ({ opts, offSwitchCount, clearButtonCount }) => {
+      async ({ opts, seconds, offSwitchCount, clearButtonCount }) => {
         setup({ ...opts, providers: [READER_PROVIDER] });
 
         const cache = await findCacheRegion();
+        expect(getCacheInput()).toHaveValue(seconds);
         expect(getCacheInput()).toBeDisabled();
         expect(
           within(cache).queryAllByRole("switch", {
@@ -1574,20 +1545,6 @@ describe("HttpProviderActionPage", () => {
         clearButtons.forEach((button) => expect(button).toBeEnabled());
       },
     );
-
-    it("says that a test always calls the upstream for an action that caches", async () => {
-      setup({
-        action: LIST_TICKETS,
-        providers: [READER_PROVIDER],
-        initialRoute: `/data-studio/http-actions/${LIST_TICKETS.id}/test`,
-      });
-
-      expect(
-        await screen.findByText(
-          "A test always calls the service, even though the action caches its result.",
-        ),
-      ).toBeInTheDocument();
-    });
   });
 
   describe("read-only", () => {

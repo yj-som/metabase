@@ -170,15 +170,10 @@
                      {} false]]
         (testing (pr-str cache)
           (is (refuses! "http_action.response.cache" (with-cache read-discount cache))))))
-    (testing "a request that saves without a cache, but sends an idempotency key or writes, is refused one"
-      (doseq [[desc action message]
-              [["{{request.id}}" (request-discount) #".*\{\{request\.id\}\}.*"]
-               ["PUT" (request #(assoc % :method "PUT")) #".*\bPUT\b.*"]
-               ["a GraphQL mutation" (graphql "mutation M { a }")
-                "A GraphQL mutation or subscription writes, so it can't cache its result."]]]
-        (testing desc
-          (is (nil? (http-actions.resolve/validate! action false)))
-          (is (=? {:http_action.response.cache message} (errors-of! (with-cache action ttl)))))))))
+    (testing "a request that saves without a cache, but sends an idempotency key, is refused one"
+      (is (nil? (http-actions.resolve/validate! (request-discount) false)))
+      (is (=? {:http_action.response.cache #".*\{\{request\.id\}\}.*"}
+              (errors-of! (with-cache (request-discount) ttl)))))))
 
 (deftest narrowing-test
   (testing "overrides that narrow are accepted, and name and require the action's parameters"

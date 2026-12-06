@@ -48,17 +48,18 @@
 
 (defn- retry-after-response
   "The error response to `e`, an error of an HTTP action's call that says when to retry, with that as its `Retry-After`
-  header, as the API's error handling would answer `e` otherwise."
+  header and as `retry-after` in its body, as the API's error handling would answer `e` otherwise."
   [^ExceptionInfo e]
   (let [{:keys [status-code retry-after] :as data} (ex-data e)]
     {:status  status-code
      :headers {"Retry-After" (str retry-after)}
-     :body    (merge {:message (ex-message e)} (api-error/response-data data))}))
+     :body    (merge {:message (ex-message e) :retry-after retry-after} (api-error/response-data data))}))
 
 (defenterprise execute-http-action!
   "Run the HTTP `action`, which `request` names by `action-id` (its id or entity id), with `parameters` and the body's
   `fresh` and `read` under the grant a data app's `request` gives, in place of the read check, which only admins pass.
-  The grant is checked before the archived 404. An error with `:retry-after` gets a `Retry-After` header."
+  The grant is checked before the archived 404. An error with `:retry-after` gets a `Retry-After` header, and the same
+  seconds as `retry-after` in its body."
   :feature :data-apps
   [request action action-id parameters {:keys [fresh read]}]
   (let [grant             (data-apps/http-action-grant request action action-id)
@@ -113,8 +114,8 @@
 
 (api.macros/defendpoint :post "/resolve" :- ::http-actions.schema/http-action.resolved
   "Resolve `action`, a saved HTTP action's map or a draft, to the `http_action` definition it runs as, with the env slot
-  defaults it relies on as `env_defaults`, for the editor's resolved view and detaching. It is checked as a save would
-  check it, but for its name. Superusers only."
+  defaults it relies on as `env_defaults`, for the editor's resolved view and detaching, and, when its request can't
+  cache, why as `cache_refusal`. It is checked as a save would check it, but for its name. Superusers only."
   [_route-params
    _query-params
    {:keys [action]} :- [:map {:closed true}
@@ -124,9 +125,9 @@
 
 (api.macros/defendpoint :post "/:id/cache/invalidate" :- [:map {:closed true}
                                                           [:cache_invalidated_at ms/TemporalInstant]]
-  "Clear the result cache of the HTTP action with `id`, its id or entity id, on every node, and answer the time before
-  which no stored result is served. Superusers only, also where remote sync keeps HTTP actions read-only, as the time
-  is runtime state that no export holds."
+  "Clear the result cache of the HTTP action with `id`, its id or entity id, on every node, and answer the time of the
+  clear. Superusers only, also where remote sync keeps HTTP actions read-only, as the time is runtime state that no
+  export holds."
   [{:keys [id]} :- [:map {:closed true}
                     [:id [:or ::actions.schema/id ms/NanoIdString]]]]
   (api/check-superuser)

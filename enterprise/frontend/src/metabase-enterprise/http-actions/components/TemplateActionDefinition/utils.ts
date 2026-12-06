@@ -4,6 +4,7 @@ import _ from "underscore";
 import { getObjectKeys } from "metabase/utils/objects";
 import type {
   ActionProviderTemplate,
+  HttpActionCache,
   HttpActionParameter,
   HttpActionProviderDefinition,
   HttpActionProviderParameter,
@@ -56,13 +57,13 @@ export function getMissingConfigMessage(
   return missing !== undefined ? t`${missing.name} needs a value.` : undefined;
 }
 
-/** Whether the saved `action` keeps results: a template without a cache keeps none, whatever the action's `cache`. */
+/** Whether the saved `action` keeps results: without a `templateCache` it keeps none, whatever the action's `cache`. */
 export function isActionCaching(
-  template: ActionProviderTemplate | undefined,
+  templateCache: HttpActionCache | undefined,
   action: HttpProviderAction | undefined,
 ): boolean {
   return (
-    template?.response.cache !== undefined &&
+    templateCache !== undefined &&
     action !== undefined &&
     action.http_action_provider.cache !== false
   );
