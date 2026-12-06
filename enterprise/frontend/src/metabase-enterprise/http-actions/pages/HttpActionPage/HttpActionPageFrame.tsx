@@ -1,7 +1,7 @@
 import { useFormikContext } from "formik";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 import { match } from "ts-pattern";
-import { t } from "ttag";
+import { jt, t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
 import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
@@ -31,6 +31,7 @@ import {
   Alert,
   Box,
   Button,
+  Code,
   Group,
   Icon,
   Menu,
@@ -44,12 +45,12 @@ import {
 } from "metabase-enterprise/api";
 import type { DataApp, HttpAction } from "metabase-types/api";
 
+import { ChangeConfirmModal } from "../../components/ChangeConfirmModal";
 import {
   type HttpActionArchiveChange,
   HttpActionArchiveModal,
   getHttpActionChangeLabel,
 } from "../../components/HttpActionArchiveModal";
-import { useHttpActionCacheOffConfirmation } from "../../components/HttpActionCache";
 import {
   ErrorList,
   HttpActionFormFields,
@@ -79,6 +80,7 @@ type HttpActionPageFrameProps<V, T> = {
   newTemplateRef?: string;
   /** The state of the page's form, inside whose `FormProvider` the frame is. */
   form: HttpActionFormState<V>;
+  /** Whether the draft turns off the cache that the saved action has, which a save confirms when an app lists it. */
   isTurningCacheOff: boolean;
   /** Shown after the archived banner. */
   banners?: ReactNode;
@@ -115,6 +117,7 @@ export function HttpActionPageFrame<
   const navigate = useNavigate();
   const isLeavingRef = useRef(false);
   const [archiveChange, setArchiveChange] = useState<HttpActionArchiveChange>();
+  const [isConfirmingCacheOff, setIsConfirmingCacheOff] = useState(false);
   const actionId = action?.id;
   const isArchived = action?.archived ?? false;
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
@@ -143,9 +146,17 @@ export function HttpActionPageFrame<
   );
 
   const tab = getHttpActionPageTab(tabSegment, tabs);
+  if (tab === undefined) {
+    return (
+      <Navigate
+        to={getHttpActionPageTabUrl(actionId, "definition", newTemplateRef)}
+        replace
+      />
+    );
+  }
 
   const handleSave = async () => {
-    if (draft === undefined || tab === undefined) {
+    if (draft === undefined) {
       return;
     }
     try {
@@ -176,21 +187,6 @@ export function HttpActionPageFrame<
       );
     }
   };
-
-  const { save, cacheOffModal } = useHttpActionCacheOffConfirmation({
-    isTurningCacheOff,
-    apps,
-    onSave: handleSave,
-  });
-
-  if (tab === undefined) {
-    return (
-      <Navigate
-        to={getHttpActionPageTabUrl(actionId, "definition", newTemplateRef)}
-        replace
-      />
-    );
-  }
 
   const pillTabs = tabs.map(
     (other): PillTab => ({
@@ -252,7 +248,11 @@ export function HttpActionPageFrame<
                 isDirty={isDirty || action === undefined}
                 isSaving={isCreating || isUpdating}
                 alwaysVisible={action === undefined}
-                onSave={save}
+                onSave={
+                  isTurningCacheOff && apps.length > 0
+                    ? () => setIsConfirmingCacheOff(true)
+                    : handleSave
+                }
                 onCancel={() =>
                   action === undefined
                     ? navigate(Urls.dataStudioHttpActions())
@@ -338,11 +338,30 @@ export function HttpActionPageFrame<
           onClose={() => setArchiveChange(undefined)}
         />
       )}
-      {cacheOffModal}
+      {isConfirmingCacheOff && (
+        <ChangeConfirmModal
+          title={t`Turn off the cache?`}
+          affected={{ label: t`These apps list the action:`, items: apps }}
+          content={
+            <Text c="text-secondary">
+              {jt`Apps that read this action on render (${getCodeName("useActionQuery")}, ${getCodeName("useActionInfiniteQuery")}) will get ${getCodeName("not-cacheable")} errors until they switch to ${getCodeName("useAction")}.`}
+            </Text>
+          }
+          message={t`To keep it nearly fresh, set 1 second instead.`}
+          confirmButtonText={t`Turn off and save`}
+          onConfirm={handleSave}
+          onClose={() => setIsConfirmingCacheOff(false)}
+        />
+      )}
       <LeaveRouteConfirmModal
         isEnabled={isDirty}
         isLocationAllowed={isLocationAllowed}
       />
     </>
   );
+}
+
+// names in the SDK and its errors, which aren't translated
+function getCodeName(name: string) {
+  return <Code key={name}>{name}</Code>;
 }

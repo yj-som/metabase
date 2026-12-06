@@ -7,7 +7,6 @@
    [buddy.core.mac :as mac]
    [buddy.core.nonce :as nonce]
    [clojure.string :as str]
-   [java-time.api :as t]
    [metabase-enterprise.http-request.core :as http-request]
    [metabase-enterprise.http-request.schema :as http-request.schema]
    [metabase.analytics-interface.core :as analytics.interface]
@@ -16,11 +15,10 @@
    [metabase.util :as u]
    [metabase.util.json :as json])
   (:import
-   (com.google.common.base Ticker)
    (com.google.common.cache Cache CacheBuilder RemovalListener RemovalNotification Weigher)
    (com.google.common.util.concurrent UncheckedExecutionException)
    (java.nio.charset StandardCharsets)
-   (java.time Duration Instant)
+   (java.time Duration)
    (java.util.concurrent Callable)))
 
 (set! *warn-on-reflection* true)
@@ -44,9 +42,9 @@
 
 (defn cache-key
   "The key of a call of the HTTP action with `action-id` that sends `rendered`, as
-  [[metabase-enterprise.http-request.core/render-request]] returns it, maps its answer with `response`, and is made by
-  `scope`: the action id and an HMAC-SHA256 of all of it but the identity. Secrets are in it through `rendered`, so a
-  new value misses at once, and the digest keeps none."
+  [[metabase-enterprise.http-request.core/render-request]] returns it, maps its answer with `response`, and has
+  `scope`, what else tells its calls apart, such as who makes them: the action id and an HMAC-SHA256 of all of it but
+  the identity. Secrets are in it through `rendered`, so a new value misses at once, and the digest keeps none."
   [action-id rendered response scope]
   [action-id
    (codecs/bytes->hex
@@ -64,16 +62,11 @@
 ;;; --------------------------------------------------- The store ----------------------------------------------------
 
 (defn now-nanos
-  "The monotonic clock of the entries' ages and TTLs, of the store's own expiry and of the upstream holds of
-  [[metabase-enterprise.http-actions.limits]]."
+  "The monotonic clock of the entries' ages and TTLs and of the upstream holds of
+  [[metabase-enterprise.http-actions.limits]]: `System/nanoTime`, which the store's own expiry reads too, through
+  Guava's default ticker."
   []
   (System/nanoTime))
-
-(defn- now-instant
-  "The wall clock, read only to compare a store time with an action's `cache_invalidated_at`, which another node may
-  have set."
-  ^Instant []
-  (Instant/now))
 
 (defn- oversize? [{:keys [^bytes bytes]}]
   (> (alength bytes) max-result-bytes))
@@ -82,9 +75,9 @@
   (+ (alength bytes) entry-overhead-bytes))
 
 (defn new-store
-  "A cache of at most `max-bytes` of entries, 64 MiB by default, `{:bytes :stored-nanos :stored-at}`, the least
-  recently used out first, each kept for at most [[http-request.schema/max-cache-ttl-seconds]] on [[now-nanos]]. One
-  whose result is over 1 MiB weighs `Integer/MAX_VALUE`, so the store drops it at once without evicting any other."
+  "A cache of at most `max-bytes` of entries, 64 MiB by default, `{:bytes :stored-nanos}`, the least recently used out
+  first, each kept for at most [[http-request.schema/max-cache-ttl-seconds]]. One whose result is over 1 MiB weighs
+  `Integer/MAX_VALUE`, so the store drops it at once without evicting any other."
   ^Cache [& {:keys [max-bytes] :or {max-bytes budget-bytes}}]
   (.. (CacheBuilder/newBuilder)
       ;; one segment, so that the budget and the order of eviction hold for the whole store, not per segment
@@ -94,8 +87,6 @@
                  (weigh [_ _k entry]
                    (if (oversize? entry) Integer/MAX_VALUE (int (weight entry))))))
       (expireAfterWrite (Duration/ofSeconds http-request.schema/max-cache-ttl-seconds))
-      (ticker (proxy [Ticker] []
-                (read [] (now-nanos))))
       (removalListener (reify RemovalListener
                          (onRemoval [_ notification]
                            (let [notification ^RemovalNotification notification]
@@ -125,10 +116,9 @@
 
 ;;; --------------------------------------------------- Lookups ------------------------------------------------------
 
-(defn- new-entry [result stored-nanos stored-at]
+(defn- new-entry [result stored-nanos]
   {:bytes        (.getBytes ^String (json/encode result) StandardCharsets/UTF_8)
-   :stored-nanos stored-nanos
-   :stored-at    stored-at})
+   :stored-nanos stored-nanos})
 
 (defn- entry-result
   "The result `entry` keeps, as the load returned it: keyword keys at the top, string keys below."
@@ -141,11 +131,10 @@
   (max 0 (long (Math/ceil (/ (- (now-nanos) stored-nanos) 1e9)))))
 
 (defn- fresh-entry?
-  "Whether `entry` is younger than `ttl-seconds` and wasn't stored before `invalidated-at`, nil for never. An entry is
-  stamped when its load begins, so one that loaded for longer than `ttl-seconds` is already stale."
-  [{:keys [stored-nanos ^Instant stored-at]} ttl-seconds invalidated-at]
-  (and (< (- (now-nanos) stored-nanos) (* ttl-seconds 1000000000))
-       (not (and invalidated-at (.isBefore stored-at (t/instant invalidated-at))))))
+  "Whether `entry` is younger than `ttl-seconds`. An entry is stamped when its load begins, so one that loaded for
+  longer than `ttl-seconds` is already stale."
+  [{:keys [stored-nanos]} ttl-seconds]
+  (< (- (now-nanos) stored-nanos) (* ttl-seconds 1000000000)))
 
 (defn- count-lookup! [outcome]
   (analytics.interface/inc! :metabase-http-action/cache-lookups {:outcome outcome}))
@@ -177,25 +166,24 @@
     [entry @own]))
 
 (defn fetch!
-  "The result of a call whose key is `k`: from the stored entry when one younger than `ttl-seconds` was stored at or
-  after `invalidated-at`, nil for never, unless `fresh?`; otherwise from `load!`, which runs at most once per key at a
-  time on this node, every call that waits on it getting its result or error. Each call the entry doesn't answer runs
-  `on-miss!` first, in its own thread, so its error, as a 429, reaches only that call. Answers `{:result :age-seconds
-  :outcome :stored?}`: `:outcome` is `:hit`, `:miss`, `:joined` or `:fresh`, and `:stored?` false over 1 MiB."
-  [k ttl-seconds {:keys [fresh? invalidated-at on-miss!]} load!]
+  "The result of a call whose key is `k`: from the stored entry when one younger than `ttl-seconds` is there, unless
+  `fresh?`; otherwise from `load!`, which runs at most once per key at a time on this node, every call that waits on
+  it getting its result or error. Each call the entry doesn't answer runs `on-miss!` first, in its own thread, so its
+  error, as a 429, reaches only that call. Answers `{:result :age-seconds :outcome :stored?}`: `:outcome` is `:hit`,
+  `:miss`, `:joined` or `:fresh`, and `:stored?` false over 1 MiB."
+  [k ttl-seconds {:keys [fresh? on-miss!]} load!]
   (let [^Cache cache @store
         load-entry   (fn []
                        (let [stored-nanos (now-nanos)
-                             stored-at    (now-instant)
                              result       (load!)]
-                         [result (new-entry result stored-nanos stored-at)]))]
+                         [result (new-entry result stored-nanos)]))]
     (if fresh?
       (do (on-miss!)
           (let [[result entry] (load-entry)]
             (.put cache k entry)
             (loaded result entry :fresh)))
       (let [found (.getIfPresent cache k)]
-        (if (and found (fresh-entry? found ttl-seconds invalidated-at))
+        (if (and found (fresh-entry? found ttl-seconds))
           (do (count-lookup! "hit")
               {:result (entry-result found) :age-seconds (age-seconds found) :outcome :hit :stored? true})
           (do
