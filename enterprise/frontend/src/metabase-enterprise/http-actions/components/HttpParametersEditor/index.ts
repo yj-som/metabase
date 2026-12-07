@@ -1,2 +1,2 @@
 export { HttpParametersEditor } from "./HttpParametersEditor";
-export { getParameterTypeLabel } from "./utils";
+export { ParameterCard } from "./ParameterCard";

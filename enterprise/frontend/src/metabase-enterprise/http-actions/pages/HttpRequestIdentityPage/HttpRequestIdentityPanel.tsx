@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
+import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
 import { Link } from "metabase/common/components/Link";
 import { SetByEnvVar } from "metabase/common/components/SetByEnvVar";
 import { useHasTokenFeature, useMetadataToasts } from "metabase/common/hooks";
@@ -15,7 +16,7 @@ import {
 import { useDispatch } from "metabase/redux";
 import { useAdminSetting } from "metabase/settings";
 import { isSettingSetFromEnvVar } from "metabase/settings-components";
-import { Group, Stack, Text } from "metabase/ui";
+import { Button, Group, Stack, Text } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import { EnterpriseApi, listTag } from "metabase-enterprise/api";
 
@@ -90,32 +91,42 @@ export function HttpRequestIdentityPanel() {
           </Link>
         )}
       </Group>
-      <IdentityTrustAlert />
+      {isSharedSecretSet && <IdentityTrustAlert />}
       <FormProvider
         initialValues={initialValues}
         enableReinitialize
         onSubmit={handleSubmit}
       >
-        <Form>
-          <Stack gap="md" align="flex-start">
-            <FormTextarea
-              name="origins"
-              label={t`Origins that receive the identity`}
-              description={t`One per line, such as https://api.example.com.`}
-              w={SHORT_INPUT_WIDTH}
-              minRows={3}
-              readOnly={isOriginsSetFromEnv}
-            />
-            {isOriginsSetFromEnv ? (
-              <SetByEnvVar varName={originsDetails.env_name} />
-            ) : (
-              <Group gap="md">
-                <FormSubmitButton label={t`Save`} variant="filled" />
-                <FormErrorMessage />
-              </Group>
-            )}
-          </Stack>
-        </Form>
+        {({ dirty, isSubmitting, resetForm }) => (
+          <Form>
+            <Stack gap="md" align="flex-start">
+              <FormTextarea
+                name="origins"
+                label={t`Origins that receive the identity`}
+                description={t`One per line, such as https://api.example.com.`}
+                w={SHORT_INPUT_WIDTH}
+                minRows={3}
+                readOnly={isOriginsSetFromEnv}
+              />
+              {isOriginsSetFromEnv ? (
+                <SetByEnvVar varName={originsDetails.env_name} />
+              ) : (
+                <Group gap="md">
+                  <Button disabled={!dirty} onClick={() => resetForm()}>
+                    {t`Cancel`}
+                  </Button>
+                  <FormSubmitButton
+                    label={t`Save`}
+                    variant="filled"
+                    disabled={!dirty}
+                  />
+                  <FormErrorMessage />
+                </Group>
+              )}
+            </Stack>
+            <LeaveRouteConfirmModal isEnabled={dirty && !isSubmitting} />
+          </Form>
+        )}
       </FormProvider>
     </FormSection>
   );

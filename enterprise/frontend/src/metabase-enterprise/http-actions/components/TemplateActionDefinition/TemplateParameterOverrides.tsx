@@ -1,16 +1,6 @@
 import { t } from "ttag";
 
-import {
-  Button,
-  Card,
-  Code,
-  Group,
-  MultiSelect,
-  Stack,
-  Switch,
-  Text,
-} from "metabase/ui";
-import { titleize } from "metabase/utils/formatting/strings";
+import { Button, Group, MultiSelect, Switch } from "metabase/ui";
 import type {
   HttpActionParameter,
   HttpActionProviderParameter,
@@ -23,7 +13,7 @@ import {
   FormParameterValueField,
   INLINE_INPUT_WRAPPER_ORDER,
 } from "../HttpParameterInputs";
-import { getParameterTypeLabel } from "../HttpParametersEditor";
+import { ParameterCard } from "../HttpParametersEditor";
 
 import { TemplateListSection } from "./TemplateBindings";
 import {
@@ -66,69 +56,59 @@ function ParameterOverride({ parameter }: { parameter: HttpActionParameter }) {
     setValue,
     readOnly,
   } = useHttpActionField<HttpActionProviderParameter>(name);
-  const label = parameter.name ?? titleize(parameter.slug);
   const hints = getTemplateHints(parameter, override);
 
   return (
-    <Card withBorder component="section" aria-label={label}>
-      <Stack gap="md">
-        <Stack gap="xs">
-          <Group gap="sm">
-            <Text fw="bold">{label}</Text>
-            <Code>{`{{params.${parameter.slug}}}`}</Code>
-            <Text c="text-secondary">
-              {getParameterTypeLabel(parameter.type)}
-            </Text>
-            {!readOnly && compact(override) !== undefined && (
-              <Button
-                variant="subtle"
-                size="compact-sm"
-                ml="auto"
-                onClick={() => setValue(undefined)}
-              >
-                {t`Reset to template`}
-              </Button>
-            )}
-          </Group>
-          {parameter.description && (
-            <Text c="text-secondary">{parameter.description}</Text>
-          )}
-        </Stack>
-        <Group gap="xl" align="flex-start">
-          <OverrideSwitch
-            name={`${name}.required`}
-            label={t`Required`}
-            description={hints.required}
-            templateValue={parameter.required}
-          />
-          <OverrideSwitch
-            name={`${name}.hidden`}
-            label={t`Hidden`}
-            description={hints.hidden}
-            templateValue={parameter.hidden}
-          />
-        </Group>
-        <Group gap="md" align="flex-start">
-          <FormParameterValueField
-            name={`${name}.default`}
-            parameter={narrowParameter(parameter, override)}
-            label={t`Default`}
-            description={hints.default}
-            placeholder={
-              parameter.default === undefined
-                ? t`No default`
-                : formatTemplateSetting("default", parameter.default)
-            }
-            isInline
-          />
-          <NarrowingInputs name={name} template={parameter} hints={hints} />
-        </Group>
-        <ErrorList
-          prefix={name}
-          fieldKeys={FIELDS_WITH_ERRORS.map((field) => `${name}.${field}`)}
+    <ParameterCard
+      parameter={parameter}
+      description={parameter.description}
+      action={
+        !readOnly &&
+        compact(override) !== undefined && (
+          <Button
+            variant="subtle"
+            size="compact-sm"
+            onClick={() => setValue(undefined)}
+          >
+            {t`Reset to template`}
+          </Button>
+        )
+      }
+    >
+      <Group gap="xl" align="flex-start">
+        <OverrideSwitch
+          name={`${name}.required`}
+          label={t`Required`}
+          description={hints.required}
+          templateValue={parameter.required}
         />
-      </Stack>
-    </Card>
+        <OverrideSwitch
+          name={`${name}.hidden`}
+          label={t`Hidden`}
+          description={hints.hidden}
+          templateValue={parameter.hidden}
+        />
+      </Group>
+      <Group gap="md" align="flex-start">
+        <FormParameterValueField
+          name={`${name}.default`}
+          parameter={narrowParameter(parameter, override)}
+          label={t`Default`}
+          description={hints.default}
+          placeholder={
+            parameter.default === undefined
+              ? t`No default`
+              : formatTemplateSetting("default", parameter.default)
+          }
+          isInline
+        />
+        <NarrowingInputs name={name} template={parameter} hints={hints} />
+      </Group>
+      <ErrorList
+        prefix={name}
+        fieldKeys={FIELDS_WITH_ERRORS.map((field) => `${name}.${field}`)}
+      />
+    </ParameterCard>
   );
 }
 

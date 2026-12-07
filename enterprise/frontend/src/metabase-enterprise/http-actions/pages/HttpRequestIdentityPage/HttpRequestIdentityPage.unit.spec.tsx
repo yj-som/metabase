@@ -13,6 +13,7 @@ import { createMockState } from "__support__/state";
 import { renderWithProviders, screen, waitFor, within } from "__support__/ui";
 import { reinitialize } from "metabase/plugins";
 import { Route } from "metabase/router";
+import * as Urls from "metabase/urls";
 import { useListHttpActionsQuery } from "metabase-enterprise/api";
 import type { SettingDefinition } from "metabase-types/api";
 import {
@@ -50,6 +51,9 @@ const IDENTITY_ORIGINS_ENV_DEFINITION = createMockSettingDefinition({
   is_env_setting: true,
   env_name: "MB_HTTP_REQUEST_IDENTITY_ALLOWED_ORIGINS",
 });
+
+const TRUST_WARNING =
+  /Any service that holds the JWT SSO secret can create Metabase logins for anyone, admins included./;
 
 /** Keeps the HTTP action list loaded, as another page that shows it would. */
 function HttpActionList() {
@@ -93,7 +97,7 @@ function setup({
 
   renderWithProviders(
     <Route
-      path="/"
+      path={Urls.dataStudioHttpActionIdentity()}
       element={
         <>
           <HttpRequestIdentityPage />
@@ -101,7 +105,11 @@ function setup({
         </>
       }
     />,
-    { withRouter: true, storeInitialState: state },
+    {
+      withRouter: true,
+      initialRoute: Urls.dataStudioHttpActionIdentity(),
+      storeInitialState: state,
+    },
   );
 }
 
@@ -139,7 +147,7 @@ describe("HttpRequestIdentityPage", () => {
     expect(origins).toBeEnabled();
   });
 
-  it("says that the JWT SSO secret isn't set, links to its settings and warns whom to trust", async () => {
+  it("says that the JWT SSO secret isn't set and links to its settings, with no warning about whom to trust", async () => {
     setup({ jwtSharedSecret: "none" });
 
     const panel = await screen.findByRole("region", { name: "Identity" });
@@ -151,15 +159,11 @@ describe("HttpRequestIdentityPage", () => {
     expect(
       within(panel).getByRole("link", { name: "JWT SSO settings" }),
     ).toHaveAttribute("href", "/admin/settings/authentication/jwt");
-    expect(
-      within(panel).getByText(
-        /Any service that holds the JWT SSO secret can create Metabase logins for anyone, admins included./,
-      ),
-    ).toBeInTheDocument();
+    expect(within(panel).queryByText(TRUST_WARNING)).not.toBeInTheDocument();
   });
 
   it.each<JwtSharedSecret>(["stored", "env"])(
-    "says that a JWT SSO secret set as %s is set, which is all that signing the identity needs",
+    "says that a JWT SSO secret set as %s is set, which is all that signing the identity needs, and warns whom to trust",
     async (jwtSharedSecret) => {
       setup({ jwtSharedSecret });
 
@@ -167,6 +171,7 @@ describe("HttpRequestIdentityPage", () => {
       expect(
         await within(panel).findByText("The JWT SSO secret is set."),
       ).toBeInTheDocument();
+      expect(within(panel).getByText(TRUST_WARNING)).toBeInTheDocument();
     },
   );
 
@@ -197,6 +202,38 @@ describe("HttpRequestIdentityPage", () => {
       );
     },
   );
+
+  it("offers Cancel and Save below the origins once they change, and Cancel puts back the saved origins", async () => {
+    setup({ identityOrigins: ["https://crm.acme.com"] });
+
+    const { panel, origins } = await findIdentityPanel();
+    const cancel = within(panel).getByRole("button", { name: "Cancel" });
+    const save = within(panel).getByRole("button", { name: "Save" });
+    expect(cancel).toBeDisabled();
+    expect(save).toBeDisabled();
+
+    await userEvent.type(origins, "{enter}https://api.acme.com");
+    expect(cancel).toBeEnabled();
+    expect(save).toBeEnabled();
+
+    await userEvent.click(cancel);
+    expect(origins).toHaveValue("https://crm.acme.com");
+    expect(cancel).toBeDisabled();
+    expect(save).toBeDisabled();
+    expect(getRouteRequests("update-setting")).toEqual([]);
+  });
+
+  it("asks before leaving the page with origins that aren't saved", async () => {
+    setup();
+
+    const { origins } = await findIdentityPanel();
+    await userEvent.type(origins, "https://api.acme.com");
+    await userEvent.click(screen.getByRole("tab", { name: "Actions" }));
+
+    expect(
+      await screen.findByText("Discard your changes?"),
+    ).toBeInTheDocument();
+  });
 
   it("shows an origin the backend refuses on the origins field", async () => {
     const message =

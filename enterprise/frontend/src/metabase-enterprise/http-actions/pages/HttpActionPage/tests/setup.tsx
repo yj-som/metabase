@@ -88,8 +88,13 @@ export async function saveAndGetBody(routeName: string): Promise<unknown> {
   return getRouteRequestBodies(routeName)[count];
 }
 
-export async function pickOption(label: string, option: string) {
-  await userEvent.click(screen.getByLabelText(label));
+/** Picks `option` in the select labeled `label` in `container`; the options open outside it. */
+export async function pickOption(
+  label: string,
+  option: string,
+  container: HTMLElement = document.body,
+) {
+  await userEvent.click(within(container).getByLabelText(label));
   await userEvent.click(await screen.findByRole("option", { name: option }));
 }
 

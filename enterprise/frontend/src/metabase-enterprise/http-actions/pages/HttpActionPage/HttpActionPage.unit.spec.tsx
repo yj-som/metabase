@@ -145,11 +145,10 @@ function getTextInputs() {
   return inputs;
 }
 
-async function openParameterDetails(slug: string) {
+/** Opens the Parameters tab, and returns the card of the parameter labeled `label`. */
+async function openParameterCard(label: string) {
   await userEvent.click(await screen.findByRole("tab", { name: "Parameters" }));
-  await userEvent.click(
-    within(screen.getByRole("listitem", { name: slug })).getByRole("button"),
-  );
+  return screen.getByRole("region", { name: label });
 }
 
 async function sendTest() {
@@ -587,6 +586,57 @@ describe("HttpActionPage", () => {
   });
 
   describe("parameters", () => {
+    it("shows every parameter as a card with its fields without a click, and saves an edit of the second one's label", async () => {
+      setup();
+
+      await userEvent.click(
+        await screen.findByRole("tab", { name: "Parameters" }),
+      );
+      for (const name of ["Deal Id", "Legacy"]) {
+        const card = screen.getByRole("region", { name });
+        expect(within(card).getByLabelText("Label")).toBeInTheDocument();
+        expect(within(card).getByLabelText("Type")).toBeInTheDocument();
+        expect(
+          within(card).getByRole("switch", { name: /^Required/ }),
+        ).toBeInTheDocument();
+      }
+      await userEvent.type(
+        within(screen.getByRole("region", { name: "Legacy" })).getByLabelText(
+          "Label",
+        ),
+        "Old note",
+      );
+
+      expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
+        "http_action.parameters",
+        [
+          { slug: "deal_id", type: "integer", required: true },
+          { slug: "legacy", type: "string", name: "Old note" },
+        ],
+      );
+    });
+
+    it("shows an unused parameter's card as not used, with a Remove that drops it from the save, and neither on a used one's", async () => {
+      setup();
+
+      const unused = await openParameterCard("Legacy");
+      const used = screen.getByRole("region", { name: "Deal Id" });
+      expect(within(unused).getByText("Not used")).toBeInTheDocument();
+      expect(within(used).queryByText("Not used")).not.toBeInTheDocument();
+      expect(
+        within(used).queryByRole("button", { name: /Remove/ }),
+      ).not.toBeInTheDocument();
+      await clickButton(unused, /Remove/);
+
+      expect(
+        screen.queryByRole("region", { name: "Legacy" }),
+      ).not.toBeInTheDocument();
+      expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
+        "http_action.parameters",
+        [{ slug: "deal_id", type: "integer", required: true }],
+      );
+    });
+
     it("adds a parameter for each new placeholder and flags those no placeholder uses", async () => {
       setup();
 
@@ -596,16 +646,17 @@ describe("HttpActionPage", () => {
       );
       await userEvent.click(screen.getByRole("tab", { name: "Parameters" }));
 
-      const list = screen.getByRole("list", { name: "Parameters" });
-      const items = within(list).getAllByRole("listitem");
-      expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
-        "deal_id",
-        "legacy",
-        "note",
+      const cards = within(
+        screen.getByRole("region", { name: "Parameters" }),
+      ).getAllByRole("region");
+      expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+        "Deal Id",
+        "Legacy",
+        "Note",
       ]);
-      expect(within(items[1]).getByText("Not used")).toBeInTheDocument();
-      expect(within(items[0]).queryByText("Not used")).not.toBeInTheDocument();
-      expect(within(items[2]).queryByText("Not used")).not.toBeInTheDocument();
+      expect(within(cards[1]).getByText("Not used")).toBeInTheDocument();
+      expect(within(cards[0]).queryByText("Not used")).not.toBeInTheDocument();
+      expect(within(cards[2]).queryByText("Not used")).not.toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: {
@@ -618,7 +669,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("edits a parameter in its details, and needs a default for a hidden one", async () => {
+    it("edits a parameter in its card, and needs a default for a hidden one", async () => {
       setup({
         resolution: refuseParameters((parameter, key) =>
           parameter.hidden && parameter.default === undefined
@@ -627,15 +678,17 @@ describe("HttpActionPage", () => {
         ),
       });
 
-      await openParameterDetails("deal_id");
-      await userEvent.click(screen.getByRole("switch", { name: /^Hidden/ }));
+      const card = await openParameterCard("Deal Id");
+      await userEvent.click(
+        within(card).getByRole("switch", { name: /^Hidden/ }),
+      );
 
       expect(
-        await screen.findByText("A hidden parameter needs a default."),
+        await within(card).findByText("A hidden parameter needs a default."),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 
-      await userEvent.type(screen.getByLabelText("Default"), "42");
+      await userEvent.type(within(card).getByLabelText("Default"), "42");
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
       );
@@ -658,7 +711,7 @@ describe("HttpActionPage", () => {
     it("asks for a number while a number field's text isn't one, without resolving the draft, puts back the stored one on Cancel, takes negative and decimal numbers, and saves a cleared one as none", async () => {
       setup({ action: WITH_INTEGER_DEFAULT });
 
-      await openParameterDetails("deal_id");
+      await openParameterCard("Deal Id");
       const getDefault = () => screen.getByLabelText("Default");
       const typeMinusOver = (input: HTMLElement) =>
         userEvent.type(input, "-", {
@@ -720,7 +773,7 @@ describe("HttpActionPage", () => {
       expect(body).not.toHaveProperty("http_action.parameters.0.default");
     });
 
-    it("lists in a parameter's details what a resolve refuses under one of its fields' keys, as one of an enum's values", async () => {
+    it("lists in a parameter's card what a resolve refuses under one of its fields' keys, as one of an enum's values", async () => {
       const message = "should be a string";
       setup({
         resolution: refuseParameters((parameter, key) =>
@@ -728,14 +781,10 @@ describe("HttpActionPage", () => {
         ),
       });
 
-      await openParameterDetails("legacy");
-      await pickOption("Type", "Enum");
+      const card = await openParameterCard("Legacy");
+      await pickOption("Type", "Enum", card);
 
-      expect(
-        await within(screen.getByTestId("http-parameter-details")).findByText(
-          message,
-        ),
-      ).toBeInTheDocument();
+      expect(await within(card).findByText(message)).toBeInTheDocument();
     });
   });
   describe("response", () => {
@@ -840,8 +889,7 @@ describe("HttpActionPage", () => {
         await screen.findByRole("textbox", { name: "Legacy" }),
         "abc",
       );
-      await openParameterDetails("legacy");
-      await pickOption("Type", "Integer");
+      await pickOption("Type", "Integer", await openParameterCard("Legacy"));
       await userEvent.click(screen.getByRole("tab", { name: "Test" }));
       await sendTest();
 
@@ -1020,6 +1068,15 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
       expect(
         screen.queryByRole("button", { name: "Action options" }),
+      ).not.toBeInTheDocument();
+
+      const unusedCard = await openParameterCard("Legacy");
+      getTextInputs().forEach((input) => expect(input).toBeDisabled());
+      screen
+        .getAllByRole("switch")
+        .forEach((input) => expect(input).toBeDisabled());
+      expect(
+        within(unusedCard).queryByRole("button", { name: /Remove/ }),
       ).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("tab", { name: "Response" }));
