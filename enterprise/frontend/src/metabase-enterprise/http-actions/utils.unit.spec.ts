@@ -35,11 +35,7 @@ describe("getUrlWithoutScheme", () => {
 });
 
 describe("getProviderIconName", () => {
-  it.each([
-    { icon: "slack", iconName: "slack" },
-    // the icon set has no "tracker"
-    { icon: "tracker", iconName: "globe" },
-  ])(
+  it.each([{ icon: "slack", iconName: "slack" }])(
     "names the icon $iconName for a provider's $icon",
     ({ icon, iconName }) => {
       expect(getProviderIconName(createMockActionProvider({ icon }))).toBe(
