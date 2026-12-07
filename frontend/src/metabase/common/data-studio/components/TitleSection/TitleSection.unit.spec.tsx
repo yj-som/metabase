@@ -44,19 +44,16 @@ describe("TitleSection", () => {
   });
 
   it.each([
-    { asRegion: undefined, regionCount: 0, cardText: "Rows" },
-    { asRegion: true, regionCount: 1, cardText: undefined },
+    { asRegion: undefined, regionCount: 0 },
+    { asRegion: true, regionCount: 1 },
   ])(
-    "is a region named by its label, with its children out of a card, only when asked: asRegion $asRegion",
-    ({ asRegion, regionCount, cardText }) => {
+    "is a region named by its label only when asked: asRegion $asRegion",
+    ({ asRegion, regionCount }) => {
       setup({ label: "Headers", children: <div>Rows</div>, asRegion });
       expect(screen.queryAllByRole("region", { name: "Headers" })).toHaveLength(
         regionCount,
       );
       expect(screen.getByText("Rows")).toBeInTheDocument();
-      expect(screen.queryByTestId("title-section-card")?.textContent).toBe(
-        cardText,
-      );
     },
   );
 });

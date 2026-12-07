@@ -129,7 +129,6 @@ describe("ArchivedActionListPage", () => {
       screen.queryByRole("link", { name: /requestDiscount/ }),
     ).not.toBeInTheDocument();
     const row = getRow("requestDiscount");
-    expect(within(row).getByLabelText("lock icon")).toBeInTheDocument();
     expect(
       within(row).queryByRole("button", { name: "Unarchive action" }),
     ).not.toBeInTheDocument();

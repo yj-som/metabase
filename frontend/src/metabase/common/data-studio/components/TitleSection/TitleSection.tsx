@@ -42,7 +42,7 @@ export function TitleSection({
       {asRegion ? (
         children
       ) : (
-        <Card p={0} shadow="none" withBorder data-testid="title-section-card">
+        <Card p={0} shadow="none" withBorder>
           {children}
         </Card>
       )}

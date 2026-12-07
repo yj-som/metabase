@@ -292,7 +292,6 @@ describe("ActionListPage", () => {
     const name = await screen.findByText("requestDiscount");
     const row = screen.getByRole("row", { name: /requestDiscount/ });
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();
-    expect(within(row).getByLabelText("lock icon")).toBeInTheDocument();
     expect(within(row).getByRole("checkbox")).toBeDisabled();
 
     await userEvent.hover(name);

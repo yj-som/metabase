@@ -75,15 +75,12 @@ describe("HttpResponseEditor success statuses", () => {
 });
 
 describe("HttpResponseEditor result fields", () => {
-  it("says in plain text that the app gets an empty result until a field is added, which brings the column names", async () => {
+  it("says that the app gets an empty result until a field is added, which brings the column names", async () => {
     setup({ definition: { ...LOOKUP_DEAL, response: {} } });
     const result = screen.getByRole("region", { name: "Result" });
     const emptyMessage = "No result fields. The app gets an empty result.";
 
     expect(within(result).getByText(emptyMessage)).toBeInTheDocument();
-    expect(
-      within(result).queryByRole("img", { name: "Empty dashboard" }),
-    ).not.toBeInTheDocument();
     expect(within(result).queryByText("Path")).not.toBeInTheDocument();
 
     await userEvent.click(

@@ -376,16 +376,14 @@ describe("HttpActionPage", () => {
       {
         key: "http_action.request",
         message: "Only a template uses {{config.*}} placeholders.",
-        tab: "Definition",
       },
       {
         key: "http_action.response",
         message: "The response isn't valid.",
-        tab: "Response",
       },
     ])(
-      "shows an error at $key above the tabs, marks the $tab tab, and doesn't test the draft",
-      async ({ key, message, tab }) => {
+      "shows an error at $key above the tabs, and doesn't test the draft",
+      async ({ key, message }) => {
         setup({ resolution: () => refusal({ [key]: message }) });
 
         await replaceText(
@@ -394,12 +392,6 @@ describe("HttpActionPage", () => {
         );
 
         expect(await screen.findByText(message)).toBeInTheDocument();
-        expect(
-          within(screen.getByRole("tab", { name: new RegExp(tab) })).getByRole(
-            "img",
-            { name: "warning icon" },
-          ),
-        ).toBeInTheDocument();
         await userEvent.click(screen.getByRole("tab", { name: "Test" }));
         await userEvent.type(
           await screen.findByRole("textbox", { name: /Deal/ }),

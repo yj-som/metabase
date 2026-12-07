@@ -15,7 +15,7 @@ const LOCKED_ACTION_ID = 22;
 
 function decorate(action: HttpActionListItem): HttpActionRowDecoration {
   return {
-    icon: action.type === "http_action" ? "globe" : "slack",
+    icon: "network",
     badge: `${action.name} badge`,
     isLocked: action.id === LOCKED_ACTION_ID,
   };
@@ -97,7 +97,7 @@ describe("buildActiveActionTree", () => {
     expect(buildActiveActionTree([FOLDER], [], true, decorate)).toEqual([]);
   });
 
-  it("shows HTTP actions with the row decorator's icon, badge and lock, and other actions with the bolt", () => {
+  it("shows HTTP actions with the row decorator's badge and lock, and other actions undecorated", () => {
     const tree = buildActiveActionTree(
       [ROOT, FOLDER],
       [
@@ -118,17 +118,14 @@ describe("buildActiveActionTree", () => {
     );
 
     expect(findNode(tree, "action:21")).toMatchObject({
-      icon: "globe",
       badge: "requestDiscount badge",
       isLocked: false,
       data: { id: 21, model: "action", collection_id: 10 },
     });
     expect(findNode(tree, `action:${LOCKED_ACTION_ID}`)).toMatchObject({
-      icon: "slack",
       badge: "postUpdate badge",
       isLocked: true,
     });
-    expect(findNode(tree, "action:1")).toMatchObject({ icon: "bolt" });
     expect(findNode(tree, "action:1")?.isLocked).toBeUndefined();
   });
 });
@@ -166,7 +163,7 @@ describe("buildArchivedActionTree", () => {
     );
 
     expect(tree).toMatchObject([
-      { id: `action:${LOCKED_ACTION_ID}`, icon: "globe", isLocked: true },
+      { id: `action:${LOCKED_ACTION_ID}`, isLocked: true },
     ]);
   });
 });

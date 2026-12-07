@@ -81,7 +81,6 @@ const SLACK_PROVIDER = createMockActionProvider({
 const TRACKER_PROVIDER = createMockActionProvider({
   id: "tracker",
   name: "Tracker",
-  icon: "tracker",
   secrets: [
     {
       slot: "tracker_token",
