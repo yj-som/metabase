@@ -1,8 +1,10 @@
 import { type ReactNode, useState } from "react";
-import { t } from "ttag";
+import { c, t } from "ttag";
 import _ from "underscore";
 
+import { Link } from "metabase/common/components/Link";
 import { Button, Group, Select, Stack, Text } from "metabase/ui";
+import * as Urls from "metabase/urls";
 import {
   useListHttpRequestEnvsQuery,
   useListHttpRequestSecretsQuery,
@@ -30,7 +32,18 @@ export function TemplateBindings({ provider }: { provider: ActionProvider }) {
     <>
       <TemplateListSection
         label={t`Secret bindings`}
-        description={t`The secret each slot of the template sends. Its value is set on this instance, on the Secrets tab.`}
+        description={c(
+          "{0} is a link to the Secrets tab that reads 'the Secrets tab'",
+        )
+          .jt`The secret each slot of the template sends. Its value is set on this instance, on ${(
+          <Link
+            key="secrets"
+            to={Urls.dataStudioHttpActionSecrets()}
+            variant="brand"
+          >
+            {t`the Secrets tab`}
+          </Link>
+        )}.`}
         emptyText={t`The template sends no secrets.`}
         prefix={`${DEFINITION_KEY}.secrets`}
         slugs={secretSlots.map(({ slot }) => slot)}
@@ -41,7 +54,18 @@ export function TemplateBindings({ provider }: { provider: ActionProvider }) {
       </TemplateListSection>
       <TemplateListSection
         label={t`Variable bindings`}
-        description={t`The variable each slot of the template reads, such as its API root. Its value is set on this instance, on the Variables tab.`}
+        description={c(
+          "{0} is a link to the Variables tab that reads 'the Variables tab'",
+        )
+          .jt`The variable each slot of the template reads, such as its API root. Its value is set on this instance, on ${(
+          <Link
+            key="variables"
+            to={Urls.dataStudioHttpActionVariables()}
+            variant="brand"
+          >
+            {t`the Variables tab`}
+          </Link>
+        )}.`}
         emptyText={t`The template reads no variables.`}
         prefix={`${DEFINITION_KEY}.env`}
         slugs={envSlots.map(({ slot }) => slot)}
@@ -56,7 +80,7 @@ export function TemplateBindings({ provider }: { provider: ActionProvider }) {
 
 type TemplateListSectionProps = {
   label: string;
-  description: string;
+  description: ReactNode;
   emptyText: string;
   /** Where the section's errors are. */
   prefix: string;
