@@ -4,8 +4,8 @@
    [clojure.test :refer :all]
    [metabase-enterprise.http-actions.execute :as http-actions.execute]
    [metabase-enterprise.http-actions.test-util
-    :refer [app-grant approved call! create! do-with-http-action! execute! import-unchecked! json-response
-            request-discount thrown with-app-grant with-limits]]
+    :refer [app-grant approved call! do-with-http-action! execute! import-unchecked! json-response
+            request-discount saved! thrown with-app-grant with-limits]]
    [metabase-enterprise.http-request.core :as http-request]
    [metabase-enterprise.http-request.schema :as http-request.schema]
    [metabase.actions.core :as actions]
@@ -279,7 +279,7 @@
              (is (= [{"deal_id" 5 "discount_pct" 10}]
                     (json/decode (:parameters (first (mt/action-executions since))))))))))
      (testing "each action gets its own hash, and a Query row that names it"
-       (let [other (actions/select-action :id (:id (create! (request-discount))))
+       (let [other (saved! (request-discount))
              since (mt/latest-query-execution-id)]
          (doseq [a [action other]]
            (execute! :rasta a {"deal_id" 5 "discount_pct" 10} app-grant))
@@ -288,11 +288,6 @@
            (is (= [(:id action) (:id other)]
                   (for [hash hashes]
                     (:action-id (t2/select-one-fn :query :model/Query :query_hash hash)))))))))))
-
-(defn- other-action
-  "Another HTTP action, saved, that calls the same server: within [[do-with-http-action!]], which deletes it."
-  []
-  (actions/select-action :id (:id (mt/user-http-request :crowberto :post 200 "action" (request-discount)))))
 
 (deftest throttle-tiers-test
   (doseq [[tier limit refused]
@@ -303,7 +298,7 @@
        (request-discount) approved
        (fn [action requests]
          (with-limits limit
-           (let [other (other-action)]
+           (let [other (saved! (request-discount))]
              (testing "across HTTP actions"
                (call! :rasta 400 action {"deal_id" "five"})
                (call! :rasta 200 action)

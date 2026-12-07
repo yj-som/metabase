@@ -24,9 +24,7 @@
   request-template-errors
   template-names]
  [metabase-enterprise.http-request.send
-  allowed-origin?
   error
-  origin
   request-headers
   send!])
 

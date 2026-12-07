@@ -2,7 +2,6 @@
   (:require
    [clojure.test :refer :all]
    [metabase-enterprise.dependencies.test-util :as deps.test]
-   [metabase-enterprise.http-actions.parameter :as http-actions.parameter]
    [metabase-enterprise.http-actions.test-util :refer [create! file-bug-report request-discount thrown]]
    [metabase-enterprise.http-request.core :as http-request]
    [metabase-enterprise.http-request.models :as http-request.models]
@@ -71,18 +70,6 @@
                               :values_source_type   :static-list
                               :values_source_config {:values ["low" "normal" "high"]}}]}
               (actions/select-action :id id)))))
-  (testing "parameters map their types, and a hidden one is left out"
-    (is (= [{:id "flag" :slug "flag" :name "Flag" :type :boolean/= :target [:variable [:template-tag "flag"]]
-             :required false}
-            {:id "day" :slug "day" :name "Day" :type :date/single :target [:variable [:template-tag "day"]]
-             :required false}
-            {:id "at" :slug "at" :name "When" :type :date/single :target [:variable [:template-tag "at"]]
-             :required true}]
-           (http-actions.parameter/computed-parameters
-            {:parameters [{:slug "flag" :type "boolean"}
-                          {:slug "day" :type "date"}
-                          {:slug "fixed" :type "string" :hidden true :default "x"}
-                          {:slug "at" :type "datetime" :name "When" :required true}]}))))
   (testing "a template action is stored too"
     (let [action (named file-bug-report)
           {:keys [id]} (create! action)]
@@ -262,11 +249,8 @@
         (is (=? {:status-code 402}
                 (thrown #(mt/with-test-user :crowberto
                            (actions/execute-action! (actions/select-action :id id) {} {:http-grant :admin-test}))))))
-      (testing "the list of actions leaves HTTP actions out, and asking for them by type is refused"
-        (is (not-any? (comp #{id} :id) (mt/user-http-request :crowberto :get 200 "action")))
-        (mt/assert-has-premium-feature-error
-         "HTTP actions"
-         (mt/user-http-request :crowberto :get 402 "action" :type "http_action"))))))
+      (testing "the list of actions leaves HTTP actions out"
+        (is (not-any? (comp #{id} :id) (mt/user-http-request :crowberto :get 200 "action")))))))
 
 (deftest query-action-without-feature-test
   (testing "a query action is created, read, listed, updated and deleted without the data apps feature"

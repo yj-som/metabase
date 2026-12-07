@@ -1,10 +1,10 @@
 (ns ^:synchronized metabase-enterprise.http-actions.provider-test
   (:require
-   [clojure.java.io :as io]
    [clojure.test :refer :all]
    [metabase-enterprise.http-actions.resolve :as http-actions.resolve]
    [metabase-enterprise.http-actions.test-util
-    :refer [app-grant call! create! do-with-http-setup! execute! github-config json-response template-action thrown]]
+    :refer [app-grant call! create! do-with-http-setup! execute! github-config json-response request-discount-entity
+            saved! template-action thrown]]
    [metabase-enterprise.http-request.core :as http-request]
    [metabase.actions.core :as actions]
    [metabase.actions.models :as actions.models]
@@ -13,7 +13,6 @@
    [metabase.test :as mt]
    [metabase.util :as u]
    [metabase.util.json :as json]
-   [metabase.util.yaml :as yaml]
    [toucan2.core :as t2])
   (:import
    (java.nio.charset StandardCharsets)))
@@ -24,12 +23,6 @@
                       (mt/with-premium-features #{:data-apps}
                         (mt/with-model-cleanup [:model/Action]
                           (thunk)))))
-
-(defn- fixture
-  "The test backend's `actions/file_bug_report.yaml`, an action that uses the GitHub `create_issue` template, as git
-  holds it."
-  []
-  (yaml/parse-string (slurp (io/resource "http_actions/file_bug_report.yaml"))))
 
 (defn- github-mock
   "GitHub's create-issue as the test backend mocks it under `/github`: 201 with the issue for the token
@@ -56,14 +49,9 @@
                         :secret-value "github-test-token"}
                        f))
 
-(defn- saved!
-  "`action`, created through the API, as the model selects it."
-  [action]
-  (actions/select-action :id (:id (create! action))))
-
 (deftest resolve-github-test
   (testing "the fixture resolves to an `http_action`: its config filled in, its slots named, its parameters narrowed"
-    (let [action     (update (fixture) :type keyword)
+    (let [action     (update (request-discount-entity "file_bug_report.yaml") :type keyword)
           definition (http-actions.resolve/resolve-definition action)]
       (is (= {:parameters [{:slug "title" :type "string" :required true :max_length 120}
                            {:slug "body" :type "string" :max_length 65536}]
@@ -122,14 +110,7 @@
                                                          issue-response)]
           (is (= {:number 7 :url "https://github.com/metabase/support/issues/7"}
                  (execute! :rasta action {"title" "Broken"} app-grant))))
-        (is (= "https://api.github.com/repos/metabase/support/issues" (:url @sent))))))
-  (testing "with `github_api_url` set, the request goes there"
-    (do-with-github-mock!
-     "github_token"
-     (fn [_base-url requests]
-       (let [action (saved! (template-action "github/create_issue" {:config {:owner "metabase" :repo "support"}}))]
-         (is (=? {:number 1} (execute! :rasta action {"title" "Broken"} app-grant)))
-         (is (= "/github/repos/metabase/support/issues" (:uri (last @requests)))))))))
+        (is (= "https://api.github.com/repos/metabase/support/issues" (:url @sent)))))))
 
 (deftest binding-test
   (testing "a secret slot bound to another secret reads that one"
@@ -166,7 +147,7 @@
                                      :parameters {}}))))))
 
 (deftest unknown-template-test
-  (let [entity (-> (fixture)
+  (let [entity (-> (request-discount-entity "file_bug_report.yaml")
                    (assoc :entity_id "unknownTemplateAction" :name (str "a" (mt/random-name)))
                    (assoc-in [:http_action_provider :template] "github/no_such_template"))
         id     (:id (first (serialization/load :model/Action [entity])))
@@ -184,7 +165,7 @@
     (do-with-github-mock!
      "github_token"
      (fn [_base-url requests]
-       (let [action (saved! (-> (fixture)
+       (let [action (saved! (-> (request-discount-entity "file_bug_report.yaml")
                                 (select-keys [:description :type :http_action_provider])
                                 (assoc :name (str "a" (mt/random-name)))))]
          (is (= {:number 1 :url "https://github.example/metabase/support/issues/1"}

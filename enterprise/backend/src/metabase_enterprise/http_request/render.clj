@@ -423,7 +423,7 @@
 
 (mu/defn render-request
   "`request-template`, the `request` map of an HTTP action, filled in from `ctx`, the values by namespace and name, as
-  `{:method :url :headers :body-bytes :content-type :secret-names :env-names}`. Throws a 400 `invalid-parameters` for
+  `{:method :url :headers :body-bytes :content-type :secret-names}`. Throws a 400 `invalid-parameters` for
   what it can't render or send, and a 400 `not-configured` for an env value or secret `ctx` lacks."
   [{:keys [method url headers query body] :as request-template} :- ::http-request.schema/request-template
    ctx                                                          :- ::http-request.schema/render-context]
@@ -440,8 +440,7 @@
        :content-type (if content-type-key
                        (get headers content-type-key)
                        (default-content-types body-type))
-       :secret-names (:secrets names)
-       :env-names    (:env names)})))
+       :secret-names (:secrets names)})))
 
 ;;; ----------------------------------------------- Writing templates ----------------------------------------------
 
