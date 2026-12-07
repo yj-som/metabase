@@ -25,8 +25,8 @@ templates:
   - id: list_projects
     name: List projects
     description: A page of the workspace's projects, newest first, with their status, health, lead, teams, initiatives and latest update
-    # A response over 1 MB fails, and the latest update's body is Markdown of any length. With 2 KB of fields and 2 KB
-    # of body a project, a page of 50 is about 200 KB, and it stays under 1 MB while bodies average under about 18 KB.
+    # A response over 2 MB fails, and the latest update's body is Markdown of any length. With 2 KB of fields and 2 KB
+    # of body a project, a page of 50 is about 200 KB, and it stays under 2 MB while bodies average under about 38 KB.
     parameters:
       - { slug: first,            type: integer, min: 1, max: 50, default: 50, description: "How many projects to return, at most 50, as each carries its latest update's text" }
       - { slug: after,            type: string,  description: "The end_cursor of the previous page, to read the next one" }
@@ -87,8 +87,8 @@ templates:
   - id: list_project_updates
     name: List project updates
     description: A page of the workspace's project updates, newest first, with their author and project
-    # A response over 1 MB fails, and an update's body is Markdown of any length. With 0.6 KB of fields and 2 KB of
-    # body an update, a page of 50 is about 130 KB, and it stays under 1 MB while bodies average under about 19 KB.
+    # A response over 2 MB fails, and an update's body is Markdown of any length. With 0.6 KB of fields and 2 KB of
+    # body an update, a page of 50 is about 130 KB, and it stays under 2 MB while bodies average under about 39 KB.
     parameters:
       - { slug: first, type: integer, min: 1, max: 50, default: 50, description: "How many updates to return, at most 50, as each carries its text" }
       - { slug: after, type: string,  description: "The end_cursor of the previous page, to read the next one" }
