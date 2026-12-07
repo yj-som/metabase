@@ -3,7 +3,6 @@
   additional logic, so no other namespace in the module runs a query itself (model definitions still use `toucan2.core`)."
   (:require
    [malli.util :as mut]
-   [metabase.actions.http-action :as actions.http-action]
    [metabase.actions.schema :as actions.schema]
    [metabase.app-db.core :as app-db]
    [metabase.collections.listing :as collections.listing]
@@ -358,17 +357,20 @@
 
 (mu/defn synced-action-items :- [:sequential ::actions.schema/action]
   "The Actions with `ids`, with their model and its Collection, and their own Collection, with ancestors, as remote
-  sync lists them; an HTTP action, which lives in the top-level http-actions folder, in no Collection."
+  sync lists them."
   [ids :- [:sequential pos-int?]]
   (let [root         (collection.root/hydrated-root-collection)
         actions-root (collection.root/hydrated-root-collection :data-actions)]
     (-> (app-db/select-batched #(t2/select [:model/Action :id :name :type :model_id :collection_id] :id [:in %]) ids)
         (t2/hydrate [:model [:collection :effective_ancestors]] [:collection :effective_ancestors])
         (->> (mapv (fn [action]
-                     (if (actions.http-action/http-type? action)
-                       (assoc action :model nil :collection nil)
-                       (-> (collection.root/hydrate-root-collection action (if (:model_id action) root actions-root))
-                           (update :model #(some-> % (collection.root/hydrate-root-collection root)))))))))))
+                     (if (:model_id action)
+                       (-> (collection.root/hydrate-root-collection action root)
+                           (update :model #(some-> % (collection.root/hydrate-root-collection root))))
+                       ;; The nested hydration leaves a map without a model, which the change list would take for
+                       ;; one in the default root.
+                       (-> (collection.root/hydrate-root-collection action actions-root)
+                           (assoc :model nil)))))))))
 
 (mu/defn query-action-queries :- [:map-of ::lib.schema.id/action :map]
   "The `:dataset_query` of the QueryActions of the Actions with `action-ids`, keyed by Action id."

@@ -9,16 +9,13 @@
 (set! *warn-on-reflection* true)
 
 (defn storage-paths
-  "The storage path of each of the Action `entities`: in the top-level http-actions folder for an HTTP action, which no
-  collection holds, else in the data actions folder when it has no model."
+  "The storage path of each of the Action `entities`: in the data actions folder when it has no model."
   [entities ctx]
   (mapv (fn [{:keys [model_id] :as action}]
-          (if (actions.http-action/http-type? action)
-            [{:label "http-actions" :style :slug} {:label (:name action) :key (:entity_id action)}]
-            (serialization/storage-default-collection-path
-             action ctx (if (nil? model_id)
-                          (serialization/collection-namespace-folder collection/data-actions-ns)
-                          "main"))))
+          (serialization/storage-default-collection-path
+           action ctx (if (nil? model_id)
+                        (serialization/collection-namespace-folder collection/data-actions-ns)
+                        "main")))
         entities))
 
 (defn nests-details?

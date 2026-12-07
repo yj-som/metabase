@@ -97,6 +97,27 @@
                                                                       "{{secrets.undeclared}}"))]
                                                        {:writer :import})))))))
 
+(deftest placement-test
+  (mt/with-temp [:model/Collection {folder-id :id}   {:namespace "data-actions" :name "Discounts"}
+                 :model/Collection {other-id :id}    {:namespace "data-actions" :name "Other"}
+                 :model/Collection {app-coll-id :id} {:namespace "data-apps"}
+                 :model/Collection {regular-id :id}  {}]
+    (let [collection-id #(t2/select-one-fn :collection_id :model/Action :id %)]
+      (testing "an HTTP action can be created in a data actions folder"
+        (let [{:keys [id]} (create! (assoc (request-discount) :collection_id folder-id))]
+          (is (= folder-id (collection-id id)))
+          (testing "moved to another one"
+            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id other-id})
+            (is (= other-id (collection-id id))))
+          (testing "and moved to the data actions root"
+            (mt/user-http-request :crowberto :put 200 (str "action/" id) {:collection_id nil})
+            (is (nil? (collection-id id))))))
+      (testing "an HTTP action can't go in a regular collection"
+        (is (contains? (error-keys! (assoc (request-discount) :collection_id regular-id)) :collection_id)))
+      (testing "nor in a data app's collection"
+        (is (re-find #"must be an implicit action"
+                     (create! (assoc (request-discount) :collection_id app-coll-id) 400)))))))
+
 (deftest update-test
   (testing "PUT replaces the definition, checks it, and keeps an HTTP action one"
     (let [{:keys [id]} (create! (request-discount))

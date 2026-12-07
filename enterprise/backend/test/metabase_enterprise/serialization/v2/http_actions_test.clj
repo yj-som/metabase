@@ -14,14 +14,24 @@
 (set! *warn-on-reflection* true)
 
 (defn- load-file!
-  "Loads a dump holding `content` as the file `http-actions/requestdiscount.yaml`, whatever action it holds, with
-  `opts` of [[ee.serialization/load-metabase!]], returning its report."
+  "Loads a dump holding `content` as the file `collections/data_actions/requestdiscount.yaml`, whatever action it
+  holds, with `opts` of [[ee.serialization/load-metabase!]], returning its report."
   [content & {:as opts}]
   (ts/with-random-dump-dir [dump-dir "serdesv2-"]
-    (let [file (io/file dump-dir "http-actions" "requestdiscount.yaml")]
+    (let [file (io/file dump-dir "collections" "data_actions" "requestdiscount.yaml")]
       (io/make-parents file)
       (spit file content)
       (ee.serialization/load-metabase! (ee.serialization/ingest-yaml dump-dir) (merge {:reindex? false} opts)))))
+
+(deftest http-actions-folder-not-read-test
+  (testing "an HTTP action file in a top-level http-actions folder isn't read"
+    (mt/with-model-cleanup [:model/Action]
+      (ts/with-random-dump-dir [dump-dir "serdesv2-"]
+        (let [file (io/file dump-dir "http-actions" "requestdiscount.yaml")]
+          (io/make-parents file)
+          (spit file @http-actions.tu/request-discount-yaml)
+          (ee.serialization/load-metabase! (ee.serialization/ingest-yaml dump-dir) {:reindex? false})
+          (is (not (t2/exists? :model/Action :entity_id "2cfpNUk0Pb5sItOz4jVAg"))))))))
 
 (defn- with-text-after
   "`content` with `text` added after `marker`, which it holds exactly once."

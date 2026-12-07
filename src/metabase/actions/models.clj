@@ -138,11 +138,8 @@
                            :errors      {:collection_id msg}})))))
 
 (defn- check-collection-content
-  "Throws unless `action` may go in `collection`, the row of its Collection, nil for none: an HTTP action goes in none."
+  "Throws unless `action` may go in `collection`, the row of its Collection, nil for none."
   [action collection]
-  (when (and (actions.http-action/http-type? action) (some? (:collection_id action)))
-    (let [msg (tru "An HTTP action isn''t in a collection.")]
-      (throw (ex-info msg {:status-code 400 :errors {:collection_id msg}}))))
   (when collection
     (collection/check-collection-namespace :model/Action collection)
     (collection/check-allowed-content :action collection)

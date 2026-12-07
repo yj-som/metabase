@@ -32,9 +32,21 @@
                     "nothing else")
         (is (= #{:name :description :entity_id :type k :serdes/meta} (set (keys exported))))
         (is (= (get entity k) (get exported k))))
-      (testing (str file-name ": an HTTP action is stored in the top-level http-actions folder, named after its name")
-        (is (= [[{:label "http-actions" :style :slug} {:label (:name entity) :key eid}]]
+      (testing (str file-name ": an HTTP action at the data actions root is stored in the data_actions folder")
+        (is (= [[{:label "collections"} {:label "data_actions"} {:label (:name entity) :key eid}]]
                (serialization/batch-storage-paths [exported])))))))
+
+(deftest export-in-folder-test
+  (mt/with-temp [:model/Collection {folder-eid :entity_id} {:namespace "data-actions" :name "Discounts"}]
+    (mt/with-model-cleanup [:model/Action]
+      (let [entity   (assoc (http-actions.tu/request-discount-entity) :collection_id folder-eid)
+            exported (export (:id (import! entity)))]
+        (testing "an HTTP action in a data actions folder exports its folder"
+          (is (= folder-eid (:collection_id exported))))
+        (testing "and is stored in its folder's directory"
+          (is (= [[{:label "collections"} {:label "data_actions"} {:label "Discounts" :key folder-eid}
+                   {:label (:name entity) :key (:entity_id entity)}]]
+                 (serialization/batch-storage-paths [exported]))))))))
 
 (deftest creator-not-exported-test
   (mt/with-model-cleanup [:model/Action]
