@@ -50,7 +50,6 @@ export function TemplateParameterOverrides({
     <TemplateListSection
       label={t`Parameters`}
       description={t`What the app sends when it runs the action. The action can only narrow the template's parameters: tighten a limit, keep some of the values, require one, or hide one with a default, which fixes its value.`}
-      emptyText={t`The template has no parameters.`}
       prefix={PARAMETERS_KEY}
       slugs={parameters.map(({ slug }) => slug)}
       showsNestedErrors

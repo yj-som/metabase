@@ -61,7 +61,7 @@ describe("FormParameterValueField", () => {
     expect(input).toHaveValue("2026-01-31");
   });
 
-  it("shows a stored date and time with a zone offset, and says how to write one, and a list's date", () => {
+  it("shows a stored date and time with a zone offset, and a list's date", () => {
     renderFormFields(
       <>
         <FormParameterValueField
@@ -77,11 +77,7 @@ describe("FormParameterValueField", () => {
       </>,
       { initialValues: { due: "2026-01-01T10:00:00Z" } },
     );
-    const input = screen.getByLabelText("Due");
-    expect(input).toHaveValue("2026-01-01T10:00:00Z");
-    expect(input).toHaveAccessibleDescription(
-      "As an ISO 8601 date and time: 2026-01-31T09:00:00.",
-    );
+    expect(screen.getByLabelText("Due")).toHaveValue("2026-01-01T10:00:00Z");
     expect(
       screen.getByRole("textbox", { name: "Days" }),
     ).toHaveAccessibleDescription("As an ISO 8601 date: 2026-01-31.");

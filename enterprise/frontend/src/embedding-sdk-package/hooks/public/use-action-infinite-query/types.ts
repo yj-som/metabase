@@ -76,7 +76,7 @@ export type UseActionInfiniteQueryResult<
    * without a next page, or while `refetch` reads the pages again.
    */
   fetchNextPage: () => Promise<void>;
-  /** `true` while enabled and neither the first page nor an error has arrived. */
+  /** `true` while enabled, the viewer can run the action, and neither the first page nor an error has arrived. */
   isLoading: boolean;
   /** `true` while the list reads a page, or while `refetch` runs. */
   isFetching: boolean;
@@ -101,6 +101,13 @@ export type UseActionInfiniteQueryResult<
    * `fresh` is set.
    */
   refetch: (options?: RefetchActionQueryOptions) => Promise<void>;
+  /**
+   * Whether the viewer can run the action in this app: the app lists it, and
+   * one of the viewer's groups can read its collection. While it is `false`
+   * the hook reads nothing. It turns `false` for every hook of the action when
+   * a read or a call fails with `errorCode` `"no-access"`.
+   */
+  canExecute: boolean;
 };
 
 /**

@@ -10,7 +10,7 @@
 
 (def ^:private path
   "The path of the file of the HTTP action of [[actions-rest.tu/request-discount-yaml]]."
-  "http-actions/requestdiscount.yaml")
+  "collections/data_actions/requestdiscount.yaml")
 
 (deftest remote-sync-change-list-test
   (remote-sync.tu/with-repository [url]
@@ -21,12 +21,15 @@
             (is (=? [{:status "create"}]
                     (filter (comp #{[:model/Action "2cfpNUk0Pb5sItOz4jVAg"]} :key)
                             (remote-sync.tu/local-changes! url nil)))))
-          (testing "the change list shows it with no model and no collection, so in the actions section"
+          (testing "the change list shows it with no model, in the data actions root"
             (let [items (filter (comp #{["action" id]} (juxt :model :id))
-                                (:dirty (mt/user-http-request :crowberto :get 200 "ee/remote-sync/dirty")))]
+                                (:dirty (mt/user-http-request :crowberto :get 200 "ee/remote-sync/dirty")))
+                  {:keys [model collection]} (:data (first items))]
               (is (=? [{:id id :name "requestDiscount" :sync_status "create" :data {:id id :type "http_action"}}]
                       items))
-              (is (= [nil nil] ((juxt :model :collection) (:data (first items))))))))))))
+              (is (nil? model))
+              (is (=? {:id "root"} collection))
+              (is (= "data-actions" (some-> collection :namespace name))))))))))
 
 (deftest archived-not-synced-test
   (remote-sync.tu/with-repository [url]

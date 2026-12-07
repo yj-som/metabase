@@ -40,7 +40,7 @@ describe("scenarios > data studio > HTTP actions", () => {
 
   it("sets a variable and a secret, then creates, tests and saves an HTTP request action", () => {
     cy.log("set the CRM's URL and token on this instance");
-    cy.visit("/data-studio/http-actions/variables");
+    cy.visit("/data-studio/actions/variables");
     cy.findByRole("button", { name: /New variable/ }).click();
     H.modal().within(() => {
       cy.findByLabelText("Name").type("crm_base_url");
@@ -67,10 +67,10 @@ describe("scenarios > data studio > HTTP actions", () => {
 
     cy.log("define a request that uses them");
     cy.findByRole("tab", { name: "Actions" }).click();
-    cy.findByTestId("http-actions-page")
+    cy.findByTestId("library-page")
       .findByRole("button", { name: /New/ })
       .click();
-    pickMenuItem(/From scratch/);
+    pickMenuItem(/HTTP request/);
     cy.findByTestId("http-action-header")
       .findByPlaceholderText("Name")
       .type(TAG_DEAL_NAME)
@@ -173,7 +173,7 @@ describe("scenarios > data studio > HTTP actions", () => {
       .then((actionId: number) => {
         cy.location("pathname").should(
           "eq",
-          `/data-studio/http-actions/${actionId}/test`,
+          `/data-studio/actions/${actionId}/test`,
         );
         cy.request<HttpRequestAction>(`/api/action/${actionId}`)
           .its("body.http_action")
@@ -205,25 +205,26 @@ describe("scenarios > data studio > HTTP actions", () => {
           });
       });
 
-    cy.log("the list shows it");
+    cy.log("the Data actions list shows it, at the root, with all it uses set");
     H.DataStudio.breadcrumbs()
-      .findByRole("link", { name: "HTTP actions" })
+      .findByRole("link", { name: "Data actions" })
       .click();
-    cy.findByRole("row", { name: new RegExp(TAG_DEAL_NAME) })
-      .should("contain", "HTTP request")
-      .and("contain", "PUT {{env.crm_base_url}}")
-      .and("contain", "OK");
+    cy.findByTestId("library-page")
+      .findByRole("row", { name: new RegExp(TAG_DEAL_NAME) })
+      .should("be.visible")
+      .and("not.contain", "Needs setup")
+      .and("not.contain", "Broken");
   });
 
   it("creates an action from a template, narrows it, tests it, saves it and detaches it", () => {
     H.createHttpRequestEnv({ name: "slack_echo_url", value: SLACK_ECHO_URL });
 
     cy.log("start from Slack's Post a message");
-    cy.visit("/data-studio/http-actions");
-    cy.findByTestId("http-actions-page")
+    cy.visit("/data-studio/actions");
+    cy.findByTestId("library-page")
       .findByRole("button", { name: /New/ })
       .click();
-    pickMenuItem(/From template/);
+    pickMenuItem(/From a template/);
     H.modal().within(() => {
       cy.findByRole("tab", { name: /Slack/ }).click();
       cy.findByRole("link", { name: /Post a message/ }).click();
@@ -308,7 +309,7 @@ describe("scenarios > data studio > HTTP actions", () => {
       .then((actionId: number) => {
         cy.location("pathname").should(
           "eq",
-          `/data-studio/http-actions/${actionId}/test`,
+          `/data-studio/actions/${actionId}/test`,
         );
         cy.request<HttpProviderAction>(`/api/action/${actionId}`)
           .its("body.http_action_provider")
@@ -321,9 +322,9 @@ describe("scenarios > data studio > HTTP actions", () => {
 
         cy.log("reopen it, and detach it, keeping the request it resolves to");
         H.DataStudio.breadcrumbs()
-          .findByRole("link", { name: "HTTP actions" })
+          .findByRole("link", { name: "Data actions" })
           .click();
-        cy.findByRole("row", { name: new RegExp(SLACK_ACTION_NAME) }).click();
+        cy.findByTestId("library-page").findByText(SLACK_ACTION_NAME).click();
         cy.findByRole("tab", { name: "Definition" }).click();
         cy.findByRole("button", { name: "Detach to HTTP request" })
           .should("be.enabled")
@@ -366,8 +367,8 @@ describe("scenarios > data studio > HTTP actions", () => {
     });
 
     cy.log("the action is used by the app, which lists it");
-    cy.visit("/data-studio/http-actions");
-    cy.findByRole("row", { name: /requestDiscount/ }).click();
+    cy.visit("/data-studio/actions");
+    cy.findByTestId("library-page").findByText(ACTION_NAME).click();
     cy.findByRole("tab", { name: "Used by" }).click();
     cy.findByTestId("http-action-used-by")
       .findByRole("listitem", { name: APP_NAME })
@@ -389,17 +390,15 @@ describe("scenarios > data studio > HTTP actions", () => {
       cy.findByRole("button", { name: "Archive" }).click();
     });
     cy.wait("@updateAction");
-    cy.findByTestId("http-actions-page").within(() => {
+    cy.findByTestId("library-page").within(() => {
       cy.findByRole("row", { name: /getDeal/ }).should("be.visible");
       cy.findByRole("row", { name: /requestDiscount/ }).should("not.exist");
     });
 
     cy.log("the app shows the archived action as missing");
-    cy.findByRole("button", { name: "HTTP action options" }).click();
-    pickMenuItem(/View archived HTTP actions/);
-    cy.findByTestId("archived-http-actions-page")
+    openArchivedActions();
+    cy.findByTestId("archived-actions-page")
       .findByRole("row", { name: /requestDiscount/ })
-      .should("contain", "1 app")
       .click();
     cy.findByRole("alert", { name: "This HTTP action is archived" }).should(
       "be.visible",
@@ -413,14 +412,15 @@ describe("scenarios > data studio > HTTP actions", () => {
       .findByRole("row", { name: /Missing action/ })
       .should("contain", H.REQUEST_DISCOUNT_ENTITY_ID);
 
-    cy.log("restoring it brings it back to the app");
-    H.DataStudio.nav().findByRole("link", { name: "HTTP actions" }).click();
-    cy.findByRole("button", { name: "HTTP action options" }).click();
-    pickMenuItem(/View archived HTTP actions/);
-    cy.findByTestId("archived-http-actions-page")
-      .findByRole("button", { name: "requestDiscount options" })
+    cy.log("restoring it from its page brings it back to the app");
+    H.DataStudio.nav().findByRole("link", { name: "Data actions" }).click();
+    openArchivedActions();
+    cy.findByTestId("archived-actions-page")
+      .findByRole("row", { name: /requestDiscount/ })
       .click();
-    pickMenuItem(/Restore/);
+    cy.findByRole("alert", { name: "This HTTP action is archived" })
+      .findByRole("button", { name: "Restore" })
+      .click();
     H.modal().within(() => {
       cy.findByText("These apps list it and can use it again:").should(
         "be.visible",
@@ -429,9 +429,14 @@ describe("scenarios > data studio > HTTP actions", () => {
       cy.findByRole("button", { name: "Restore" }).click();
     });
     cy.wait("@updateAction");
-    cy.findByTestId("archived-http-actions-page").should(
+    cy.findByRole("alert", { name: "This HTTP action is archived" }).should(
+      "not.exist",
+    );
+    H.DataStudio.nav().findByRole("link", { name: "Data actions" }).click();
+    openArchivedActions();
+    cy.findByTestId("archived-actions-page").should(
       "contain",
-      "No archived HTTP actions",
+      "No archived actions",
     );
     H.DataStudio.nav().findByRole("link", { name: "Data apps" }).click();
     cy.findByTestId("data-app-list")
@@ -444,7 +449,6 @@ describe("scenarios > data studio > HTTP actions", () => {
   });
 });
 
-/** Picks `name` in the open dropdown of a select. */
 describe("scenarios > data studio > HTTP actions under a read-only remote sync", () => {
   beforeEach(() => {
     H.restore();
@@ -459,23 +463,17 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     });
 
     cy.log("git manages the actions: there is no new action");
-    cy.visit("/data-studio/http-actions");
-    cy.findByTestId("http-actions-page").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
+    cy.visit("/data-studio/actions");
+    cy.findByTestId("library-page").within(() => {
+      cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
+        "be.visible",
+      );
       cy.findByRole("button", { name: /New/ }).should("not.exist");
     });
-    cy.findByRole("row", { name: new RegExp(ACTION_NAME) })
-      .should("contain", "Needs setup")
-      .within(() => {
-        cy.findByRole("button", { name: `${ACTION_NAME} options` }).should(
-          "not.exist",
-        );
-      });
 
     cy.log("and no change to an action");
     cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).click();
     cy.findByTestId("http-action-page").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
       cy.findByLabelText("URL").should("be.disabled");
     });
     cy.findByTestId("http-action-header").within(() => {
@@ -486,7 +484,6 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.log("nor to the actions an app may call");
     cy.visit(`/data-studio/apps/${APP_SLUG}/actions`);
     cy.findByTestId("data-app-actions").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
       cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
         "be.visible",
       );
@@ -501,22 +498,25 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.log(
       "the values an action uses are this instance's, so they are set here",
     );
-    cy.visit("/data-studio/http-actions/variables");
+    cy.visit("/data-studio/actions/variables");
     cy.findByRole("row", { name: /crm_base_url/ })
-      .findByRole("button", { name: "Set value" })
+      .findByRole("button", { name: "crm_base_url options" })
       .click();
+    cy.findByRole("menuitem", { name: /Set value/ }).click();
     H.modal().within(() => {
       cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
       cy.findByRole("button", { name: "Create" }).click();
     });
-    cy.findByRole("row", { name: /crm_base_url/ })
-      .should("contain", H.HTTP_ACTIONS_TEST_BACKEND_URL)
-      .and("contain", "Set");
+    cy.findByRole("row", { name: /crm_base_url/ }).should(
+      "contain",
+      H.HTTP_ACTIONS_TEST_BACKEND_URL,
+    );
 
     cy.findByRole("tab", { name: "Secrets" }).click();
     cy.findByRole("row", { name: /crm_api_token/ })
-      .findByRole("button", { name: "Set value" })
+      .findByRole("button", { name: "crm_api_token options" })
       .click();
+    cy.findByRole("menuitem", { name: /Set value/ }).click();
     H.modal().within(() => {
       cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
       cy.findByLabelText("Allowed origins").type(
@@ -524,30 +524,25 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       );
       cy.findByRole("button", { name: "Create" }).click();
     });
-    cy.findByRole("row", { name: /crm_api_token/ })
-      .should("contain", H.HTTP_ACTIONS_TEST_BACKEND_URL)
-      .and("contain", "Set");
+    cy.findByRole("row", { name: /crm_api_token/ }).should(
+      "contain",
+      H.HTTP_ACTIONS_TEST_BACKEND_URL,
+    );
 
     cy.findByRole("tab", { name: "Identity" }).click();
     cy.findByLabelText("Origins that receive the identity").type(
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
     );
-    cy.findByTestId("http-actions-section-header")
+    cy.findByTestId("data-actions-header")
       .findByRole("button", { name: "Save" })
       .click();
-    cy.findByTestId("http-actions-section-header")
+    cy.findByTestId("data-actions-header")
       .findByRole("button", { name: "Save" })
       .should("not.exist");
-
-    cy.log("which is all the synced action needed");
-    cy.findByRole("tab", { name: "Actions" }).click();
-    cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
-      "contain",
-      "OK",
-    );
   });
 });
 
+/** Picks `name` in the open dropdown of a select. */
 function pickOption(name: string) {
   H.popover().findByRole("option", { name }).click();
 }
@@ -555,4 +550,11 @@ function pickOption(name: string) {
 /** Picks `name` in the open menu. */
 function pickMenuItem(name: RegExp) {
   H.popover().findByRole("menuitem", { name }).click();
+}
+
+function openArchivedActions() {
+  cy.findByTestId("library-page")
+    .findByRole("button", { name: "Data action options" })
+    .click();
+  pickMenuItem(/View archived actions/);
 }

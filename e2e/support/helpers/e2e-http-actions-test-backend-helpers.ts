@@ -68,11 +68,28 @@ export function syncHttpActionsRepository({
     `${PROJECT_ROOT}/e2e/support/assets/data-apps/repositories/http-actions`,
   );
   cy.task("copyDirectory", {
-    source: `${PROJECT_ROOT}/e2e/support/http-actions-test-backend/http-actions`,
-    destination: `${LOCAL_GIT_PATH}/http-actions`,
+    source: `${PROJECT_ROOT}/e2e/support/http-actions-test-backend/data_actions`,
+    destination: `${LOCAL_GIT_PATH}/collections/data_actions`,
   });
   commitToRepo(message);
   configureGitAndPullChanges(syncType);
+}
+
+/**
+ * Lets the group's members run the HTTP actions at the Data actions root, such as the fixture actions, in the apps
+ * that list them.
+ */
+export function grantDataActionsRootRead(groupId: number) {
+  cy.request<{ revision: number }>(
+    "GET",
+    "/api/collection/graph?namespace=data-actions",
+  ).then(({ body: { revision } }) => {
+    cy.request("PUT", "/api/collection/graph", {
+      namespace: "data-actions",
+      revision,
+      groups: { [groupId]: { root: "read" } },
+    });
+  });
 }
 
 /** The requests it got since the task started it, oldest first, of `method` and `path` when given. */

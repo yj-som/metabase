@@ -10,6 +10,7 @@ import type {
   HttpActionBody,
   HttpActionFailureCondition,
   HttpActionParameter,
+  HttpActionType,
   IconName,
 } from "metabase-types/api";
 
@@ -39,13 +40,16 @@ export function getUrlWithoutScheme(url: string): string {
   return url.replace(URL_SCHEME, "");
 }
 
-// the icon set may not have a provider's icon
-const PROVIDER_FALLBACK_ICON: IconName = "globe";
+export const HTTP_ACTION_ICON_NAMES = {
+  http_action: "network",
+  http_action_provider: "copy",
+} as const satisfies Record<HttpActionType, IconName>;
 
 export function getProviderIconName(provider: ActionProvider): IconName {
+  // the icon set may not have a provider's icon
   return isValidIconName(provider.icon)
     ? provider.icon
-    : PROVIDER_FALLBACK_ICON;
+    : HTTP_ACTION_ICON_NAMES.http_action_provider;
 }
 
 /**

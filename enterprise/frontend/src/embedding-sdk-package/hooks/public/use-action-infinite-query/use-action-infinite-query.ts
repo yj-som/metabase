@@ -106,7 +106,7 @@ const useActionInfiniteQueryImpl = <
     [latestGetNextParams],
   );
   const bundle = getEmbeddingSdkBundle();
-  const { data, error, isFetching, run } = useHttpActionRead(
+  const { data, error, isFetching, canExecute, run } = useHttpActionRead(
     "useActionInfiniteQuery",
     bundle?.queryHttpActionPages,
     bundle?.getHttpActionPagesSelector,
@@ -166,11 +166,12 @@ const useActionInfiniteQueryImpl = <
     pages,
     hasNextPage,
     fetchNextPage,
-    isLoading: enabled && pages.length === 0 && error === null,
+    isLoading: enabled && canExecute && pages.length === 0 && error === null,
     isFetching,
     error,
     fetchedAt,
     refetch,
+    canExecute,
   };
 };
 

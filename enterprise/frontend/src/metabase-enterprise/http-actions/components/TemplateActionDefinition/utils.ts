@@ -20,9 +20,11 @@ import {
 } from "../HttpParameterInputs";
 
 // the keys of the parts of a template action, which its Formik paths and the server's errors share
-export const DEFINITION_KEY = "http_action_provider";
+const DEFINITION_KEY = "http_action_provider";
 export const TEMPLATE_KEY = `${DEFINITION_KEY}.template`;
 export const CONFIG_KEY = `${DEFINITION_KEY}.config`;
+export const SECRETS_KEY = `${DEFINITION_KEY}.secrets`;
+export const ENV_KEY = `${DEFINITION_KEY}.env`;
 export const PARAMETERS_KEY = `${DEFINITION_KEY}.parameters`;
 export const CACHE_KEY = `${DEFINITION_KEY}.cache`;
 

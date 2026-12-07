@@ -1,4 +1,4 @@
-import { USERS } from "e2e/support/cypress_data";
+import { USERS, USER_GROUPS } from "e2e/support/cypress_data";
 import { enableJwtAuth } from "e2e/support/helpers/e2e-jwt-helpers";
 
 const { H } = cy;
@@ -60,12 +60,9 @@ describe("scenarios > data apps > HTTP actions", () => {
   });
 
   it("sends the viewer's identity and one key per submission, and shows the upstream's refusal", () => {
-    // This action's calls only, since every action of the app goes to the
-    // same endpoint.
-    cy.intercept(
-      "POST",
-      `/api/action/${H.REQUEST_DISCOUNT_ENTITY_ID}/execute`,
-    ).as("requestDiscount");
+    cy.log("let everyone run the actions at the Data actions root");
+    H.grantDataActionsRootRead(USER_GROUPS.ALL_USERS_GROUP);
+    interceptRequestDiscount();
 
     cy.log("an admin isn't in Finance, so a 20% discount waits for approval");
     openApp();
@@ -113,6 +110,8 @@ describe("scenarios > data apps > HTTP actions", () => {
   });
 
   it("reads cached actions on render: one upstream call serves later reads, and pages are read one by one", () => {
+    cy.log("let everyone run the actions at the Data actions root");
+    H.grantDataActionsRootRead(USER_GROUPS.ALL_USERS_GROUP);
     cy.log(
       "clear the results an earlier run kept: the server's cache outlives H.restore()",
     );
@@ -223,7 +222,29 @@ describe("scenarios > data apps > HTTP actions", () => {
       });
     });
   });
+
+  it("shows the fallback to a viewer whose groups can't run the action", () => {
+    interceptRequestDiscount();
+
+    cy.log("no group of the viewer reads the Data actions root");
+    cy.signInAsNormalUser();
+    openApp();
+    app().within(() => {
+      cy.findByText("You can't request discounts.").should("be.visible");
+      cy.findByRole("button", { name: "Request discount" }).should("not.exist");
+    });
+    cy.get("@requestDiscount.all").should("have.length", 0);
+  });
 });
+
+// This action's calls only, since every action of the app goes to the same
+// endpoint.
+function interceptRequestDiscount() {
+  cy.intercept(
+    "POST",
+    `/api/action/${H.REQUEST_DISCOUNT_ENTITY_ID}/execute`,
+  ).as("requestDiscount");
+}
 
 function app() {
   return H.dataAppIframe(APP_NAME);

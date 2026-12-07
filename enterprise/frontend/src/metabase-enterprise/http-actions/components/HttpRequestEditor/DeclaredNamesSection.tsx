@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { ActionIcon, Badge, Flex, Group, Icon, Text } from "metabase/ui";
@@ -11,7 +12,7 @@ type DeclaredNamesSectionProps = {
   /** The Formik path of the names the action declares, where their errors are too. */
   name: string;
   label: string;
-  description: string;
+  description: ReactNode;
   emptyMessage: string;
   /** The names its placeholders use. */
   usedNames: string[];

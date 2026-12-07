@@ -1,6 +1,7 @@
 import type {
   ActionExecutionResult,
   ExecuteActionRequest,
+  WritebackAction,
   WritebackActionId,
   WritebackParameter,
 } from "./actions";
@@ -203,6 +204,26 @@ export type HttpProviderAction = HttpActionBase &
 
 export type HttpAction = HttpRequestAction | HttpProviderAction;
 
+/** An action of the Data actions tree: a query or implicit action, or an HTTP action. */
+export type DataStudioAction = WritebackAction | HttpAction;
+
+/**
+ * An HTTP action in `GET /api/action`'s list, which leaves out its definition when the instance lacks the Data apps
+ * feature.
+ */
+export type HttpActionListItem =
+  | (HttpActionBase & {
+      type: "http_action";
+      http_action?: HttpActionDefinition;
+    })
+  | (HttpActionBase & {
+      type: "http_action_provider";
+      http_action_provider?: HttpActionProviderDefinition;
+    });
+
+/** An action of the Data actions tree's list. */
+export type DataActionListItem = WritebackAction | HttpActionListItem;
+
 export type CreateHttpActionRequest = HttpActionDraft & {
   name: string;
   description?: string | null;
@@ -214,6 +235,7 @@ export type UpdateHttpActionRequest = {
   name?: string;
   description?: string | null;
   archived?: boolean;
+  collection_id?: CollectionId | null;
   /** Changing it, as detaching a template action does, needs the other type's definition to be null. */
   type?: HttpActionType;
   http_action?: HttpActionDefinition | null;

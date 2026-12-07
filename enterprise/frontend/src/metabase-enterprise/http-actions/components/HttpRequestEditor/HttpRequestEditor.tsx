@@ -1,9 +1,11 @@
 import { useFormikContext } from "formik";
 import { useMemo } from "react";
-import { t } from "ttag";
+import { c, t } from "ttag";
 import _ from "underscore";
 
+import { Link } from "metabase/common/components/Link";
 import { Group, Select, Stack } from "metabase/ui";
+import * as Urls from "metabase/urls";
 import {
   useListHttpRequestEnvsQuery,
   useListHttpRequestSecretsQuery,
@@ -177,7 +179,18 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
       <DeclaredNamesSection
         name="http_action.secrets"
         label={t`Secrets`}
-        description={t`The secrets the request uses, as {{secrets.name}}. Their values are set on this instance, on the Secrets tab.`}
+        description={c(
+          "{0} is a link to the Secrets tab that reads 'the Secrets tab'",
+        )
+          .jt`The secrets the request uses, as {{secrets.name}}. Their values are set on this instance, on ${(
+          <Link
+            key="secrets"
+            to={Urls.dataStudioHttpActionSecrets()}
+            variant="brand"
+          >
+            {t`the Secrets tab`}
+          </Link>
+        )}.`}
         emptyMessage={t`No secrets`}
         usedNames={usedNames.secrets}
         setNames={getSetNames(secretList)}
@@ -185,7 +198,18 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
       <DeclaredNamesSection
         name="http_action.env"
         label={t`Variables`}
-        description={t`The variables the request uses, as {{env.name}}. Their values are set on this instance, on the Variables tab.`}
+        description={c(
+          "{0} is a link to the Variables tab that reads 'the Variables tab'",
+        )
+          .jt`The variables the request uses, as {{env.name}}. Their values are set on this instance, on ${(
+          <Link
+            key="variables"
+            to={Urls.dataStudioHttpActionVariables()}
+            variant="brand"
+          >
+            {t`the Variables tab`}
+          </Link>
+        )}.`}
         emptyMessage={t`No variables`}
         usedNames={usedNames.env}
         setNames={getSetNames(envList)}

@@ -3,7 +3,6 @@ import { msgid, ngettext, t } from "ttag";
 
 import { Link } from "metabase/common/components/Link";
 import {
-  Button,
   Ellipsified,
   FixedSizeIcon,
   Group,
@@ -23,10 +22,6 @@ import {
   type HttpRequestValueRow,
   getHttpRequestValueCopy,
 } from "./utils";
-
-const ACTIONS_COLUMN_WIDTH = 120;
-// fits a longer label that a page gives the Set value button, such as "Override default value", in wider fonts too
-const WIDE_ACTIONS_COLUMN_WIDTH = 176;
 
 export type HttpRequestValueModalState<Stored> =
   | { type: "create"; name: string }
@@ -131,9 +126,9 @@ export function getActionsColumn<Stored>(
   onOpenModal: (modal: HttpRequestValueModalState<Stored>) => void,
   getSetValueLabel?: (name: string) => string | undefined,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return getRowMenuColumn(
-    ({ stored }) =>
-      stored === undefined ? undefined : (
+  return getRowMenuColumn(({ name, stored, caseClashName }) => {
+    if (stored !== undefined) {
+      return (
         <>
           <Menu.Item
             leftSection={<FixedSizeIcon name="pencil" />}
@@ -148,23 +143,16 @@ export function getActionsColumn<Stored>(
             {t`Delete`}
           </Menu.Item>
         </>
-      ),
-    {
-      width:
-        getSetValueLabel === undefined
-          ? ACTIONS_COLUMN_WIDTH
-          : WIDE_ACTIONS_COLUMN_WIDTH,
-      // names are unique ignoring case, so one that clashes with a stored name can't be created
-      renderWithoutMenu: ({ name, caseClashName }) =>
-        caseClashName === undefined ? (
-          <Button
-            size="compact-sm"
-            ml="auto"
-            onClick={() => onOpenModal({ type: "create", name })}
-          >
-            {getSetValueLabel?.(name) ?? t`Set value`}
-          </Button>
-        ) : null,
-    },
-  );
+      );
+    }
+    // names are unique ignoring case, so one that clashes with a stored name can't be created
+    return caseClashName === undefined ? (
+      <Menu.Item
+        leftSection={<FixedSizeIcon name="add" />}
+        onClick={() => onOpenModal({ type: "create", name })}
+      >
+        {getSetValueLabel?.(name) ?? t`Set value`}
+      </Menu.Item>
+    ) : undefined;
+  });
 }
