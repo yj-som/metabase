@@ -27,7 +27,7 @@ import {
 import { getEffectiveFailureWhen } from "../../utils";
 
 import { HttpActionPageFrame } from "./HttpActionPageFrame";
-import { getUnplacedErrorMessages } from "./tabs";
+import { getHttpActionPageTabUrl, getUnplacedErrorMessages } from "./tabs";
 
 const TABS = ["definition", "parameters", "response", "test"] as const;
 
@@ -100,7 +100,11 @@ function HttpRequestActionForm({
       {(tab) =>
         match(tab)
           .with("definition", () => <HttpRequestEditor />)
-          .with("parameters", () => <HttpParametersEditor />)
+          .with("parameters", () => (
+            <HttpParametersEditor
+              definitionUrl={getHttpActionPageTabUrl(actionId, "definition")}
+            />
+          ))
           .with("response", () => (
             <HttpResponseEditor
               testRun={lastRun?.run}
