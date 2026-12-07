@@ -23,10 +23,7 @@ import { useCollectionPath } from "metabase/common/data-studio/hooks/use-collect
 import { useMetadataToasts } from "metabase/common/hooks";
 import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
 import { MoveActionModal } from "metabase/data-studio/actions/components/ActionHeader/ActionMoreMenu/MoveActionModal";
-import {
-  EntityList,
-  EntityListItem,
-} from "metabase/data-studio/common/components/EntityList";
+import { EntityList } from "metabase/data-studio/common/components/EntityList";
 import { usePageTitle } from "metabase/hooks/use-page-title";
 import { useSelector } from "metabase/redux";
 import { type Location, Navigate, useNavigate } from "metabase/router";
@@ -59,6 +56,7 @@ import {
   getErrorMessages,
   getSaveErrors,
 } from "../../components/HttpActionForm";
+import { HttpActionUsageItem } from "../../components/HttpActionUsageItem";
 import { ManagedInGitBanner } from "../../components/ManagedInGitBanner";
 import { HTTP_ACTION_NAME_MAX_LENGTH } from "../../utils";
 
@@ -325,13 +323,14 @@ export function HttpActionPageFrame<
                   title: t`No data apps list this action`,
                   message: t`Only the data apps that list the action in their allowed actions can run it.`,
                 }}
-                renderItem={(app) => (
-                  <EntityListItem
-                    name={app.name}
-                    icon="app"
-                    href={Urls.dataStudioDataApp(app.slug)}
-                  />
-                )}
+                renderItem={(app) =>
+                  action === undefined ? null : (
+                    <HttpActionUsageItem
+                      app={app}
+                      actionEntityId={action.entity_id}
+                    />
+                  )
+                }
               />
             </Box>
           ) : (

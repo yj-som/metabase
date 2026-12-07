@@ -28,12 +28,16 @@ import {
   createMockActionTestResult,
   createMockCollection,
   createMockDataApp,
+  createMockDataAppGroup,
+  createMockDataAppGroupPermissionWarning,
+  createMockDataAppMissingAction,
   createMockHttpRequestAction,
   createMockHttpRequestSecret,
   createMockSettings,
   createMockTokenFeatures,
   createMockUpdateRemoteSyncSettingsResponse,
 } from "metabase-types/api/mocks";
+import { createMockEntityId } from "metabase-types/api/mocks/entity-id";
 
 import {
   type SetupHttpActionPageOpts,
@@ -1226,6 +1230,66 @@ describe("HttpActionPage", () => {
         ).toHaveLength(noneCount);
       },
     );
+  });
+
+  describe("used by groups", () => {
+    it("lists the groups that can and can't run the action in each app", async () => {
+      setup({
+        apps: [SALES_APP],
+        appGroups: {
+          sales: [
+            createMockDataAppGroup({ id: 3, name: "Finance" }),
+            createMockDataAppGroup({ id: 4, name: "Support team" }),
+            createMockDataAppGroup({ id: 5, name: "Ops" }),
+          ],
+        },
+        appWarnings: {
+          sales: [
+            createMockDataAppGroupPermissionWarning({
+              group_id: 4,
+              missing_tables: [],
+              missing_actions: [
+                createMockDataAppMissingAction({
+                  entity_id: REQUEST_DISCOUNT.entity_id,
+                }),
+              ],
+            }),
+            createMockDataAppGroupPermissionWarning({
+              group_id: 5,
+              missing_actions: [
+                createMockDataAppMissingAction({
+                  entity_id: createMockEntityId("oThErAcTiOnEnTiTyIdXx"),
+                }),
+              ],
+            }),
+          ],
+        },
+      });
+
+      await userEvent.click(
+        await screen.findByRole("tab", { name: /Used by/ }),
+      );
+
+      const item = await screen.findByRole("listitem", { name: "Sales" });
+      expect(
+        await within(item).findByText(
+          "Can run: Finance, Ops · Can't run: Support team",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says only admins can open an app without groups", async () => {
+      setup({ apps: [SALES_APP] });
+
+      await userEvent.click(
+        await screen.findByRole("tab", { name: /Used by/ }),
+      );
+
+      const item = await screen.findByRole("listitem", { name: "Sales" });
+      expect(
+        await within(item).findByText("Only admins can open this app."),
+      ).toBeInTheDocument();
+    });
   });
 
   describe("folder", () => {

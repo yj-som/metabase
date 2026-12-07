@@ -7,6 +7,8 @@ import {
   setupActionProvidersEndpoint,
   setupCollectionByIdEndpoint,
   setupCollectionsEndpoints,
+  setupDataAppGroupPermissionWarningsEndpoint,
+  setupDataAppGroupsEndpoint,
   setupDatabasesEndpoints,
   setupHttpRequestItemsEndpoints,
   setupListDataAppsEndpoint,
@@ -29,6 +31,8 @@ import type {
   ActionProvider,
   Collection,
   DataApp,
+  DataAppGroup,
+  DataAppGroupPermissionWarning,
   HttpRequestEnv,
   HttpRequestSecret,
 } from "metabase-types/api";
@@ -44,6 +48,10 @@ export type SetupHttpActionPageOpts = {
   /** What `POST /api/ee/http-action/resolve` answers; a page that resolves nothing needs none. */
   resolution?: Parameters<typeof setupResolveHttpActionEndpoint>[0];
   apps?: DataApp[];
+  /** Each app's groups, by slug; none by default. */
+  appGroups?: Record<string, DataAppGroup[]>;
+  /** Each app's permission warnings, by slug; none by default. */
+  appWarnings?: Record<string, DataAppGroupPermissionWarning[]>;
   secrets?: HttpRequestSecret[];
   envs?: HttpRequestEnv[];
   isRemoteSyncReadOnly?: boolean;
@@ -61,6 +69,8 @@ export function setupHttpActionPage({
   providersDelayMs,
   resolution,
   apps = [],
+  appGroups = {},
+  appWarnings = {},
   secrets = [],
   envs = [],
   isRemoteSyncReadOnly = false,
@@ -80,6 +90,10 @@ export function setupHttpActionPage({
     setupResolveHttpActionEndpoint(resolution);
   }
   setupListDataAppsEndpoint(apps);
+  apps.forEach(({ slug }) => {
+    setupDataAppGroupsEndpoint(slug, appGroups[slug] ?? []);
+    setupDataAppGroupPermissionWarningsEndpoint(slug, appWarnings[slug] ?? []);
+  });
   const state = createMockState({
     currentUser: createMockUser({ is_superuser: true }),
     settings: mockRemoteSyncSettings(isRemoteSyncReadOnly),
