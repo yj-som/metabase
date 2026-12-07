@@ -47,6 +47,7 @@
  [metabase.actions.audit
   with-audited-execution]
  [metabase.actions.db
+  action-counts-by-collection
   unarchived-http-action-clause
   unarchived-http-actions]
  [metabase.actions.error

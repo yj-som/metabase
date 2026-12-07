@@ -273,11 +273,21 @@
       [:name :string]
       [:schema [:maybe :string]]
       [:database_id ms/PositiveInt]
-      [:database_name :string]]]]])
+      [:database_name :string]]]]
+   [:missing_actions
+    [:sequential
+     [:map
+      [:id ms/PositiveInt]
+      [:entity_id :string]
+      [:name :string]
+      [:type [:enum "http_action" "http_action_provider"]]
+      [:template {:optional true} [:maybe :string]]
+      [:collection [:maybe [:map [:id ms/PositiveInt] [:name :string]]]]
+      [:other_action_count nat-int?]]]]])
 
 (api.macros/defendpoint :get ["/:slug/group-permission-warnings" :slug slug-regex]
   :- [:sequential GroupPermissionWarning]
-  "Return missing table access for the groups listed for this app."
+  "Return the tables and HTTP actions that the groups listed for this app can't read."
   [{:keys [slug]} :- [:map {:closed true} [:slug ms/NonBlankString]]]
   (api/check-superuser)
   (data-app.group-access/permission-warnings (api/check-404 (data-apps.db/data-app-by-slug slug))))

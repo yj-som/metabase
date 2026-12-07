@@ -210,17 +210,22 @@
       (throw (no-access (tru "You don''t have access to this action."))))
     {:http-grant (if (preview? app) :dev-preview :data-app) :data-app app}))
 
+(mu/defn listed-http-actions :- [:sequential :map]
+  "The live HTTP actions that `app` lists, as [[actions/unarchived-http-actions]] reads them."
+  [app :- [:map [:id ms/PositiveInt]]]
+  (if-let [listed (seq (map :action_entity_id (data-apps.db/allowed-actions-by-data-app-ids [(:id app)])))]
+    (actions/unarchived-http-actions (vec listed))
+    []))
+
 (mu/defn runnable-http-action-entity-ids :- [:sequential :string]
   "The sorted entity ids of the live HTTP actions that `app` lists and whose Collection the current user reads: those
   they run through the app."
   [app :- [:map [:id ms/PositiveInt]]]
-  (if-let [listed (seq (map :action_entity_id (data-apps.db/allowed-actions-by-data-app-ids [(:id app)])))]
-    (->> (actions/unarchived-http-actions (vec listed))
-         actions/actions-in-readable-collections
-         (map :entity_id)
-         sort
-         vec)
-    []))
+  (->> (listed-http-actions app)
+       actions/actions-in-readable-collections
+       (map :entity_id)
+       sort
+       vec))
 
 (defenterprise-schema check-listed-action-live :- :nil
   "Throws a 404 `action-missing` when `request`'s `data-app` lists the action with entity id `action-id` and no live
