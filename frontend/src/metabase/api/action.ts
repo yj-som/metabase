@@ -3,6 +3,7 @@ import _ from "underscore";
 import type {
   ActionExecutionResult,
   CreateActionRequest,
+  DataActionListItem,
   DataStudioAction,
   ExecuteActionRequest,
   ExecuteDashcardActionRequest,
@@ -17,7 +18,6 @@ import type {
   WritebackActionId,
 } from "metabase-types/api";
 import type { GetPublicAction } from "metabase-types/api/actions";
-import { isHttpAction } from "metabase-types/guards";
 
 import { Api } from "./api";
 import {
@@ -38,6 +38,18 @@ export const actionApi = Api.injectEndpoints({
       }),
       providesTags: (collections = []) => provideActionListTags(collections),
     }),
+    // the HTTP actions come too, for a superuser
+    listDataActions: builder.query<
+      DataActionListItem[],
+      { archived?: boolean }
+    >({
+      query: (params) => ({
+        method: "GET",
+        url: "/api/action",
+        params: { ...params, "include-http": true },
+      }),
+      providesTags: (actions = []) => provideActionListTags(actions),
+    }),
     getAction: builder.query<WritebackAction, GetActionRequest>({
       query: ({ id }) => ({
         method: "GET",
@@ -52,11 +64,7 @@ export const actionApi = Api.injectEndpoints({
         url: `/api/action/${id}`,
       }),
       providesTags: (action) =>
-        action === undefined
-          ? []
-          : isHttpAction(action)
-            ? [idTag("action", action.id)]
-            : provideActionTags(action),
+        action === undefined ? [] : provideActionTags(action),
     }),
     createAction: builder.mutation<WritebackAction, CreateActionRequest>({
       query: (body) => ({
@@ -223,6 +231,7 @@ export const {
   useGetActionQuery,
   useGetDataStudioActionQuery,
   useListActionsQuery,
+  useListDataActionsQuery,
   useListPublicActionsQuery,
   useCreateActionMutation,
   useUpdateActionMutation,

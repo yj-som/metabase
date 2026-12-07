@@ -122,7 +122,7 @@ async function findIdentityPanel() {
 }
 
 function getPageHeader() {
-  return screen.getByTestId("http-actions-section-header");
+  return screen.getByTestId("data-actions-header");
 }
 
 describe("HttpRequestIdentityPage", () => {

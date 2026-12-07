@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
+  setupActionProvidersEndpoint,
   setupActionsEndpoints,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
@@ -16,17 +17,21 @@ import {
   mockGetBoundingClientRect,
   renderWithProviders,
   screen,
+  waitFor,
   within,
 } from "__support__/ui";
+import { reinitialize } from "metabase/plugins";
 import { Route } from "metabase/router";
 import type {
+  DataActionListItem,
   Database,
   EnterpriseSettings,
-  WritebackAction,
 } from "metabase-types/api";
 import {
+  createMockActionProvider,
   createMockCollection,
   createMockDatabase,
+  createMockHttpRequestAction,
   createMockQueryAction,
   createMockTokenFeatures,
   createMockUser,
@@ -36,10 +41,19 @@ import { ActionListPage } from "./ActionListPage";
 
 type SetupOpts = {
   databases?: Database[];
-  actions?: WritebackAction[];
+  actions?: DataActionListItem[];
   isAdmin?: boolean;
   remoteSyncType?: EnterpriseSettings["remote-sync-type"];
+  hasDataAppsFeature?: boolean;
 };
+
+// as the list answers it without the Data apps feature: no definition
+const { http_action: _definition, ...LOCKED_HTTP_ACTION } =
+  createMockHttpRequestAction({
+    id: 21,
+    name: "requestDiscount",
+    collection_id: null,
+  });
 
 const ACTIONS_DATABASE = createMockDatabase({
   native_permissions: "write",
@@ -51,9 +65,11 @@ function setup({
   actions = [],
   isAdmin = true,
   remoteSyncType,
+  hasDataAppsFeature = false,
 }: SetupOpts) {
   setupDatabasesEndpoints(databases);
   setupActionsEndpoints(actions);
+  setupActionProvidersEndpoint([createMockActionProvider()]);
   setupCollectionsEndpoints({
     collections: [
       createMockCollection({
@@ -70,6 +86,7 @@ function setup({
       "remote-sync-enabled": remoteSyncType != null,
       "token-features": createMockTokenFeatures({
         remote_sync: remoteSyncType != null,
+        "data-apps": hasDataAppsFeature,
       }),
     }),
     currentUser: createMockUser({ is_superuser: isAdmin }),
@@ -77,16 +94,27 @@ function setup({
   if (remoteSyncType != null) {
     setupEnterpriseOnlyPlugin("remote_sync");
   }
+  if (hasDataAppsFeature) {
+    setupEnterpriseOnlyPlugin("data-apps");
+  }
 
-  renderWithProviders(<Route path="/" element={<ActionListPage />} />, {
-    withRouter: true,
-    storeInitialState: state,
-  });
+  return renderWithProviders(
+    <Route path="/data-studio/actions" element={<ActionListPage />} />,
+    {
+      withRouter: true,
+      initialRoute: "/data-studio/actions",
+      storeInitialState: state,
+    },
+  );
 }
 
 describe("ActionListPage", () => {
   beforeEach(() => {
     mockGetBoundingClientRect({ width: 1000, height: 1000 });
+  });
+
+  afterEach(() => {
+    reinitialize();
   });
 
   it("lists actions without a model at the top level, without a root row", async () => {
@@ -151,7 +179,148 @@ describe("ActionListPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("does not offer to create anything without an actions-enabled database, but still links to the archive", async () => {
+  it("offers HTTP request and From a template… after the query items with the feature", async () => {
+    setup({ hasDataAppsFeature: true });
+
+    await userEvent.click(await screen.findByRole("button", { name: /New/ }));
+
+    const menu = screen.getByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Table",
+      "SQL query",
+      "HTTP request",
+      "From a template…",
+      "Collection",
+    ]);
+    expect(
+      within(menu).getByRole("menuitem", { name: /HTTP request/ }),
+    ).toHaveAttribute("href", "/data-studio/actions/new/http");
+  });
+
+  it("opens the template picked from the New menu", async () => {
+    const { router } = setup({ hasDataAppsFeature: true });
+
+    await userEvent.click(await screen.findByRole("button", { name: /New/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /From a template…/ }),
+    );
+    await userEvent.click(
+      await within(screen.getByRole("dialog")).findByText("Post a message"),
+    );
+
+    await waitFor(() =>
+      expect(router?.location.pathname).toBe(
+        "/data-studio/actions/new/template/slack/post_message",
+      ),
+    );
+  });
+
+  it("doesn't offer HTTP actions without the feature", async () => {
+    setup({});
+
+    await userEvent.click(await screen.findByRole("button", { name: /New/ }));
+
+    expect(
+      screen.queryByRole("menuitem", { name: /HTTP request/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("menuitem", { name: /From a template/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    { hasDataAppsFeature: false, items: ["Collection"] },
+    {
+      hasDataAppsFeature: true,
+      items: ["HTTP request", "From a template…", "Collection"],
+    },
+  ])(
+    "offers $items without an actions-enabled database when the feature is $hasDataAppsFeature",
+    async ({ hasDataAppsFeature, items }) => {
+      setup({
+        databases: [
+          createMockDatabase({
+            native_permissions: "write",
+            settings: { "database-enable-actions": false },
+          }),
+        ],
+        hasDataAppsFeature,
+      });
+
+      await userEvent.click(await screen.findByRole("button", { name: /New/ }));
+
+      expect(
+        screen.getAllByRole("menuitem").map((item) => item.textContent),
+      ).toEqual(items);
+    },
+  );
+
+  it("shows the Actions, Secrets, Variables and Identity tabs with the feature, and no tabs without it", async () => {
+    setup({ hasDataAppsFeature: true });
+
+    expect(
+      (await screen.findAllByRole("tab")).map((tab) => tab.textContent),
+    ).toEqual(["Actions", "Secrets", "Variables", "Identity"]);
+    expect(screen.getByRole("tab", { name: "Actions" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it.each([
+    { hasDataAppsFeature: false, isAdmin: true },
+    { hasDataAppsFeature: true, isAdmin: false },
+  ])(
+    "shows no tabs when the feature is $hasDataAppsFeature and the user is an admin: $isAdmin",
+    async ({ hasDataAppsFeature, isAdmin }) => {
+      setup({ hasDataAppsFeature, isAdmin });
+
+      expect(
+        await screen.findByText("Queries that change data"),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows HTTP actions as locked rows without the feature, with no link and no checkbox", async () => {
+    setup({ actions: [LOCKED_HTTP_ACTION] });
+
+    const name = await screen.findByText("requestDiscount");
+    const row = screen.getByRole("row", { name: /requestDiscount/ });
+    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(row).getByLabelText("lock icon")).toBeInTheDocument();
+    expect(within(row).getByRole("checkbox")).toBeDisabled();
+
+    await userEvent.hover(name);
+    expect(
+      await screen.findByText("Needs the Data apps feature"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an HTTP action with its status badge, linking to its page, with the feature", async () => {
+    setup({
+      actions: [
+        createMockHttpRequestAction({
+          id: 21,
+          name: "requestDiscount",
+          collection_id: null,
+          status: { status: "needs-setup", reasons: [] },
+        }),
+      ],
+      hasDataAppsFeature: true,
+    });
+
+    const link = await screen.findByRole("link", { name: /requestDiscount/ });
+    expect(link).toHaveAttribute("href", "/data-studio/actions/21");
+    expect(within(link).getByText("Needs setup")).toBeInTheDocument();
+    expect(within(link).getByLabelText("globe icon")).toBeInTheDocument();
+  });
+
+  it("offers only Collection without an actions-enabled database, and still links to the archive", async () => {
     setup({
       databases: [
         createMockDatabase({
@@ -164,9 +333,6 @@ describe("ActionListPage", () => {
     expect(
       await screen.findByText("Queries that change data"),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: /New/ }),
-    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "New action" }),
     ).not.toBeInTheDocument();

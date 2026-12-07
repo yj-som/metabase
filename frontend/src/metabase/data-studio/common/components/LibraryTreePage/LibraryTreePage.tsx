@@ -33,6 +33,8 @@ import { useLibraryTreeTableInstance } from "./hooks";
 
 const NO_EXPANDED_IDS: readonly string[] = [];
 
+const isLockedRow = (row: Row<TreeItem>) => row.original.isLocked === true;
+
 type LibraryTreePageProps = {
   title: string;
   tree: TreeItem[];
@@ -43,6 +45,8 @@ type LibraryTreePageProps = {
   defaultExpandedIds?: readonly string[];
   defaultMoveCollectionIds?: Partial<Record<LibrarySection, CollectionId>>;
   createMenu?: ReactNode;
+  /** Under the title, such as pill tabs to the section's other pages. */
+  tabs?: ReactNode;
   pageMenu?: LibraryPageMenuProps;
   emptyState?: ReactNode;
   children?: ReactNode;
@@ -67,6 +71,7 @@ export function LibraryTreePage({
   defaultExpandedIds = NO_EXPANDED_IDS,
   defaultMoveCollectionIds,
   createMenu,
+  tabs,
   pageMenu,
   emptyState,
   children,
@@ -115,6 +120,7 @@ export function LibraryTreePage({
       <SectionLayout>
         <PaneHeader
           breadcrumbs={<DataStudioBreadcrumbs>{title}</DataStudioBreadcrumbs>}
+          tabs={tabs}
           px="3.5rem"
           py={0}
         />
@@ -148,6 +154,7 @@ export function LibraryTreePage({
                     showCheckboxes={!isRemoteSyncReadOnly}
                     getSelectionState={getSelectionState}
                     isRowDisabled={getRowCovered}
+                    isRowSelectionDisabled={isLockedRow}
                     onCheckboxClick={onCheckboxClick}
                     onHeaderCheckboxClick={onSelectAllClick}
                     headerCheckboxAriaLabel={t`Select all`}

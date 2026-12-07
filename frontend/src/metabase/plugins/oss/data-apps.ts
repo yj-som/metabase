@@ -1,9 +1,29 @@
 import type { ComponentType, ReactNode } from "react";
 
 import { PluginPlaceholder } from "metabase/plugins/components/PluginPlaceholder";
-import type { DataApp, WritebackActionId } from "metabase-types/api";
+import type {
+  DataApp,
+  HttpActionListItem,
+  IconName,
+  WritebackActionId,
+} from "metabase-types/api";
 
 import { definePluginSlot } from "../slot";
+
+/** How the Data actions tree shows an HTTP action's row. */
+export type HttpActionRowDecoration = {
+  icon: IconName;
+  /** After the name. */
+  badge: ReactNode;
+  /** Without the Data apps feature: no link, no checkbox. */
+  isLocked: boolean;
+};
+
+const LOCKED_HTTP_ACTION_ROW: HttpActionRowDecoration = {
+  icon: "lock",
+  badge: null,
+  isLocked: true,
+};
 
 export type DataAppsPlugin = {
   isEnabled: boolean;
@@ -16,6 +36,19 @@ export type DataAppsPlugin = {
     actionId: WritebackActionId;
     tab: string | undefined;
   }> | null;
+  useHttpActionRowDecorator: () => (
+    action: HttpActionListItem,
+  ) => HttpActionRowDecoration;
+  /** The Data actions page's tabs: Actions, Secrets, Variables and Identity. */
+  DataActionsTabs: ComponentType | null;
+  /**
+   * The New menu's items for HTTP actions, and the modal one of them opens, which is rendered outside the menu so that
+   * it outlives the menu's dropdown.
+   */
+  useHttpActionCreateMenu: () => {
+    menuItems: ReactNode;
+    modal: ReactNode;
+  } | null;
   EmbedDataAppPicker: ComponentType<{
     value: string | null;
     onChange: (path: string) => void;
@@ -41,6 +74,9 @@ const getDefaultPluginDataApps = (): DataAppsPlugin => ({
   getDataStudioRoutes: () => null,
   getDataActionRoutes: () => null,
   HttpActionPage: null,
+  useHttpActionRowDecorator: () => () => LOCKED_HTTP_ACTION_ROW,
+  DataActionsTabs: null,
+  useHttpActionCreateMenu: () => null,
   MainNavbarSection: PluginPlaceholder,
   EmbedDataAppPicker: PluginPlaceholder,
   useDataApps: () => ({ data: undefined, isLoading: false }),

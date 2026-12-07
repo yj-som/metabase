@@ -1,9 +1,9 @@
 import { renderWithProviders, screen } from "__support__/ui";
 import { Route } from "metabase/router";
 
-import { HttpActionsSectionHeader } from "./HttpActionsSectionHeader";
+import { DataActionsTabs } from "./DataActionsTabs";
 
-describe("HttpActionsSectionHeader", () => {
+describe("DataActionsTabs", () => {
   it.each([
     { tab: "Actions", href: "/data-studio/actions" },
     { tab: "Secrets", href: "/data-studio/actions/secrets" },
@@ -12,10 +12,10 @@ describe("HttpActionsSectionHeader", () => {
   ])(
     "selects the $tab tab at its URL with a trailing slash, and links it to $href",
     ({ tab, href }) => {
-      renderWithProviders(
-        <Route path="*" element={<HttpActionsSectionHeader />} />,
-        { withRouter: true, initialRoute: `${href}/` },
-      );
+      renderWithProviders(<Route path="*" element={<DataActionsTabs />} />, {
+        withRouter: true,
+        initialRoute: `${href}/`,
+      });
 
       expect(
         screen

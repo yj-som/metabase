@@ -1,6 +1,11 @@
-import type { DataStudioAction, HttpAction } from "metabase-types/api";
+import type {
+  DataActionListItem,
+  HttpActionListItem,
+} from "metabase-types/api";
 
-export function isHttpAction(action: DataStudioAction): action is HttpAction {
+export function isHttpAction<A extends DataActionListItem>(
+  action: A,
+): action is Extract<A, { type: HttpActionListItem["type"] }> {
   return (
     action.type === "http_action" || action.type === "http_action_provider"
   );

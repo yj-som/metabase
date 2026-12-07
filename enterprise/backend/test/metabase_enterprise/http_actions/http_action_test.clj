@@ -206,6 +206,14 @@
         (is (=? {:errors {:http_action.request.timeout_ms some?}}
                 (mt/user-http-request :crowberto :put 400 path {:name (str "a" (mt/random-name))})))))))
 
+(deftest read-archived-http-action-test
+  (testing "an admin reads an archived HTTP action, whose page offers Restore and Delete permanently"
+    (let [{:keys [id]} (create! (request-discount))
+          path         (str "action/" id)]
+      (mt/user-http-request :crowberto :put 200 path {:archived true})
+      (is (=? {:id id :archived true :status {:status some?}}
+              (mt/user-http-request :crowberto :get 200 path))))))
+
 (deftest dashcard-hides-http-action-test
   (testing "a dashcard that points at an HTTP action shows no action, so no reader of the dashboard sees its definition"
     (let [{action-id :id} (create! (request-discount))]

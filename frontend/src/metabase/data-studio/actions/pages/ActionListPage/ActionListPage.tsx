@@ -19,6 +19,7 @@ import {
   isCollectionData,
   openNewCollectionModal,
 } from "metabase/data-studio/common/utils";
+import { PLUGIN_DATA_APPS } from "metabase/plugins";
 import { useDispatch, useSelector } from "metabase/redux";
 import { useNavigate } from "metabase/router";
 import { Button, FixedSizeIcon, Icon, Menu } from "metabase/ui";
@@ -44,14 +45,15 @@ export function ActionListPage() {
     error: databasesError,
   } = useActionDatabases();
   const isAdmin = useSelector(getUserIsAdmin);
-  const canCreate = isAdmin && canCreateActions(databases);
+  const canCreateQueryActions = canCreateActions(databases);
+  const DataActionsTabs = PLUGIN_DATA_APPS.DataActionsTabs;
   const {
     tree,
     rootCollection,
     isLoading: isLoadingActions,
     error: actionsError,
   } = useBuildActionTree({
-    canCreateActions: !isRemoteSyncReadOnly && canCreate,
+    canCreateActions: !isRemoteSyncReadOnly && isAdmin && canCreateQueryActions,
   });
   useErrorHandling(actionsError ?? databasesError);
 
@@ -75,7 +77,12 @@ export function ActionListPage() {
       isSearchActive={isSearchActive}
       searchQuery={searchQuery}
       emptyMessage={t`No actions yet`}
-      createMenu={canCreate && <ActionsCreateMenu />}
+      createMenu={
+        isAdmin && (
+          <ActionsCreateMenu canCreateQueryActions={canCreateQueryActions} />
+        )
+      }
+      tabs={isAdmin && DataActionsTabs !== null && <DataActionsTabs />}
       pageMenu={{
         label: t`Data action options`,
         actions: [
@@ -111,11 +118,18 @@ function ActionRowMenu({ item: { data }, onOpenModal }: ActionRowMenuProps) {
   return <CollectionRowMenu collection={data} onOpenModal={onOpenModal} />;
 }
 
-function ActionsCreateMenu() {
+type ActionsCreateMenuProps = {
+  /** Whether a database lets the user create query and implicit actions. */
+  canCreateQueryActions: boolean;
+};
+
+function ActionsCreateMenu({ canCreateQueryActions }: ActionsCreateMenuProps) {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const [isPickerOpened, { open: openPicker, close: closePicker }] =
     useDisclosure();
+  const httpActionMenu = PLUGIN_DATA_APPS.useHttpActionCreateMenu();
+  const hasActionItems = canCreateQueryActions || httpActionMenu !== null;
 
   const handleNewCollectionClick = useCallback(() => {
     dispatch(
@@ -142,21 +156,29 @@ function ActionsCreateMenu() {
           <Button leftSection={<Icon name="add" />}>{t`New`}</Button>
         </Menu.Target>
         <Menu.Dropdown>
-          <Menu.Label>{t`Create your action with…`}</Menu.Label>
-          <Menu.Item
-            leftSection={<FixedSizeIcon name="table2" />}
-            onClick={openPicker}
-          >
-            {t`Table`}
-          </Menu.Item>
-          <Menu.Item
-            component={ForwardRefLink}
-            to={Urls.newDataStudioAction()}
-            leftSection={<FixedSizeIcon name="sql" />}
-          >
-            {t`SQL query`}
-          </Menu.Item>
-          <Menu.Divider />
+          {hasActionItems && (
+            <Menu.Label>{t`Create your action with…`}</Menu.Label>
+          )}
+          {canCreateQueryActions && (
+            <>
+              <Menu.Item
+                leftSection={<FixedSizeIcon name="table2" />}
+                onClick={openPicker}
+              >
+                {t`Table`}
+              </Menu.Item>
+              <Menu.Item
+                component={ForwardRefLink}
+                to={Urls.newDataStudioAction()}
+                leftSection={<FixedSizeIcon name="sql" />}
+              >
+                {t`SQL query`}
+              </Menu.Item>
+            </>
+          )}
+          {canCreateQueryActions && httpActionMenu !== null && <Menu.Divider />}
+          {httpActionMenu?.menuItems}
+          {hasActionItems && <Menu.Divider />}
           <Menu.Item
             leftSection={<FixedSizeIcon name="folder" />}
             onClick={handleNewCollectionClick}
@@ -171,6 +193,7 @@ function ActionsCreateMenu() {
           onClose={closePicker}
         />
       )}
+      {httpActionMenu?.modal}
     </>
   );
 }

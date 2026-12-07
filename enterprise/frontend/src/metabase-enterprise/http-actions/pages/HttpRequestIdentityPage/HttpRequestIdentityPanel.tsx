@@ -20,8 +20,8 @@ import { Group, Stack, Text } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import { EnterpriseApi, listTag } from "metabase-enterprise/api";
 
+import { DataActionsHeader } from "../../components/DataActionsTabs";
 import { FormSection } from "../../components/HttpActionForm";
-import { HttpActionsSectionHeader } from "../../components/HttpActionsSectionHeader";
 import { IdentityTrustAlert } from "../../components/IdentityTrustAlert";
 import { SHORT_INPUT_WIDTH, parseOrigins } from "../../utils";
 
@@ -81,7 +81,7 @@ export function HttpRequestIdentityPanel() {
     >
       {({ dirty, isSubmitting, resetForm, submitForm }) => (
         <Form>
-          <HttpActionsSectionHeader
+          <DataActionsHeader
             actions={
               !isOriginsSetFromEnv && (
                 <PaneHeaderActions

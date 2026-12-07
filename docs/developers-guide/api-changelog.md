@@ -38,7 +38,8 @@ summary: Breaking changes to the Metabase API, listed by release.
     them with the other actions. Without the Data Apps premium feature, the HTTP actions it lists have no definition.
     Only superusers read HTTP actions, there, with `GET /api/action/:id`, and among the items of
     `GET /api/collection/:id/items` for a `data-actions` collection or its root. A data app never reads them:
-    `GET /api/action/:id` answers `403`.
+    `GET /api/action/:id` answers `403`. `GET /api/action/:id` returns an archived HTTP action, where it answers
+    `404` for an archived action of any other type.
   - `GET /api/action` and `GET /api/action/:id` return each HTTP action with `status: {status, reasons}`. `status` is
     `ok`, `needs-setup` when a secret or env value it uses isn't set (an env slot with a `default` counts as set) or it
     signs the user's identity and JWT SSO or the identity origins aren't set up, or `broken` when its template is

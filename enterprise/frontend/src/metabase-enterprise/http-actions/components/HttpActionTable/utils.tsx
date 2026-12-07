@@ -1,44 +1,24 @@
 import { match } from "ts-pattern";
-import { c, msgid, ngettext, t } from "ttag";
+import { c, t } from "ttag";
 
 import {
   Ellipsified,
-  FixedSizeIcon,
-  Menu,
   type TreeNodeData,
   type TreeTableColumnDef,
 } from "metabase/ui";
 import type { ActionProvider, HttpAction } from "metabase-types/api";
 
-import type { HttpActionUsages } from "../../hooks/use-http-action-usages";
 import { findProviderTemplate, getUrlTemplateHost } from "../../utils";
-import {
-  type HttpActionArchiveChange,
-  getHttpActionChangeLabel,
-} from "../HttpActionArchiveModal";
-import { getRowMenuColumn, getStatusColumn } from "../HttpListTable";
 
-import { HttpActionStatusBadge } from "./HttpActionStatusBadge";
-import type { HttpActionRow } from "./types";
-
-export function getRows(
-  actions: HttpAction[],
-  providers: ActionProvider[],
-  usages: HttpActionUsages,
-): HttpActionRow[] {
-  return actions.map((action) => ({
-    id: action.id,
-    name: action.name,
-    ...getTypeAndRequestLabels(action, providers),
-    action,
-    apps: usages.get(action.entity_id) ?? [],
-  }));
-}
+type HttpActionLabels = {
+  typeLabel: string;
+  requestLabel: string;
+};
 
 export function getTypeAndRequestLabels(
   action: HttpAction,
   providers: ActionProvider[],
-): Pick<HttpActionRow, "typeLabel" | "requestLabel"> {
+): HttpActionLabels {
   return match(action)
     .with({ type: "http_action" }, ({ http_action: { request } }) => ({
       typeLabel: t`HTTP request`,
@@ -72,67 +52,4 @@ export function getNameColumn<
     minWidth: 160,
     cell: ({ row }) => <Ellipsified>{row.original.name}</Ellipsified>,
   };
-}
-
-type GetColumnsOpts = {
-  /** What each row's menu offers; nothing leaves the menu out. */
-  changes: readonly HttpActionArchiveChange[];
-  onChange: (row: HttpActionRow, change: HttpActionArchiveChange) => void;
-};
-
-export function getColumns({
-  changes,
-  onChange,
-}: GetColumnsOpts): TreeTableColumnDef<HttpActionRow>[] {
-  const columns: TreeTableColumnDef<HttpActionRow>[] = [
-    getNameColumn(),
-    {
-      id: "type",
-      accessorKey: "typeLabel",
-      header: t`Type`,
-      minWidth: 160,
-      cell: ({ row }) => <Ellipsified>{row.original.typeLabel}</Ellipsified>,
-    },
-    {
-      id: "request",
-      accessorKey: "requestLabel",
-      header: t`Request`,
-      minWidth: 200,
-      cell: ({ row }) => <Ellipsified>{row.original.requestLabel}</Ellipsified>,
-    },
-    {
-      id: "used-by",
-      accessorFn: (row) => row.apps.length,
-      header: t`Used by`,
-      minWidth: 100,
-      cell: ({ row }) => {
-        const count = row.original.apps.length;
-        return ngettext(msgid`${count} app`, `${count} apps`, count);
-      },
-    },
-    getStatusColumn(({ action: { status } }) =>
-      status === undefined ? null : <HttpActionStatusBadge status={status} />,
-    ),
-  ];
-
-  if (changes.length === 0) {
-    return columns;
-  }
-  return [
-    ...columns,
-    getRowMenuColumn((row) =>
-      changes.map((change) => {
-        const { icon, label } = getHttpActionChangeLabel(change);
-        return (
-          <Menu.Item
-            key={change}
-            leftSection={<FixedSizeIcon name={icon} />}
-            onClick={() => onChange(row, change)}
-          >
-            {label}
-          </Menu.Item>
-        );
-      }),
-    ),
-  ];
 }

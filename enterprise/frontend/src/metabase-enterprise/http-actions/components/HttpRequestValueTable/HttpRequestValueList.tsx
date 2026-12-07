@@ -6,7 +6,7 @@ import { usePageTitle } from "metabase/hooks/use-page-title";
 import { Button, Icon, type TreeTableColumnDef } from "metabase/ui";
 
 import { ChangeConfirmModal } from "../ChangeConfirmModal";
-import { HttpActionsSectionHeader } from "../HttpActionsSectionHeader";
+import { DataActionsHeader } from "../DataActionsTabs";
 import { HttpListTable } from "../HttpListTable";
 
 import { type HttpRequestValueModalState, getActionsColumn } from "./columns";
@@ -61,7 +61,7 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
 
   return (
     <PageContainer data-testid={copy.testId} gap={0}>
-      <HttpActionsSectionHeader />
+      <DataActionsHeader />
       <HttpListTable
         rows={rows}
         columns={allColumns}
