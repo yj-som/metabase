@@ -99,7 +99,13 @@ describe("getOverriddenCacheDirective", () => {
     "finds in %j what a cache of 60 seconds overrides: %s",
     (headers, directive) => {
       const run = createMockActionTestResult({
-        response: { status: 200, headers, body: "{}", truncated: false },
+        response: {
+          status: 200,
+          headers,
+          body: {},
+          content_type: "application/json",
+          truncated: false,
+        },
       });
       expect(getOverriddenCacheDirective(run, 60)).toBe(directive);
     },

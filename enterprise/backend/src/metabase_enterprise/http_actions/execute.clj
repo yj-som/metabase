@@ -3,6 +3,7 @@
   upstream asked to wait, and testing one."
   (:require
    [buddy.core.codecs :as codecs]
+   [clojure.string :as str]
    [metabase-enterprise.http-actions.cache :as http-cache]
    [metabase-enterprise.http-actions.limits :as limits]
    [metabase-enterprise.http-actions.parameter :as parameter]
@@ -16,6 +17,7 @@
    [metabase.users.core :as users]
    [metabase.util :as u]
    [metabase.util.i18n :refer [deferred-tru tru]]
+   [metabase.util.json :as json]
    [metabase.util.malli :as mu]
    [metabase.workspaces.core :as workspaces])
   (:import
@@ -190,20 +192,51 @@
   [action request-parameters opts]
   (execute-traced! action request-parameters opts nil))
 
+(defn- media-type
+  "The media type the `Content-Type` in `headers` names, in lower case and without its parameters, or nil."
+  [headers]
+  (some (fn [[header-name value]]
+          (when (= "content-type" (u/lower-case-en header-name))
+            (-> (if (sequential? value) (first value) value) (str/split #";" 2) first str/trim u/lower-case-en
+                not-empty)))
+        headers))
+
+(defn- shown-body
+  "The message body `body-bytes`, sent with `headers`, as a test run shows it: `{:body :content_type}`, masked. A whole
+  body of a JSON media type is its JSON value, with the content type `application/json`. Any other body is its text,
+  with its media type, but JSON that was cut or doesn't parse is `text/plain`."
+  [^bytes body-bytes headers truncated? mask-values]
+  (if (nil? body-bytes)
+    {:body nil :content_type nil}
+    ;; masked before parsing, so a secret in a number or a key is masked as it was written
+    (let [text  (http-request/mask (codecs/bytes->str body-bytes) mask-values)
+          type  (media-type headers)
+          json? (and (some? type) (or (= "application/json" type) (str/ends-with? type "+json")))
+          value (when (and json? (not truncated?) (not (str/blank? text)))
+                  (try
+                    {:value (json/decode-document text)}
+                    (catch Exception _ nil)))]
+      (cond
+        value {:body (:value value) :content_type "application/json"}
+        json? {:body text :content_type "text/plain"}
+        :else {:body text :content_type type}))))
+
 (defn- traced-run
   "What a test run shows of `trace` and `outcome`, its result or error: the request as sent, the raw response when one
   arrived, every value to mask masked."
   [{:keys [rendered identity response mask-values]} outcome]
-  (http-request/mask
-   (cond-> (assoc outcome :request {:method  (u/upper-case-en (name (:method rendered)))
-                                    :url     (:url rendered)
-                                    :headers (http-request/request-headers rendered identity)
-                                    :body    (some-> (:body-bytes rendered) codecs/bytes->str)})
-     response (assoc :response {:status    (:status response)
-                                :headers   (:headers response)
-                                :body      (codecs/bytes->str (:body-bytes response))
-                                :truncated (:truncated? response)}))
-   mask-values))
+  (let [request-headers (http-request/request-headers rendered identity)]
+    (http-request/mask
+     (cond-> (assoc outcome :request (merge {:method  (u/upper-case-en (name (:method rendered)))
+                                             :url     (:url rendered)
+                                             :headers request-headers}
+                                            (shown-body (:body-bytes rendered) request-headers false mask-values)))
+       response (assoc :response (merge {:status    (:status response)
+                                         :headers   (:headers response)
+                                         :truncated (:truncated? response)}
+                                        (shown-body (:body-bytes response) (:headers response) (:truncated? response)
+                                                    mask-values))))
+     mask-values)))
 
 (mu/defn test-http-action! :- ::http-actions.schema/http-action.test-run
   "Run the HTTP `action`, saved or a draft, as [[execute!]] does, and show what happened on the wire, for the editor's
