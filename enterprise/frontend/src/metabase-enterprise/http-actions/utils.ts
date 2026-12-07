@@ -65,6 +65,20 @@ export function findProviderTemplate(
     : { provider, template };
 }
 
+/** The icon of an HTTP action: its template's provider's, or the globe for a request or an unknown template. */
+export function getHttpActionIconName(
+  providers: ActionProvider[],
+  templateRef: string | null | undefined,
+): IconName {
+  const found =
+    templateRef === null || templateRef === undefined
+      ? undefined
+      : findProviderTemplate(providers, templateRef);
+  return found === undefined
+    ? PROVIDER_FALLBACK_ICON
+    : getProviderIconName(found.provider);
+}
+
 /** The `provider/template` reference that [[findProviderTemplate]] reads. */
 export function getTemplateRef(providerId: string, templateId: string): string {
   return `${providerId}/${templateId}`;

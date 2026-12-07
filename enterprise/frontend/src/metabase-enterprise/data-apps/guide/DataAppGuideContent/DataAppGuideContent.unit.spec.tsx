@@ -58,6 +58,12 @@ describe("DataAppGuideContent", () => {
     ).toBeInTheDocument();
   });
 
+  it("names Missing N actions in step 7", () => {
+    setup();
+
+    expect(screen.getByText("Missing N actions")).toBeInTheDocument();
+  });
+
   it("links to the getting started docs", () => {
     setup();
 

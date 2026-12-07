@@ -1,3 +1,5 @@
+import type { WritebackActionId } from "./actions";
+import type { RegularCollectionId } from "./collection";
 import type { BaseEntityId } from "./entity-id";
 
 export type DataAppId = number;
@@ -96,7 +98,22 @@ export interface DataAppMissingTable {
   database_name: string;
 }
 
+/** An HTTP action that the app lists and that a group can't run, as it can't read the action's Data actions folder. */
+export interface DataAppMissingAction {
+  id: WritebackActionId;
+  entity_id: BaseEntityId;
+  name: string;
+  type: "http_action" | "http_action_provider";
+  /** The template of an `http_action_provider` action. */
+  template?: string | null;
+  /** The action's folder, `null` at the Data actions root. */
+  collection: { id: RegularCollectionId; name: string } | null;
+  /** How many other actions share the folder, which a grant on it would let the group run too. */
+  other_action_count: number;
+}
+
 export interface DataAppGroupPermissionWarning {
   group_id: number;
   missing_tables: DataAppMissingTable[];
+  missing_actions: DataAppMissingAction[];
 }

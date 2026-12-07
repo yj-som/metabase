@@ -15,6 +15,7 @@ import {
   within,
 } from "__support__/ui";
 import type {
+  BaseEntityId,
   DataAppGroup,
   DataAppGroupPermissionWarning,
   GroupId,
@@ -23,22 +24,33 @@ import {
   createMockDataApp,
   createMockDataAppGroup,
   createMockDataAppGroupPermissionWarning,
+  createMockDataAppMissingAction,
   createMockSettings,
 } from "metabase-types/api/mocks";
+import { createMockEntityId } from "metabase-types/api/mocks/entity-id";
 
 import { DataAppGroupList } from "./DataAppGroupList";
+
+const ACTION_ENTITY_ID = createMockEntityId("rEqUeStDiScOuNtAcTiOn");
 
 type SetupOpts = {
   groups: DataAppGroup[];
   warnings?: DataAppGroupPermissionWarning[];
   useTenants?: boolean;
+  allowedActions?: BaseEntityId[];
 };
 
-function setup({ groups, warnings = [], useTenants = false }: SetupOpts) {
+function setup({
+  groups,
+  warnings = [],
+  useTenants = false,
+  allowedActions = [],
+}: SetupOpts) {
   const onSelectGroup = jest.fn<void, [GroupId]>();
   const app = createMockDataApp({
     slug: "sales",
     name: "Sales",
+    allowed_actions: allowedActions,
   });
   setupDataAppGroupsEndpoint(app.slug, groups);
   setupDataAppGroupPermissionWarningsEndpoint(app.slug, warnings);
@@ -47,7 +59,7 @@ function setup({ groups, warnings = [], useTenants = false }: SetupOpts) {
   );
   renderWithProviders(
     <DataAppGroupList
-      app={createMockDataApp({ slug: "sales", name: "Sales" })}
+      app={app}
       selectedGroupId={undefined}
       onSelectGroup={onSelectGroup}
     />,
@@ -97,6 +109,63 @@ describe("DataAppGroupList", () => {
     ).not.toBeInTheDocument();
 
     expect(await screen.findByText("Missing 1 table")).toBeInTheDocument();
+    expect(screen.getByText("All tables")).toBeInTheDocument();
+  });
+
+  it.each([
+    { allowedActions: [], hasColumn: false },
+    { allowedActions: [ACTION_ENTITY_ID], hasColumn: true },
+  ])(
+    "shows the HTTP actions column only when the app lists HTTP actions: $hasColumn",
+    async ({ allowedActions, hasColumn }) => {
+      setup({ groups: [createMockDataAppGroup()], allowedActions });
+
+      expect(
+        await screen.findByRole("columnheader", { name: "Data access" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("columnheader", { name: "HTTP actions" }) !== null,
+      ).toBe(hasColumn);
+    },
+  );
+
+  it("shows Missing 2 actions, and All actions for a group missing none", async () => {
+    setup({
+      groups: [
+        createMockDataAppGroup({ id: 3, name: "Support" }),
+        createMockDataAppGroup({ id: 4, name: "Finance" }),
+      ],
+      warnings: [
+        createMockDataAppGroupPermissionWarning({
+          group_id: 4,
+          missing_tables: [],
+          missing_actions: [
+            createMockDataAppMissingAction({ id: 1 }),
+            createMockDataAppMissingAction({ id: 2, name: "postUpdate" }),
+          ],
+        }),
+      ],
+      allowedActions: [ACTION_ENTITY_ID],
+    });
+
+    expect(await screen.findByText("Missing 2 actions")).toBeInTheDocument();
+    expect(screen.getByText("All actions")).toBeInTheDocument();
+  });
+
+  it("shows All tables for a group missing only actions", async () => {
+    setup({
+      groups: [createMockDataAppGroup({ id: 4, name: "Finance" })],
+      warnings: [
+        createMockDataAppGroupPermissionWarning({
+          group_id: 4,
+          missing_tables: [],
+          missing_actions: [createMockDataAppMissingAction()],
+        }),
+      ],
+      allowedActions: [ACTION_ENTITY_ID],
+    });
+
+    expect(await screen.findByText("Missing 1 action")).toBeInTheDocument();
     expect(screen.getByText("All tables")).toBeInTheDocument();
   });
 

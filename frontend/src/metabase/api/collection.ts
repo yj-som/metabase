@@ -233,6 +233,7 @@ export const {
   useGetCollectionItemsMetadataQuery,
   useGetCollectionQuery,
   useGetCollectionPermissionsGraphQuery,
+  useLazyGetCollectionPermissionsGraphQuery,
   useUpdateCollectionPermissionsGraphMutation,
   useCreateCollectionMutation,
   useUpdateCollectionMutation,

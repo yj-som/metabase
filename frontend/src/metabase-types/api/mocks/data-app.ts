@@ -2,8 +2,11 @@ import type {
   DataApp,
   DataAppGroup,
   DataAppGroupPermissionWarning,
+  DataAppMissingAction,
   DataAppMissingTable,
 } from "metabase-types/api";
+
+import { createMockEntityId } from "./entity-id";
 
 export const createMockDataApp = (opts?: Partial<DataApp>): DataApp => ({
   id: 1,
@@ -51,5 +54,18 @@ export const createMockDataAppGroupPermissionWarning = (
 ): DataAppGroupPermissionWarning => ({
   group_id: 1,
   missing_tables: [createMockDataAppMissingTable()],
+  missing_actions: [],
+  ...opts,
+});
+
+export const createMockDataAppMissingAction = (
+  opts?: Partial<DataAppMissingAction>,
+): DataAppMissingAction => ({
+  id: 1,
+  entity_id: createMockEntityId("rEqUeStDiScOuNtAcTiOn"),
+  name: "requestDiscount",
+  type: "http_action",
+  collection: { id: 12, name: "Sales actions" },
+  other_action_count: 0,
   ...opts,
 });
