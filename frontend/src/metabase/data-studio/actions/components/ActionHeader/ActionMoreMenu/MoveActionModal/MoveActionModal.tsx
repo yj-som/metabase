@@ -17,7 +17,7 @@ import {
 } from "../../../../constants";
 
 type MoveActionModalProps = {
-  action: WritebackAction;
+  action: Pick<WritebackAction, "id" | "name" | "collection_id">;
   onClose: () => void;
 };
 

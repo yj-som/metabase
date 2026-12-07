@@ -32,7 +32,7 @@ export function HttpActionsSectionHeader({
           tabs={[
             {
               label: t`Actions`,
-              to: Urls.dataStudioHttpActions(),
+              to: Urls.dataStudioActions(),
               icon: "bolt",
               isSelected: (pathname) =>
                 !isUnder(secretsUrl)(pathname) &&

@@ -150,8 +150,8 @@ const PAGES = [
     columns: ["Name", "Allowed origins", "Status", "Used by", "Created by"],
     storedCells: ["https://crm.acme.com", "Set", "2 actions", "Ann Admin"],
     usedBy: [
-      { name: "requestDiscount", href: "/data-studio/http-actions/1" },
-      { name: "lookupDeal", href: "/data-studio/http-actions/3" },
+      { name: "requestDiscount", href: "/data-studio/actions/1" },
+      { name: "lookupDeal", href: "/data-studio/actions/3" },
     ],
     unset: SLACK_BOT_TOKEN,
     createDialog: "Create secret",
@@ -192,7 +192,7 @@ const PAGES = [
       "Use it as {{env.crm_base_url}}",
       "1 action",
     ],
-    usedBy: [{ name: "lookupDeal", href: "/data-studio/http-actions/3" }],
+    usedBy: [{ name: "lookupDeal", href: "/data-studio/actions/3" }],
     unset: ERP_URL,
     createDialog: "Create variable",
     fillCreate: async (dialog: HTMLElement) => {

@@ -122,24 +122,16 @@ export function dataStudioActions(params: ExpandedIdsParams = {}) {
   return `${ROOT_URL}/actions${getExpandedIdsQueryString(params)}`;
 }
 
-export function dataStudioHttpActions() {
-  return `${ROOT_URL}/http-actions`;
-}
-
 export function dataStudioHttpActionSecrets() {
-  return `${dataStudioHttpActions()}/secrets`;
+  return `${dataStudioActions()}/secrets`;
 }
 
 export function dataStudioHttpActionVariables() {
-  return `${dataStudioHttpActions()}/variables`;
+  return `${dataStudioActions()}/variables`;
 }
 
 export function dataStudioHttpActionIdentity() {
-  return `${dataStudioHttpActions()}/identity`;
-}
-
-export function dataStudioArchivedHttpActions() {
-  return `${dataStudioHttpActions()}/archived`;
+  return `${dataStudioActions()}/identity`;
 }
 
 /** The tabs of an HTTP action's page besides its definition, by their URL segment. */
@@ -157,7 +149,7 @@ export function dataStudioHttpAction(
   actionId: WritebackActionId,
   tab?: DataStudioHttpActionTab,
 ) {
-  return withHttpActionTab(`${dataStudioHttpActions()}/${actionId}`, tab);
+  return withHttpActionTab(dataStudioAction(actionId), tab);
 }
 
 type NewDataStudioHttpActionParams = {
@@ -170,8 +162,8 @@ export function newDataStudioHttpAction({
   templateRef,
   tab,
 }: NewDataStudioHttpActionParams = {}) {
-  const template = templateRef === undefined ? "" : `/template/${templateRef}`;
-  return withHttpActionTab(`${dataStudioHttpActions()}/new${template}`, tab);
+  const kind = templateRef === undefined ? "http" : `template/${templateRef}`;
+  return withHttpActionTab(`${dataStudioActions()}/new/${kind}`, tab);
 }
 
 export function dataStudioWorktrees() {

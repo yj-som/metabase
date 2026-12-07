@@ -264,12 +264,6 @@ export function getItemUrl(item: RemoteSyncItemOrDirtyItem): string | null {
     case "measuretest":
       return null;
     case "action":
-      if (
-        item.data?.type === "http_action" ||
-        item.data?.type === "http_action_provider"
-      ) {
-        return Urls.dataStudioHttpAction(item.id);
-      }
       return item.data?.model_id != null
         ? Urls.action({ id: item.data.model_id }, item.id)
         : Urls.dataStudioAction(item.id);

@@ -1,11 +1,10 @@
 import { t } from "ttag";
 
-import { skipToken } from "metabase/api";
 import { LoadingAndErrorWrapper } from "metabase/common/components/LoadingAndErrorWrapper";
 import { useParams } from "metabase/router";
 import { Center } from "metabase/ui";
-import * as Urls from "metabase/urls";
 import { useGetHttpActionQuery } from "metabase-enterprise/api";
+import type { WritebackActionId } from "metabase-types/api";
 
 import { useHttpActionUsages } from "../../hooks/use-http-action-usages";
 import { getTemplateRef } from "../../utils";
@@ -13,24 +12,19 @@ import { getTemplateRef } from "../../utils";
 import { HttpProviderActionPage } from "./HttpProviderActionPage";
 import { HttpRequestActionPage } from "./HttpRequestActionPage";
 
-type HttpActionPageParams = {
-  actionId?: string;
+type NewHttpActionPageParams = {
   providerId?: string;
   templateId?: string;
   tab?: string;
 };
 
 /**
- * The page of a saved HTTP action, at `:actionId/:tab?`, or of a new one: from a template at
- * `new/template/:providerId/:templateId/:tab?`, or blank at `new/:tab?`.
+ * The page of a new HTTP action: from a template at `new/template/:providerId/:templateId/:tab?`, or blank at
+ * `new/http/:tab?`.
  */
-export function HttpActionPage() {
-  const { actionId, providerId, templateId, tab } =
-    useParams<HttpActionPageParams>();
+export function NewHttpActionPage() {
+  const { providerId, templateId, tab } = useParams<NewHttpActionPageParams>();
 
-  if (actionId !== undefined) {
-    return <SavedHttpActionPage actionId={actionId} tabSegment={tab} />;
-  }
   if (providerId !== undefined && templateId !== undefined) {
     const templateRef = getTemplateRef(providerId, templateId);
     return (
@@ -49,22 +43,21 @@ export function HttpActionPage() {
 }
 
 type SavedHttpActionPageProps = {
-  actionId: string;
-  tabSegment: string | undefined;
+  actionId: WritebackActionId;
+  /** The URL's `:tab` segment. */
+  tab: string | undefined;
 };
 
-function SavedHttpActionPage({
-  actionId: actionIdParam,
-  tabSegment,
+/** The page of the saved HTTP action with `actionId`. */
+export function SavedHttpActionPage({
+  actionId,
+  tab,
 }: SavedHttpActionPageProps) {
-  const actionId = Urls.extractEntityId(actionIdParam);
   const {
     currentData: action,
     isFetching,
     error,
-  } = useGetHttpActionQuery(
-    actionId !== undefined ? { id: actionId } : skipToken,
-  );
+  } = useGetHttpActionQuery({ id: actionId });
   const usagesQuery = useHttpActionUsages();
   const isLoading =
     (action === undefined && isFetching) || usagesQuery.isLoading;
@@ -83,7 +76,7 @@ function SavedHttpActionPage({
       ? (usagesQuery.usages.get(action.entity_id) ?? [])
       : [];
 
-  // the endpoint serves every type of action, and an id in the URL may name one that isn't an HTTP action
+  // the endpoint serves every type of action, and the id may name one that isn't an HTTP action
   switch (action?.type) {
     case "http_action":
       return (
@@ -91,7 +84,7 @@ function SavedHttpActionPage({
           key={action.id}
           action={action}
           apps={apps}
-          tabSegment={tabSegment}
+          tabSegment={tab}
         />
       );
     case "http_action_provider":
@@ -101,7 +94,7 @@ function SavedHttpActionPage({
           action={action}
           templateRef={action.http_action_provider.template}
           apps={apps}
-          tabSegment={tabSegment}
+          tabSegment={tab}
         />
       );
     default:

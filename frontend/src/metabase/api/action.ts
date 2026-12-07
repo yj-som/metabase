@@ -3,6 +3,7 @@ import _ from "underscore";
 import type {
   ActionExecutionResult,
   CreateActionRequest,
+  DataStudioAction,
   ExecuteActionRequest,
   ExecuteDashcardActionRequest,
   ExecuteUnsavedActionRequest,
@@ -16,6 +17,7 @@ import type {
   WritebackActionId,
 } from "metabase-types/api";
 import type { GetPublicAction } from "metabase-types/api/actions";
+import { isHttpAction } from "metabase-types/guards";
 
 import { Api } from "./api";
 import {
@@ -42,6 +44,19 @@ export const actionApi = Api.injectEndpoints({
         url: `/api/action/${id}`,
       }),
       providesTags: (action) => (action ? provideActionTags(action) : []),
+    }),
+    // the same endpoint as getAction, typed for an HTTP action too, which a superuser reads there
+    getDataStudioAction: builder.query<DataStudioAction, GetActionRequest>({
+      query: ({ id }) => ({
+        method: "GET",
+        url: `/api/action/${id}`,
+      }),
+      providesTags: (action) =>
+        action === undefined
+          ? []
+          : isHttpAction(action)
+            ? [idTag("action", action.id)]
+            : provideActionTags(action),
     }),
     createAction: builder.mutation<WritebackAction, CreateActionRequest>({
       query: (body) => ({
@@ -206,6 +221,7 @@ export const actionApi = Api.injectEndpoints({
 
 export const {
   useGetActionQuery,
+  useGetDataStudioActionQuery,
   useListActionsQuery,
   useListPublicActionsQuery,
   useCreateActionMutation,

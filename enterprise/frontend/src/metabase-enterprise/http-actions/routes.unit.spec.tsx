@@ -1,12 +1,12 @@
 import { lazyLoaders } from "__support__/lazy-routes";
 
-import { getDataStudioHttpActionRoutes } from "./routes";
+import { getDataActionRoutes } from "./routes";
 
-describe("data studio HTTP action routes", () => {
+describe("Data actions routes of HTTP actions", () => {
   it("resolves every page", async () => {
-    const loaders = lazyLoaders(getDataStudioHttpActionRoutes(() => null));
+    const loaders = lazyLoaders(getDataActionRoutes(() => null));
 
-    expect(loaders).toHaveLength(8);
+    expect(loaders).toHaveLength(5);
 
     for (const load of loaders) {
       expect((await load()).Component).toBeDefined();

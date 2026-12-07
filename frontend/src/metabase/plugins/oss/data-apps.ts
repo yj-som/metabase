@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 
 import { PluginPlaceholder } from "metabase/plugins/components/PluginPlaceholder";
-import type { DataApp } from "metabase-types/api";
+import type { DataApp, WritebackActionId } from "metabase-types/api";
 
 import { definePluginSlot } from "../slot";
 
@@ -9,7 +9,13 @@ export type DataAppsPlugin = {
   isEnabled: boolean;
   getRoutes: (IsAdmin: ComponentType) => ReactNode | null;
   getDataStudioRoutes: (IsAdmin: ComponentType) => ReactNode | null;
-  getDataStudioHttpActionRoutes: (IsAdmin: ComponentType) => ReactNode | null;
+  /** The Data actions routes of HTTP actions that aren't an action's own page: its tabs and new HTTP actions. */
+  getDataActionRoutes: (IsAdmin: ComponentType) => ReactNode | null;
+  /** The page of a saved HTTP action, at its Data actions URL. */
+  HttpActionPage: ComponentType<{
+    actionId: WritebackActionId;
+    tab: string | undefined;
+  }> | null;
   EmbedDataAppPicker: ComponentType<{
     value: string | null;
     onChange: (path: string) => void;
@@ -33,7 +39,8 @@ const getDefaultPluginDataApps = (): DataAppsPlugin => ({
   isEnabled: false,
   getRoutes: () => null,
   getDataStudioRoutes: () => null,
-  getDataStudioHttpActionRoutes: () => null,
+  getDataActionRoutes: () => null,
+  HttpActionPage: null,
   MainNavbarSection: PluginPlaceholder,
   EmbedDataAppPicker: PluginPlaceholder,
   useDataApps: () => ({ data: undefined, isLoading: false }),

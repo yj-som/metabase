@@ -111,7 +111,7 @@ describe("getItemUrl", () => {
   });
 
   it.each(["http_action", "http_action_provider"] as const)(
-    "links an HTTP action (%s) to its page in the HTTP actions section",
+    "links an HTTP action (%s) in the change list to /data-studio/actions/:id",
     (type) => {
       const action = createMockRemoteSyncDirtyItem({
         id: 2,
@@ -119,7 +119,7 @@ describe("getItemUrl", () => {
         data: createMockRemoteSyncActionData({ id: 2, type }),
       });
 
-      expect(getItemUrl(action)).toBe(Urls.dataStudioHttpAction(2));
+      expect(getItemUrl(action)).toBe("/data-studio/actions/2");
     },
   );
 

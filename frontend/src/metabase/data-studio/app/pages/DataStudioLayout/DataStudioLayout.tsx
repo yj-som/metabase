@@ -113,16 +113,6 @@ export function DataStudioLayout() {
         />
         {isAdmin && (
           <AreaTab
-            label={t`HTTP actions`}
-            icon="globe"
-            to={Urls.dataStudioHttpActions()}
-            isSelected={currentTab === "http-actions"}
-            showLabel={isNavbarOpened}
-            isGated={!PLUGIN_DATA_APPS.isEnabled}
-          />
-        )}
-        {isAdmin && (
-          <AreaTab
             label={t`Data apps`}
             icon="app"
             to={Urls.dataStudioDataApps()}

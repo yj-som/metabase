@@ -151,7 +151,7 @@ describe("DataStudioLayout", () => {
     });
   });
 
-  describe("data apps and HTTP actions tabs", () => {
+  describe("data apps tab", () => {
     const enterprisePlugins = [
       ...(DEFAULT_EE_SETTINGS.enterprisePlugins ?? []),
       "data-apps" as const,
@@ -169,46 +169,45 @@ describe("DataStudioLayout", () => {
       reinitialize();
     });
 
-    describe.each([
-      { name: "Data apps", href: Urls.dataStudioDataApps() },
-      { name: "HTTP actions", href: Urls.dataStudioHttpActions() },
-    ])("$name tab", ({ name, href }) => {
-      it("shows the tab as an upsell without the data-apps feature", async () => {
-        setup({ ...DEFAULT_EE_SETTINGS, enterprisePlugins });
+    describe.each([{ name: "Data apps", href: Urls.dataStudioDataApps() }])(
+      "$name tab",
+      ({ name, href }) => {
+        it("shows the tab as an upsell without the data-apps feature", async () => {
+          setup({ ...DEFAULT_EE_SETTINGS, enterprisePlugins });
 
-        const tab = await screen.findByRole("link", { name });
-        expect(tab).toHaveAttribute("href", href);
-        expect(within(tab).getByTestId("upsell-gem")).toBeInTheDocument();
-      });
+          const tab = await screen.findByRole("link", { name });
+          expect(tab).toHaveAttribute("href", href);
+          expect(within(tab).getByTestId("upsell-gem")).toBeInTheDocument();
+        });
 
-      it("shows the tab without an upsell with the data-apps feature", async () => {
-        setup(withDataApps);
+        it("shows the tab without an upsell with the data-apps feature", async () => {
+          setup(withDataApps);
 
-        const tab = await screen.findByRole("link", { name });
-        expect(tab).toHaveAttribute("href", href);
-        expect(within(tab).queryByTestId("upsell-gem")).not.toBeInTheDocument();
-      });
+          const tab = await screen.findByRole("link", { name });
+          expect(tab).toHaveAttribute("href", href);
+          expect(
+            within(tab).queryByTestId("upsell-gem"),
+          ).not.toBeInTheDocument();
+        });
 
-      it("hides the tab from non-admins", async () => {
-        setup({ ...withDataApps, isAdmin: false });
+        it("hides the tab from non-admins", async () => {
+          setup({ ...withDataApps, isAdmin: false });
 
-        expect(
-          await screen.findByTestId("data-studio-nav"),
-        ).toBeInTheDocument();
-        expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
-      });
-    });
+          expect(
+            await screen.findByTestId("data-studio-nav"),
+          ).toBeInTheDocument();
+          expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+        });
+      },
+    );
 
-    it("puts HTTP actions right after Data actions", async () => {
+    it("has no HTTP actions tab, since they live under Data actions", async () => {
       setup(withDataApps);
 
       const nav = await screen.findByTestId("data-studio-nav");
-      const labels = within(nav)
-        .getAllByRole("link")
-        .map((link) => link.textContent);
-      expect(labels.indexOf("HTTP actions")).toBe(
-        labels.indexOf("Data actions") + 1,
-      );
+      expect(
+        within(nav).queryByRole("link", { name: "HTTP actions" }),
+      ).not.toBeInTheDocument();
     });
   });
 });

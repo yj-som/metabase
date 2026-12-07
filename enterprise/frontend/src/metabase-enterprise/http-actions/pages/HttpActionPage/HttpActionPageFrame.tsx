@@ -4,6 +4,7 @@ import { match } from "ts-pattern";
 import { t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
+import { isRootCollection } from "metabase/common/collections/utils";
 import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
 import { Link } from "metabase/common/components/Link";
 import {
@@ -18,8 +19,10 @@ import {
   PaneHeaderActions,
   PaneHeaderInput,
 } from "metabase/common/data-studio/components/PaneHeader";
+import { useCollectionPath } from "metabase/common/data-studio/hooks/use-collection-path/useCollectionPath";
 import { useMetadataToasts } from "metabase/common/hooks";
 import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
+import { MoveActionModal } from "metabase/data-studio/actions/components/ActionHeader/ActionMoreMenu/MoveActionModal";
 import {
   EntityList,
   EntityListItem,
@@ -112,6 +115,13 @@ export function HttpActionPageFrame<
   const navigate = useNavigate();
   const isLeavingRef = useRef(false);
   const [archiveChange, setArchiveChange] = useState<HttpActionArchiveChange>();
+  const [isMoving, setIsMoving] = useState(false);
+  const { path, isLoadingPath } = useCollectionPath({
+    collectionId: action?.collection_id ?? null,
+    namespace: "data-actions",
+  });
+  const folderPath =
+    path?.filter((collection) => !isRootCollection(collection)) ?? [];
   const actionId = action?.id;
   const isArchived = action?.archived ?? false;
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
@@ -224,6 +234,12 @@ export function HttpActionPageFrame<
                 </Menu.Target>
                 <Menu.Dropdown>
                   <Menu.Item
+                    leftSection={<Icon name="move" />}
+                    onClick={() => setIsMoving(true)}
+                  >
+                    {t`Move`}
+                  </Menu.Item>
+                  <Menu.Item
                     leftSection={<Icon name={archiveLabel.icon} />}
                     onClick={() => setArchiveChange("archive")}
                   >
@@ -245,15 +261,27 @@ export function HttpActionPageFrame<
                 onSave={handleSave}
                 onCancel={() =>
                   action === undefined
-                    ? navigate(Urls.dataStudioHttpActions())
+                    ? navigate(Urls.dataStudioActions())
                     : cancel()
                 }
               />
             )
           }
           breadcrumbs={
-            <DataStudioBreadcrumbs>
-              <Link to={Urls.dataStudioHttpActions()}>{t`HTTP actions`}</Link>
+            <DataStudioBreadcrumbs loading={isLoadingPath}>
+              <Link to={Urls.dataStudioActions()}>{t`Data actions`}</Link>
+              {folderPath.map((collection, index) => (
+                <Link
+                  key={collection.id}
+                  to={Urls.dataStudioActions({
+                    expandedIds: folderPath
+                      .slice(0, index + 1)
+                      .map(({ id }) => id),
+                  })}
+                >
+                  {collection.name}
+                </Link>
+              ))}
               {action?.name ?? t`New HTTP action`}
             </DataStudioBreadcrumbs>
           }
@@ -319,13 +347,16 @@ export function HttpActionPageFrame<
           hasUnsavedChanges={isDirty}
           onSuccess={() =>
             match(archiveChange)
-              .with("archive", () => leave(Urls.dataStudioHttpActions()))
-              .with("delete", () => leave(Urls.dataStudioArchivedHttpActions()))
+              .with("archive", () => leave(Urls.dataStudioActions()))
+              .with("delete", () => leave(Urls.dataStudioArchivedActions()))
               .with("restore", () => undefined)
               .exhaustive()
           }
           onClose={() => setArchiveChange(undefined)}
         />
+      )}
+      {action !== undefined && isMoving && (
+        <MoveActionModal action={action} onClose={() => setIsMoving(false)} />
       )}
       <LeaveRouteConfirmModal
         isEnabled={isDirty}

@@ -5,7 +5,10 @@ import { lazyLoaders } from "__support__/lazy-routes";
 import {
   setupActionProvidersEndpoint,
   setupHttpActionsEndpoints,
+  setupHttpRequestItemsEndpoints,
   setupListDataAppsEndpoint,
+  setupSettingsEndpoints,
+  setupStatefulSettingsEndpoints,
   setupUserKeyValueEndpoints,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -172,6 +175,11 @@ function setupDataStudioRoute({
       "data-apps": hasDataAppsFeature,
     }),
   });
+  // the pages of the Secrets, Variables and Identity tabs
+  setupHttpRequestItemsEndpoints("secret", []);
+  setupHttpRequestItemsEndpoints("env", []);
+  setupStatefulSettingsEndpoints(settings.values);
+  setupSettingsEndpoints([]);
   if (hasDataAppsPlugin) {
     setupEnterpriseOnlyPlugin("data-apps");
   }
@@ -196,39 +204,59 @@ describe("Data Studio data apps route", () => {
   });
 });
 
-describe("Data Studio HTTP actions route", () => {
+describe("Data Studio HTTP action routes under Data actions", () => {
   afterEach(() => {
     reinitialize();
   });
 
-  it.each([
-    { without: "the data-apps plugin", hasDataAppsPlugin: false },
-    { without: "the data-apps feature", hasDataAppsPlugin: true },
-  ])(
-    "shows the HTTP actions upsell to admins without $without",
-    async ({ hasDataAppsPlugin }) => {
+  const PAGES = [
+    {
+      route: "/data-studio/actions/secrets",
+      testId: "http-action-secrets-page",
+    },
+    {
+      route: "/data-studio/actions/variables",
+      testId: "http-action-variables-page",
+    },
+    {
+      route: "/data-studio/actions/identity",
+      testId: "http-action-identity-page",
+    },
+  ];
+
+  it.each(PAGES)(
+    "resolves $route with the feature",
+    async ({ route, testId }) => {
       setupDataStudioRoute({
-        initialRoute: Urls.dataStudioHttpActions(),
-        hasDataAppsPlugin,
+        initialRoute: route,
+        hasDataAppsPlugin: true,
+        hasDataAppsFeature: true,
       });
 
-      expect(
-        await screen.findByRole("heading", {
-          name: "Call your APIs from data apps",
-        }),
-      ).toBeInTheDocument();
-      expect(screen.queryByTestId("http-actions-page")).not.toBeInTheDocument();
+      expect(await screen.findByTestId(testId)).toBeInTheDocument();
     },
   );
 
-  it("routes /data-studio/http-actions to the section with the data-apps feature", async () => {
+  it.each(PAGES)(
+    "doesn't resolve $route without it",
+    async ({ route, testId }) => {
+      setupDataStudioRoute({ initialRoute: route, hasDataAppsPlugin: true });
+
+      expect(await screen.findByText("Action not found.")).toBeInTheDocument();
+      expect(screen.queryByTestId(testId)).not.toBeInTheDocument();
+    },
+  );
+
+  it("no longer serves /data-studio/http-actions", async () => {
     setupDataStudioRoute({
-      initialRoute: Urls.dataStudioHttpActions(),
+      initialRoute: "/data-studio/http-actions",
       hasDataAppsPlugin: true,
       hasDataAppsFeature: true,
     });
 
-    expect(await screen.findByTestId("http-actions-page")).toBeInTheDocument();
+    expect(
+      await screen.findByText("The page you asked for couldn't be found."),
+    ).toBeInTheDocument();
   });
 });
 

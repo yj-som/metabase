@@ -1,7 +1,11 @@
 import type { ComponentType } from "react";
 
 import { ActionsSectionLayout } from "metabase/data-studio/app/pages/ActionsSectionLayout";
-import { PLUGIN_DATA_TESTING, PLUGIN_DEPENDENCIES } from "metabase/plugins";
+import {
+  PLUGIN_DATA_APPS,
+  PLUGIN_DATA_TESTING,
+  PLUGIN_DEPENDENCIES,
+} from "metabase/plugins";
 import { Route } from "metabase/router";
 
 /**
@@ -24,6 +28,11 @@ const newActionPage = () =>
   import(/* webpackChunkName: "data-actions" */ "./pages/NewActionPage").then(
     ({ NewActionPage }) => ({ Component: NewActionPage }),
   );
+
+const actionPage = () =>
+  import(
+    /* webpackChunkName: "data-actions" */ "./pages/ActionPageDispatcher"
+  ).then(({ ActionPageDispatcher }) => ({ Component: ActionPageDispatcher }));
 
 const actionQueryPage = () =>
   import(
@@ -60,7 +69,8 @@ export function getDataStudioActionRoutes(IsAdmin: ComponentType) {
         <Route index lazy={newActionPage} />
       </Route>
       <Route path="archived" lazy={archivedActionListPage} />
-      <Route path=":actionId" lazy={actionQueryPage} />
+      {PLUGIN_DATA_APPS.getDataActionRoutes(IsAdmin)}
+      <Route path=":actionId" lazy={actionPage} />
       <Route path=":actionId/edit" lazy={actionQueryPage} />
       <Route path=":actionId/fields" lazy={actionFieldsPage} />
       <Route path=":actionId/fields/:fieldId" lazy={actionFieldsPage} />
@@ -72,6 +82,8 @@ export function getDataStudioActionRoutes(IsAdmin: ComponentType) {
       )}
       <Route path=":actionId/settings" lazy={actionSettingsPage} />
       {PLUGIN_DATA_TESTING.getActionTestRoutes()}
+      {/* an HTTP action's tabs; the query action pages' static segments outrank it */}
+      <Route path=":actionId/:tab" lazy={actionPage} />
     </Route>
   );
 }

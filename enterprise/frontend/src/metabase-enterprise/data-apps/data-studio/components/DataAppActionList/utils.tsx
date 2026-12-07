@@ -87,7 +87,7 @@ export function getRows({
       id: `http-action:${entityId}`,
       name: action.name,
       typeLabel: getTypeAndRequestLabels(action, providers).typeLabel,
-      url: Urls.dataStudioHttpAction(action.id),
+      url: Urls.dataStudioAction(action.id),
       status: action.status,
       entityId,
     };

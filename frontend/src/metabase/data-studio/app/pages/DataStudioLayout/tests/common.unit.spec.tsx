@@ -170,23 +170,34 @@ describe("DataStudioLayout", () => {
     });
   });
 
-  describe.each([
-    { name: "Data apps", href: Urls.dataStudioDataApps() },
-    { name: "HTTP actions", href: Urls.dataStudioHttpActions() },
-  ])("$name tab", ({ name, href }) => {
-    it("shows the tab as an upsell for admins", async () => {
-      setup();
+  it("has no HTTP actions tab, since they live under Data actions", async () => {
+    setup();
 
-      const tab = await screen.findByRole("link", { name });
-      expect(tab).toHaveAttribute("href", href);
-      expect(within(tab).getByTestId("upsell-gem")).toBeInTheDocument();
-    });
-
-    it("hides the tab from non-admins", async () => {
-      setup({ isAdmin: false });
-
-      expect(await screen.findByTestId("data-studio-nav")).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
-    });
+    expect(await screen.findByTestId("data-studio-nav")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "HTTP actions" }),
+    ).not.toBeInTheDocument();
   });
+
+  describe.each([{ name: "Data apps", href: Urls.dataStudioDataApps() }])(
+    "$name tab",
+    ({ name, href }) => {
+      it("shows the tab as an upsell for admins", async () => {
+        setup();
+
+        const tab = await screen.findByRole("link", { name });
+        expect(tab).toHaveAttribute("href", href);
+        expect(within(tab).getByTestId("upsell-gem")).toBeInTheDocument();
+      });
+
+      it("hides the tab from non-admins", async () => {
+        setup({ isAdmin: false });
+
+        expect(
+          await screen.findByTestId("data-studio-nav"),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole("link", { name })).not.toBeInTheDocument();
+      });
+    },
+  );
 });

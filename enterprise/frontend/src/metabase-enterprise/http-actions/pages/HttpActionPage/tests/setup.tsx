@@ -5,6 +5,9 @@ import {
   countRequests,
   getRouteRequestBodies,
   setupActionProvidersEndpoint,
+  setupCollectionByIdEndpoint,
+  setupCollectionsEndpoints,
+  setupDatabasesEndpoints,
   setupHttpRequestItemsEndpoints,
   setupListDataAppsEndpoint,
   setupResolveHttpActionEndpoint,
@@ -18,16 +21,21 @@ import {
   waitFor,
   within,
 } from "__support__/ui";
+import { ROOT_COLLECTION } from "metabase/common/collections/constants";
+import { getDataStudioActionRoutes } from "metabase/data-studio/actions/routes";
+import { PLUGIN_DATA_APPS } from "metabase/plugins";
 import { Outlet, Route } from "metabase/router";
 import type {
   ActionProvider,
+  Collection,
   DataApp,
   HttpRequestEnv,
   HttpRequestSecret,
 } from "metabase-types/api";
-import { createMockUser } from "metabase-types/api/mocks";
+import { createMockCollection, createMockUser } from "metabase-types/api/mocks";
 
-import { getDataStudioHttpActionRoutes } from "../../../routes";
+import { getDataActionRoutes } from "../../../routes";
+import { SavedHttpActionPage } from "../HttpActionPage";
 
 export type SetupHttpActionPageOpts = {
   initialRoute: string;
@@ -39,9 +47,14 @@ export type SetupHttpActionPageOpts = {
   secrets?: HttpRequestSecret[];
   envs?: HttpRequestEnv[];
   isRemoteSyncReadOnly?: boolean;
+  /** The Data actions folders the actions are in, besides the root. */
+  collections?: Collection[];
 };
 
-/** Renders the HTTP action routes for an admin, with every endpoint the action pages call but the actions' own. */
+/**
+ * Renders the Data actions routes, with the HTTP action pages the data apps plugin adds, for an admin, with every
+ * endpoint the action pages call but the actions' own.
+ */
 export function setupHttpActionPage({
   initialRoute,
   providers,
@@ -51,8 +64,15 @@ export function setupHttpActionPage({
   secrets = [],
   envs = [],
   isRemoteSyncReadOnly = false,
+  collections = [],
 }: SetupHttpActionPageOpts) {
   mockGetBoundingClientRect({ width: 1000, height: 1000 });
+  setupCollectionByIdEndpoint({
+    collections: [createMockCollection(ROOT_COLLECTION), ...collections],
+  });
+  // the Data actions list, where leaving an action goes
+  setupCollectionsEndpoints({ collections: [] });
+  setupDatabasesEndpoints([]);
   setupActionProvidersEndpoint(providers, { delay: providersDelayMs });
   setupHttpRequestItemsEndpoints("secret", secrets);
   setupHttpRequestItemsEndpoints("env", envs);
@@ -65,8 +85,11 @@ export function setupHttpActionPage({
     settings: mockRemoteSyncSettings(isRemoteSyncReadOnly),
   });
 
+  PLUGIN_DATA_APPS.getDataActionRoutes = getDataActionRoutes;
+  PLUGIN_DATA_APPS.HttpActionPage = SavedHttpActionPage;
+
   const { router, store } = renderWithProviders(
-    <Route path="/data-studio">{getDataStudioHttpActionRoutes(Outlet)}</Route>,
+    <Route path="/data-studio">{getDataStudioActionRoutes(Outlet)}</Route>,
     {
       withRouter: true,
       withUndos: true,

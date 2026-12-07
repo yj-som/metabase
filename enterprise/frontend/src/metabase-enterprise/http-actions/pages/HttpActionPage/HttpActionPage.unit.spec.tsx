@@ -12,6 +12,7 @@ import {
 } from "__support__/server-mocks";
 import { act, screen, waitFor, within } from "__support__/ui";
 import { delay } from "__support__/utils";
+import type { CollectionPickerModalProps } from "metabase/common/components/Pickers/CollectionPicker/CollectionPickerModal";
 import { reinitialize } from "metabase/plugins";
 import { settingsApi } from "metabase/settings";
 import { remoteSyncApi } from "metabase-enterprise/api";
@@ -25,6 +26,7 @@ import {
   createMockActionProvider,
   createMockActionTestResponse,
   createMockActionTestResult,
+  createMockCollection,
   createMockDataApp,
   createMockHttpRequestAction,
   createMockHttpRequestSecret,
@@ -43,6 +45,24 @@ import {
   saveAndGetBody,
   setupHttpActionPage,
 } from "./tests/setup";
+
+// the picker is tested on its own; here it only has to pick a folder
+jest.mock("metabase/common/components/Pickers/CollectionPicker", () => ({
+  CollectionPickerModal: ({ onChange }: CollectionPickerModalProps) => (
+    <button
+      onClick={() =>
+        onChange({
+          id: 12,
+          name: "Discounts",
+          model: "collection",
+          can_write: true,
+        })
+      }
+    >
+      Pick the Discounts folder
+    </button>
+  ),
+}));
 
 const REQUEST_DISCOUNT = createMockHttpRequestAction({
   id: 1,
@@ -108,7 +128,7 @@ const RESOLVED = {
 
 function setup({
   action = REQUEST_DISCOUNT,
-  initialRoute = `/data-studio/http-actions/${action.id}`,
+  initialRoute = `/data-studio/actions/${action.id}`,
   apps = [SALES_APP, SUPPORT_APP],
   providers = [createMockActionProvider()],
   resolution = () => RESOLVED,
@@ -184,7 +204,7 @@ describe("HttpActionPage", () => {
 
   describe("definition", () => {
     it("sets the body type by the method, and disables it for GET only", async () => {
-      setup({ initialRoute: "/data-studio/http-actions/new" });
+      setup({ initialRoute: "/data-studio/actions/new/http" });
 
       await screen.findByLabelText("Body type");
       await pickOption("Method", "GET");
@@ -541,7 +561,7 @@ describe("HttpActionPage", () => {
 
     it("creates an action and opens it", async () => {
       const { router } = setup({
-        initialRoute: "/data-studio/http-actions/new",
+        initialRoute: "/data-studio/actions/new/http",
       });
       setupCreateHttpActionEndpoint(
         createMockHttpRequestAction({ id: 7, name: "lookupDeal" }),
@@ -567,7 +587,7 @@ describe("HttpActionPage", () => {
         },
       });
       await waitFor(() =>
-        expect(router?.location.pathname).toBe("/data-studio/http-actions/7"),
+        expect(router?.location.pathname).toBe("/data-studio/actions/7"),
       );
     });
 
@@ -585,11 +605,11 @@ describe("HttpActionPage", () => {
       );
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
-      await userEvent.click(screen.getByRole("link", { name: "HTTP actions" }));
+      await userEvent.click(screen.getByRole("link", { name: "Data actions" }));
       expect(
         await screen.findByText("Discard your changes?"),
       ).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
+      expect(router?.location.pathname).toBe("/data-studio/actions/1");
     });
   });
 
@@ -607,7 +627,7 @@ describe("HttpActionPage", () => {
       );
 
       expect(await screen.findByLabelText("URL")).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
+      expect(router?.location.pathname).toBe("/data-studio/actions/1");
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(
         within(await openParameterCard("Old note")).getByLabelText("Label"),
@@ -616,7 +636,7 @@ describe("HttpActionPage", () => {
 
     it("offers to edit the request when it has no placeholders", async () => {
       const { router } = setup({
-        initialRoute: "/data-studio/http-actions/new",
+        initialRoute: "/data-studio/actions/new/http",
       });
 
       await userEvent.click(
@@ -630,7 +650,7 @@ describe("HttpActionPage", () => {
       );
 
       expect(await screen.findByLabelText("URL")).toBeInTheDocument();
-      expect(router?.location.pathname).toBe("/data-studio/http-actions/new");
+      expect(router?.location.pathname).toBe("/data-studio/actions/new/http");
     });
 
     it("shows every parameter as a card with its fields without a click, and saves an edit of the second one's label", async () => {
@@ -836,7 +856,7 @@ describe("HttpActionPage", () => {
   });
   describe("response", () => {
     it("edits, adds and removes result fields as name, path and type", async () => {
-      setup({ initialRoute: "/data-studio/http-actions/1/response" });
+      setup({ initialRoute: "/data-studio/actions/1/response" });
 
       const result = await screen.findByRole("region", { name: "Result" });
       expect(within(result).getByLabelText("Field name")).toHaveValue(
@@ -906,7 +926,7 @@ describe("HttpActionPage", () => {
 
     it("sends a new action that has no name yet", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/new" });
+      setup({ initialRoute: "/data-studio/actions/new/http" });
 
       await userEvent.type(
         await screen.findByLabelText("URL"),
@@ -930,7 +950,7 @@ describe("HttpActionPage", () => {
 
     it("doesn't send a value that its parameter's type no longer takes", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/1/test" });
+      setup({ initialRoute: "/data-studio/actions/1/test" });
 
       await userEvent.type(
         await screen.findByRole("textbox", { name: "Legacy" }),
@@ -978,7 +998,7 @@ describe("HttpActionPage", () => {
 
     it("fills a result field's path from a field picked in the last test response", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/1/response" });
+      setup({ initialRoute: "/data-studio/actions/1/response" });
       const pickLabel = "Pick from the last test response";
 
       await userEvent.click(
@@ -1011,7 +1031,7 @@ describe("HttpActionPage", () => {
 
     it("says when the last test response is from before the latest changes", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/1/test" });
+      setup({ initialRoute: "/data-studio/actions/1/test" });
 
       await sendTest();
       await screen.findByRole("region", { name: "Raw response" });
@@ -1059,7 +1079,7 @@ describe("HttpActionPage", () => {
 
     it("keeps the last response to pick from when a later test is refused", async () => {
       setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/1/test" });
+      setup({ initialRoute: "/data-studio/actions/1/test" });
 
       await sendTest();
       await screen.findByRole("region", { name: "Raw response" });
@@ -1083,7 +1103,7 @@ describe("HttpActionPage", () => {
       setupTestActionEndpoint(TEST_RUN);
       setup({
         isRemoteSyncReadOnly: true,
-        initialRoute: "/data-studio/http-actions/1/test",
+        initialRoute: "/data-studio/actions/1/test",
       });
 
       await sendTest();
@@ -1208,6 +1228,51 @@ describe("HttpActionPage", () => {
     );
   });
 
+  describe("folder", () => {
+    it("shows the action's folder in the breadcrumbs", async () => {
+      setup({
+        action: { ...REQUEST_DISCOUNT, collection_id: 12 },
+        collections: [
+          createMockCollection({
+            id: 12,
+            name: "Discounts",
+            namespace: "data-actions",
+          }),
+        ],
+      });
+
+      const header = await screen.findByTestId("http-action-header");
+      expect(
+        await within(header).findByRole("link", { name: "Discounts" }),
+      ).toHaveAttribute("href", "/data-studio/actions?expandedId=12");
+      expect(
+        within(header).getByRole("link", { name: "Data actions" }),
+      ).toHaveAttribute("href", "/data-studio/actions");
+    });
+
+    it("moves the action to another folder", async () => {
+      setup();
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Action options" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /Move/ }),
+      );
+      await userEvent.click(
+        await screen.findByRole("button", {
+          name: "Pick the Discounts folder",
+        }),
+      );
+
+      await waitFor(() =>
+        expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([
+          { id: REQUEST_DISCOUNT.id, collection_id: 12 },
+        ]),
+      );
+    });
+  });
+
   describe("archive", () => {
     it("archives from the header menu after a confirmation that lists the apps that will stop opening and says unsaved changes will be lost, without asking to leave", async () => {
       const { router } = setup();
@@ -1234,7 +1299,7 @@ describe("HttpActionPage", () => {
       await clickButton(dialog, "Archive");
 
       await waitFor(() =>
-        expect(router?.location.pathname).toBe("/data-studio/http-actions"),
+        expect(router?.location.pathname).toBe("/data-studio/actions"),
       );
       expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([{ archived: true }]);
       expect(

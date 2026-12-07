@@ -1,1 +1,1 @@
-export { HttpActionPage } from "./HttpActionPage";
+export { NewHttpActionPage, SavedHttpActionPage } from "./HttpActionPage";

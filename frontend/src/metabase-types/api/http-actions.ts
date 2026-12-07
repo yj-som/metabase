@@ -1,4 +1,8 @@
-import type { WritebackActionId, WritebackParameter } from "./actions";
+import type {
+  WritebackAction,
+  WritebackActionId,
+  WritebackParameter,
+} from "./actions";
 import type { CollectionId } from "./collection";
 import type { BaseEntityId } from "./entity-id";
 import type { UserId, UserInfo } from "./user";
@@ -142,6 +146,9 @@ export type HttpProviderAction = HttpActionBase &
 
 export type HttpAction = HttpRequestAction | HttpProviderAction;
 
+/** An action of the Data actions tree: a query or implicit action, or an HTTP action. */
+export type DataStudioAction = WritebackAction | HttpAction;
+
 export type CreateHttpActionRequest = HttpActionDraft & {
   name: string;
   description?: string | null;
@@ -153,6 +160,7 @@ export type UpdateHttpActionRequest = {
   name?: string;
   description?: string | null;
   archived?: boolean;
+  collection_id?: CollectionId | null;
   /** Changing it, as detaching a template action does, needs the other type's definition to be null. */
   type?: HttpActionType;
   http_action?: HttpActionDefinition | null;

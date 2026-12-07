@@ -171,7 +171,7 @@ type SetupOpts = Omit<Partial<SetupHttpActionPageOpts>, "resolution"> & {
 
 function setup({
   action = POST_UPDATE,
-  initialRoute = `/data-studio/http-actions/${action.id}`,
+  initialRoute = `/data-studio/actions/${action.id}`,
   providers = PROVIDERS,
   resolution = resolve,
   ...opts
@@ -211,48 +211,9 @@ describe("HttpProviderActionPage", () => {
   });
 
   describe("new from a template", () => {
-    it("opens the config form of the template picked from the New menu, which also offers a blank HTTP request", async () => {
-      const { router } = setup({ initialRoute: "/data-studio/http-actions" });
-
-      await userEvent.click(await screen.findByRole("button", { name: /New/ }));
-      expect(
-        screen.getAllByRole("menuitem").map((item) => item.textContent),
-      ).toEqual(["HTTP request", "From a template…"]);
-      expect(
-        screen.getByRole("menuitem", { name: /HTTP request/ }),
-      ).toHaveAttribute("href", "/data-studio/http-actions/new");
-      await userEvent.click(
-        screen.getByRole("menuitem", { name: /From a template…/ }),
-      );
-      const dialog = await screen.findByRole("dialog", {
-        name: "New HTTP action from a template",
-      });
-      expect(
-        within(dialog).getByText(
-          "Post a message to a channel, or reply in a thread",
-        ),
-      ).toBeInTheDocument();
-      await userEvent.click(
-        within(dialog).getByRole("link", { name: /Post a message/ }),
-      );
-
-      await waitFor(() =>
-        expect(router?.location.pathname).toBe(
-          "/data-studio/http-actions/new/template/slack/post_message",
-        ),
-      );
-      expect(
-        await screen.findByRole("textbox", { name: "Channel ID" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("textbox", { name: "Channel ID" }),
-      ).toHaveAccessibleDescription("The channel's ID, such as C0123456789");
-    });
-
     it("builds the config form from each of the template's config entries", async () => {
       setup({
-        initialRoute:
-          "/data-studio/http-actions/new/template/tracker/create_ticket",
+        initialRoute: "/data-studio/actions/new/template/tracker/create_ticket",
       });
 
       const config = await screen.findByRole("region", { name: "Config" });
@@ -266,8 +227,7 @@ describe("HttpProviderActionPage", () => {
 
     it("says when a template has no config", async () => {
       setup({
-        initialRoute:
-          "/data-studio/http-actions/new/template/tracker/create_ticket",
+        initialRoute: "/data-studio/actions/new/template/tracker/create_ticket",
         providers: [
           createMockActionProvider({
             ...TRACKER_PROVIDER,
@@ -285,8 +245,7 @@ describe("HttpProviderActionPage", () => {
 
     it("creates the action with its name and config, and opens it", async () => {
       const { router } = setup({
-        initialRoute:
-          "/data-studio/http-actions/new/template/slack/post_message",
+        initialRoute: "/data-studio/actions/new/template/slack/post_message",
       });
       setupCreateHttpActionEndpoint(
         createMockHttpProviderAction({ ...POST_UPDATE, id: 7 }),
@@ -309,7 +268,7 @@ describe("HttpProviderActionPage", () => {
         },
       });
       await waitFor(() =>
-        expect(router?.location.pathname).toBe("/data-studio/http-actions/7"),
+        expect(router?.location.pathname).toBe("/data-studio/actions/7"),
       );
     });
   });
@@ -852,8 +811,7 @@ describe("HttpProviderActionPage", () => {
     it("says why a new action's request isn't resolved yet, without offering a detach, and doesn't test it until its required config is set", async () => {
       setupTestActionEndpoint(createMockActionTestResult());
       setup({
-        initialRoute:
-          "/data-studio/http-actions/new/template/slack/post_message",
+        initialRoute: "/data-studio/actions/new/template/slack/post_message",
       });
 
       const resolved = await screen.findByRole("region", {
@@ -1076,7 +1034,7 @@ describe("HttpProviderActionPage", () => {
       setupTestActionEndpoint(createMockActionTestResult());
       setup({
         providersDelayMs: 300,
-        initialRoute: "/data-studio/http-actions/2/test",
+        initialRoute: "/data-studio/actions/2/test",
       });
 
       await screen.findByRole("tab", { name: "Test" });

@@ -1,35 +1,62 @@
-import type { ComponentType } from "react";
+import { type ComponentType, Suspense, lazy } from "react";
 
 import { loadCodeEditor } from "metabase/common/components/CodeEditor";
+import { DelayedLoadingSpinner } from "metabase/common/components/DelayedLoading";
 import { Route } from "metabase/router";
+import type { WritebackActionId } from "metabase-types/api";
 
 const loadPages = () =>
   import(/* webpackChunkName: "http-actions" */ "./pages");
 
-const page = (name: keyof Awaited<ReturnType<typeof loadPages>>) => () =>
+type ListPageName =
+  | "HttpRequestSecretListPage"
+  | "HttpRequestEnvListPage"
+  | "HttpRequestIdentityPage";
+
+const page = (name: ListPageName) => () =>
   loadPages().then((pages) => ({ Component: pages[name] }));
 
 // the editor of a JSON or text body is ready when the page appears
-const httpActionPage = () =>
-  Promise.all([loadPages(), loadCodeEditor()]).then(([{ HttpActionPage }]) => ({
-    Component: HttpActionPage,
+const loadActionPages = () => Promise.all([loadPages(), loadCodeEditor()]);
+
+const newHttpActionPage = () =>
+  loadActionPages().then(([{ NewHttpActionPage }]) => ({
+    Component: NewHttpActionPage,
   }));
 
-export function getDataStudioHttpActionRoutes(IsAdmin: ComponentType) {
+const SavedHttpActionPage = lazy(() =>
+  loadActionPages().then(([{ SavedHttpActionPage }]) => ({
+    default: SavedHttpActionPage,
+  })),
+);
+
+type LazySavedHttpActionPageProps = {
+  actionId: WritebackActionId;
+  tab: string | undefined;
+};
+
+/** The page of a saved HTTP action, in the HTTP actions chunk, for the Data actions page of its id. */
+export function LazySavedHttpActionPage(props: LazySavedHttpActionPageProps) {
   return (
-    <Route path="http-actions" element={<IsAdmin />}>
-      <Route index lazy={page("HttpActionListPage")} />
-      <Route path="archived" lazy={page("ArchivedHttpActionListPage")} />
-      {/* one route per page, with the tab as an optional segment, so moving between tabs keeps the draft */}
-      <Route path="new/:tab?" lazy={httpActionPage} />
-      <Route
-        path="new/template/:providerId/:templateId/:tab?"
-        lazy={httpActionPage}
-      />
+    <Suspense fallback={<DelayedLoadingSpinner />}>
+      <SavedHttpActionPage {...props} />
+    </Suspense>
+  );
+}
+
+/** The routes under Data actions of the HTTP actions' tabs and of new HTTP actions; each needs an admin. */
+export function getDataActionRoutes(IsAdmin: ComponentType) {
+  return (
+    <Route element={<IsAdmin />}>
       <Route path="secrets" lazy={page("HttpRequestSecretListPage")} />
       <Route path="variables" lazy={page("HttpRequestEnvListPage")} />
       <Route path="identity" lazy={page("HttpRequestIdentityPage")} />
-      <Route path=":actionId/:tab?" lazy={httpActionPage} />
+      {/* one route per page, with the tab as an optional segment, so moving between tabs keeps the draft */}
+      <Route path="new/http/:tab?" lazy={newHttpActionPage} />
+      <Route
+        path="new/template/:providerId/:templateId/:tab?"
+        lazy={newHttpActionPage}
+      />
     </Route>
   );
 }

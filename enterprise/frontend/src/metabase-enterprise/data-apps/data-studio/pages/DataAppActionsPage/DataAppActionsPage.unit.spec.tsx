@@ -336,7 +336,7 @@ describe("DataAppActionsPage", () => {
     const { router } = setup();
 
     await userEvent.click(await screen.findByText("requestDiscount"));
-    expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
+    expect(router?.location.pathname).toBe("/data-studio/actions/1");
 
     act(() => {
       router?.navigate(`/data-studio/apps/${SALES_APP.slug}/actions`);
