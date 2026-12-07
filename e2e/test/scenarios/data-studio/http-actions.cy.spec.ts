@@ -379,13 +379,13 @@ describe("scenarios > data studio > HTTP actions", () => {
       .should("contain", "HTTP request")
       .click();
 
-    cy.log("archiving it warns that the app stops opening");
+    cy.log("archiving it warns that the app's viewers can't run it");
     cy.findByRole("button", { name: "Action options" }).click();
     pickMenuItem(/Archive/);
     H.modal().within(() => {
-      cy.findByText("These apps list it and will stop opening:").should(
-        "be.visible",
-      );
+      cy.findByText(
+        "These apps list it. Their viewers can't run it until it's restored:",
+      ).should("be.visible");
       cy.findByRole("listitem").should("have.text", APP_NAME);
       cy.findByRole("button", { name: "Archive" }).click();
     });
