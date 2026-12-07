@@ -18,7 +18,8 @@ const LazyDoctorChat = lazy(() =>
  *
  * Only a superuser sees it, because the doctor profile refuses other users.
  * A user with the Monitoring application permission can also open
- * Admin > Help. It is hidden when `metabot-enabled?` is false (also when
+ * Admin > Help. It is hidden when Metabot is turned off (`metabot-enabled?`,
+ * or `embedded-metabot-enabled?` in an iframe or the SDK, both also false when
  * `ai-features-enabled?` is false), because the backend then refuses each turn.
  */
 export function TroubleshootingChat() {
