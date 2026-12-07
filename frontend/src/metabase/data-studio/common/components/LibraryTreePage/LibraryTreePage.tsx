@@ -123,6 +123,7 @@ export function LibraryTreePage({
           tabs={tabs}
           px="3.5rem"
           py={0}
+          mb={tabs ? "lg" : undefined}
         />
         <Stack
           bg="background_page-secondary"
