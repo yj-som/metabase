@@ -4,6 +4,7 @@ import _ from "underscore";
 
 import { getErrorMessage } from "metabase/api/utils";
 import type {
+  ActionTestBody,
   ActionTestResult,
   HttpActionDraft,
   HttpActionFailureCondition,
@@ -145,4 +146,22 @@ function getRequestPart(target: HttpActionTestTarget) {
   return "action" in target && target.action.type === "http_action"
     ? _.omit(target.action.http_action, "response")
     : target;
+}
+
+/**
+ * The text the Test tab shows for a message body: JSON indented, and text as it is, with each `\n` escape as a line
+ * break. Null for no body.
+ */
+export function getBodyText({
+  body,
+  content_type,
+}: ActionTestBody): string | null {
+  const text =
+    content_type === "application/json"
+      ? JSON.stringify(body, null, 2)
+      : typeof body === "string" && body !== ""
+        ? body
+        : null;
+  // an n after an escaped backslash is no escape, as in "C:\\new"
+  return text?.replace(/(?<!\\)((?:\\\\)*)\\n/g, "$1\n") ?? null;
 }
