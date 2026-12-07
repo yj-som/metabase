@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 import { useRef } from "react";
 
+import { getRouteRequestBodies } from "__support__/server-mocks";
 import { screen, waitFor } from "__support__/ui";
 import { executeAction } from "embedding-sdk-bundle/lib/execute-action";
 import { getLoginStatus } from "embedding-sdk-bundle/store/selectors";
@@ -216,7 +217,7 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
 
-      expect(getRequestBodies()).toEqual([
+      expect(getRouteRequestBodies(HTTP_EXECUTE_PATH)).toEqual([
         { parameters: { deal_id: 1 } },
         { parameters: { deal_id: 2 } },
       ]);
@@ -239,7 +240,7 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
 
-      expect(getRequestBodies()).toEqual([
+      expect(getRouteRequestBodies(HTTP_EXECUTE_PATH)).toEqual([
         { parameters: { deal_id: 1 } },
         { parameters: { deal_id: 1 } },
       ]);
@@ -255,12 +256,6 @@ function getRequestIds() {
     .map((call) =>
       new Headers(call.options.headers).get("x-metabase-request-id"),
     );
-}
-
-function getRequestBodies() {
-  return fetchMock.callHistory
-    .calls(HTTP_EXECUTE_PATH)
-    .map((call): unknown => JSON.parse(String(call.options.body)));
 }
 
 type HttpActionSetupOpts = {
