@@ -68,7 +68,7 @@ describe("dataAppConfig", () => {
   it("builds the config when a manifest is present", () => {
     mockedReadManifest.mockReturnValue({
       manifestPath: "/app/data_app.yaml",
-      manifest: { allowed_hosts: [] },
+      manifest: { allowed_hosts: [], allowed_actions: [] },
     });
 
     const config = dataAppConfig();
@@ -80,7 +80,7 @@ describe("dataAppConfig", () => {
   it("uses the port override", () => {
     mockedReadManifest.mockReturnValue({
       manifestPath: "/app/data_app.yaml",
-      manifest: {},
+      manifest: { allowed_actions: [] },
     });
 
     expect(dataAppConfig({ port: 4000 }).server?.port).toBe(4000);
