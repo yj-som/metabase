@@ -17,6 +17,8 @@ Metabase needs:
   `http://127.0.0.1:4600`. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`.
 - For `sign_identity`: JWT SSO with the same shared secret, and `http://127.0.0.1:4600` in
   `http-request-identity-allowed-origins`.
+- Read on the Data actions root for the viewers' groups, so they can run the actions there in the apps that list them.
 
-`http-actions/` holds HTTP actions that call it:
+`data_actions/` holds HTTP actions that call it, which `syncHttpActionsRepository` copies to the Data actions root
+(`collections/data_actions/`) of the synced repository:
 - `request_discount.yaml`: the signed identity, an idempotency key per submission, and the CRM's own refusal over 50

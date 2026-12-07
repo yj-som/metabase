@@ -19,18 +19,14 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     });
 
     cy.log("git manages the actions: there is no new action");
-    cy.visit("/data-studio/http-actions");
-    cy.findByTestId("http-actions-page").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
+    cy.visit("/data-studio/actions");
+    cy.findByTestId("library-page").within(() => {
+      cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
+        "contain",
+        "Needs setup",
+      );
       cy.findByRole("button", { name: /New/ }).should("not.exist");
     });
-    cy.findByRole("row", { name: new RegExp(ACTION_NAME) })
-      .should("contain", "Needs setup")
-      .within(() => {
-        cy.findByRole("button", { name: `${ACTION_NAME} options` }).should(
-          "not.exist",
-        );
-      });
 
     cy.log("and no change to an action");
     cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).click();
@@ -61,7 +57,7 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.log(
       "the values an action uses are this instance's, so they are set here",
     );
-    cy.visit("/data-studio/http-actions/variables");
+    cy.visit("/data-studio/actions/variables");
     cy.findByRole("row", { name: /crm_base_url/ })
       .findByRole("button", { name: "Set value" })
       .click();
@@ -92,18 +88,18 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.findByLabelText("Origins that receive the identity").type(
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
     );
-    cy.findByTestId("http-actions-section-header")
+    cy.findByTestId("data-actions-header")
       .findByRole("button", { name: "Save" })
       .click();
-    cy.findByTestId("http-actions-section-header")
+    cy.findByTestId("data-actions-header")
       .findByRole("button", { name: "Save" })
       .should("not.exist");
 
     cy.log("which is all the synced action needed");
     cy.findByRole("tab", { name: "Actions" }).click();
     cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
-      "contain",
-      "OK",
+      "not.contain",
+      "Needs setup",
     );
   });
 });

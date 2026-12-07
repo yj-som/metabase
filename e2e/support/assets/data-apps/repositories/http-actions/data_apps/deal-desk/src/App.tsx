@@ -24,8 +24,18 @@ function Failure({ error }: { error: ActionExecuteError | null }) {
 }
 
 function Discount() {
-  const { execute, isExecuting, result, error } = useAction(requestDiscount);
+  const { execute, isExecuting, result, error, canExecute } =
+    useAction(requestDiscount);
   const [discount, setDiscount] = useState("");
+
+  if (!canExecute) {
+    return (
+      <section>
+        <h2>Discount</h2>
+        <p>You can't request discounts.</p>
+      </section>
+    );
+  }
 
   const onRequest = () =>
     execute({ deal_id: DEAL_ID, discount_pct: Number(discount) }).catch(
