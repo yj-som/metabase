@@ -201,6 +201,24 @@
         (testing (str file-name ": a generated file comes back as it is")
           (is (= generated (generate 200 (:contents generated)))))))))
 
+(deftest generate-in-folder-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-temp [:model/Collection {folder-eid :entity_id} {:namespace "data-actions" :name "Discounts"}]
+      (let [entity    (assoc (actions-rest.tu/request-discount-entity) :collection_id folder-eid)
+            generated (generate 200 (yaml/generate-string entity))]
+        (testing "an action in a data actions folder is written in its folder's directory"
+          (is (= "collections/data_actions/discounts/requestdiscount.yaml" (:path generated))))
+        (testing "and keeps its folder"
+          (is (= folder-eid (:collection_id (serialization/parse-entity-yaml (:contents generated))))))
+        (is (not (t2/exists? :model/Action :entity_id (:entity_id entity))))))))
+
+(deftest generate-unknown-folder-test
+  (mt/with-premium-features #{:data-apps}
+    (let [entity (assoc (actions-rest.tu/request-discount-entity) :collection_id "aFolderNotOnTheInstnc")]
+      (testing "an action in a folder the instance doesn't have yet is refused, naming the folder: its path depends on it"
+        (is (=? #".*aFolderNotOnTheInstnc.*" (generate 400 (yaml/generate-string entity)))))
+      (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))))
+
 (deftest generate-refused-test
   (mt/with-premium-features #{:data-apps}
     (let [entity (actions-rest.tu/request-discount-entity)
