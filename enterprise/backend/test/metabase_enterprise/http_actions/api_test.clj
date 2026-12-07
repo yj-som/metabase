@@ -1,5 +1,6 @@
 (ns ^:synchronized metabase-enterprise.http-actions.api-test
   (:require
+   [clojure.java.io :as io]
    [clojure.string :as str]
    [clojure.test :refer :all]
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
@@ -8,8 +9,10 @@
    [metabase.analytics.snowplow-test :as snowplow-test]
    [metabase.dashboards.models.dashboard-card :as dashboard-card]
    [metabase.dependencies.core :as dependencies]
+   [metabase.serialization.core :as serialization]
    [metabase.test :as mt]
    [metabase.util.json :as json]
+   [metabase.util.yaml :as yaml]
    [toucan2.core :as t2])
   (:import
    (clojure.lang ExceptionInfo)))
@@ -203,12 +206,67 @@
                                           :config   {:owner "metabase" :repo "support"}}
                                          definition)}})
 
+(defn- generate [status contents]
+  (mt/user-http-request :crowberto :post status "ee/http-action/generate" {:contents contents}))
+
+(defn- synced-file
+  "The text of the file remote sync compares with git for the Action with `id`: its row as the remote sync object job
+  selects it, exported."
+  [id]
+  (serialization/entity-yaml
+   (first (serialization/export-batch :model/Action (t2/select (into [:model/Action] (serialization/columns :model/Action))
+                                                               :id id)))))
+
+(deftest generate-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-model-cleanup [:model/Action]
+      (doseq [[file-name path] [["request_discount.yaml" "actions/requestdiscount.yaml"]
+                                ["file_bug_report.yaml" "actions/filebugreport.yaml"]]
+              :let [text      (slurp (io/resource (str "http_actions/" file-name)))
+                    entity    (serialization/parse-entity-yaml text)
+                    generated (generate 200 text)]]
+        (testing (str file-name ": nothing is saved")
+          (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))
+        (testing (str file-name ": the hand-written file as remote sync writes it once a pull reads it, at its path")
+          (is (not= text (:contents generated)))
+          (is (= {:path path :contents (synced-file (:id (first (serialization/load :model/Action [entity]))))}
+                 generated)))
+        (testing (str file-name ": a generated file comes back as it is")
+          (is (= generated (generate 200 (:contents generated)))))))))
+
+(deftest generate-refused-test
+  (mt/with-premium-features #{:data-apps}
+    (let [entity (actions-rest.tu/request-discount-entity)
+          file   (fn [f & args] (yaml/generate-string (apply f entity args)))]
+      (testing "text that isn't YAML"
+        (generate 400 "name: [unclosed"))
+      (testing "a file of another type of action"
+        (generate 400 (file assoc :type "query")))
+      (testing "a key a pull would drop without a word"
+        (is (=? #".*colection_id.*" (generate 400 (file assoc :colection_id "abc")))))
+      (testing "what a save refuses: a key the definition doesn't declare, and a name that isn't an identifier"
+        (is (=? {:errors {(keyword "http_action.parameters[0].hiden") "disallowed key"}}
+                (generate 400 (file assoc-in [:http_action :parameters 0 :hiden] true))))
+        (is (=? {:errors {:name string?}}
+                (generate 400 (file assoc :name "request discount")))))
+      (testing "a template that doesn't exist, which a save refuses though a pull keeps it"
+        (is (=? {:errors {:http_action_provider.template string?}}
+                (generate 400 (yaml/generate-string
+                               (assoc-in (actions-rest.tu/request-discount-entity "file_bug_report.yaml")
+                                         [:http_action_provider :template] "nope/nothing"))))))
+      (testing "a file the Action's schema refuses"
+        (is (=? #".*neither query nor implicit.*" (generate 400 (file assoc :query [])))))
+      (testing "a file without an entity id, which a pull would give a new one each time"
+        (is (=? #".*entity_id.*" (generate 400 (file dissoc :entity_id)))))
+      (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))))
+
 (defn- admin-only-routes
   "Each admin-only route of the HTTP action endpoints, as `[method path body]`."
   []
   [[:post "ee/http-action/test" {:action (draft) :parameters params}]
    [:post "ee/http-action/resolve" (github-draft {})]
-   [:get "ee/http-action/template" {}]])
+   [:get "ee/http-action/template" {}]
+   [:post "ee/http-action/generate" {:contents @actions-rest.tu/request-discount-yaml}]])
 
 (deftest admin-only-routes-refused-test
   (actions-rest.tu/do-with-http-setup!

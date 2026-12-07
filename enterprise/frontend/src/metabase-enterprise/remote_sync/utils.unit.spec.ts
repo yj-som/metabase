@@ -110,6 +110,19 @@ describe("getItemUrl", () => {
     ).toBe(Urls.dataStudioAction(2));
   });
 
+  it.each(["http_action", "http_action_provider"] as const)(
+    "links an HTTP action (%s) to its page in the HTTP actions section",
+    (type) => {
+      const action = createMockRemoteSyncDirtyItem({
+        id: 2,
+        model: "action",
+        data: createMockRemoteSyncActionData({ id: 2, type }),
+      });
+
+      expect(getItemUrl(action)).toBe(Urls.dataStudioHttpAction(2));
+    },
+  );
+
   it("links a data app to Data Studio by its slug", () => {
     const dataApp = createMockRemoteSyncDirtyItem({
       model: "dataapp",
