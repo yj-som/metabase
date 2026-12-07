@@ -260,16 +260,34 @@
           (mt/user-http-request :rasta :put 403 (str "action/" id) {:name "mine"}))))))
 
 (deftest read-only-remote-sync-test
-  (testing "where remote sync keeps HTTP actions read-only, even an admin can't change or delete one"
-    (let [{:keys [id]} (create! (request-discount))
-          path         (str "action/" id)
-          stored       #(t2/select-one :model/Action :id id)
-          before       (stored)]
+  (testing "where remote sync keeps HTTP actions read-only, even an admin can't create, change or delete one"
+    (let [action          (request-discount)
+          {:keys [id]}    (create! action)
+          {archived :id}  (create! (request-discount))
+          _               (mt/user-http-request :crowberto :put 200 (str "action/" archived) {:archived true})
+          path            (str "action/" id)
+          stored          #(t2/select-one :model/Action :id %)
+          before          (stored id)
+          archived-before (stored archived)
+          new-action      (request-discount)]
       (mt/with-dynamic-fn-redefs [remote-sync/current-worktree-read-only? (constantly true)]
         (is (false? (:can_write (mt/user-http-request :crowberto :get 200 path))))
-        (mt/user-http-request :crowberto :put 403 path {:archived true})
-        (mt/user-http-request :crowberto :delete 403 path))
-      (is (= before (stored))))))
+        (testing "create"
+          (create! new-action 403))
+        (testing "rename"
+          (mt/user-http-request :crowberto :put 403 path {:name (str "a" (mt/random-name))}))
+        (testing "edit the definition"
+          (mt/user-http-request :crowberto :put 403 path
+                                {:http_action (assoc-in (:http_action action) [:request :timeout_ms] 5000)}))
+        (testing "archive"
+          (mt/user-http-request :crowberto :put 403 path {:archived true}))
+        (testing "take out of the archive"
+          (mt/user-http-request :crowberto :put 403 (str "action/" archived) {:archived false}))
+        (testing "delete"
+          (mt/user-http-request :crowberto :delete 403 path)))
+      (is (= before (stored id)))
+      (is (= archived-before (stored archived)))
+      (is (not (t2/exists? :model/Action :name (:name new-action)))))))
 
 (defn- listed!
   "The ids of the actions `GET /api/action` with `params` lists to an admin."
