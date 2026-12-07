@@ -4553,10 +4553,12 @@
            global-system
            lib.schema
            premium-features
+           serialization
            users
            util
            workspaces
-           enterprise/http-request}}
+           enterprise/http-request}
+   :model-imports #{:model/Action}}
 
   enterprise/http-request
   {:team       "Data Apps"
