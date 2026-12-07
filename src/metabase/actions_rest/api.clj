@@ -22,30 +22,43 @@
 
 (set! *warn-on-reflection* true)
 
+(defn- without-definition
+  "`action` without its HTTP definition when it is an HTTP action and the instance lacks the data apps feature, which
+  every path that opens one needs."
+  [action]
+  (cond-> action
+    (and (actions/http-type? action) (not (premium-features/has-feature? :data-apps)))
+    (dissoc :http_action :http_action_provider)))
+
 (api.macros/defendpoint :get "/" :- [:sequential ::actions.schema/action]
   "Returns the actions the current user can read, unarchived unless `?archived=true`. Pass optional
   `?model-id=<model-id>` to limit to the actions of a particular model, and optional `?type=<type>` to limit to actions
-  of that type. HTTP actions are listed only by their type, each with its `status`, and never to a data app."
+  of that type. HTTP actions are listed by their type, or with `?include-http=true` for a superuser outside a data
+  app, each with its `status`, and without their definitions when the instance lacks the data apps feature. A data
+  app never gets them."
   {:scope api-scope/data-app}
   [_route-params
-   {:keys [model-id archived]
+   {:keys [model-id archived include-http]
     action-type :type} :- [:map {:closed true}
-                           [:model-id {:optional true} [:maybe ::lib.schema.id/card]]
-                           [:type     {:optional true} [:maybe ::actions.schema/type]]
-                           [:archived {:default false} :boolean]]
+                           [:model-id     {:optional true} [:maybe ::lib.schema.id/card]]
+                           [:type         {:optional true} [:maybe ::actions.schema/type]]
+                           [:archived     {:default false} :boolean]
+                           [:include-http {:default false} :boolean]]
    _body
    request]
   (when model-id
     (api/read-check :model/Card model-id))
   (actions/check-enabled action-type)
-  (let [action-ids (when-not (and (actions/http-type? action-type) (data-apps/data-app-request? request))
+  (let [data-app?  (data-apps/data-app-request? request)
+        all-types? (and include-http api/*is-superuser?* (not data-app?))
+        action-ids (when-not (and (actions/http-type? action-type) data-app?)
                      (actions-rest.db/action-ids-visible-to-user
                       (cond-> {:model-id model-id, :archived archived}
-                        action-type       (assoc :type action-type)
-                        (nil? action-type) (assoc :excluded-types (vec actions.schema/http-types)))))
+                        action-type                               (assoc :type action-type)
+                        (and (nil? action-type) (not all-types?)) (assoc :excluded-types (vec actions.schema/http-types)))))
         actions    (when (seq action-ids)
                      (actions/select-actions-for-ids action-ids))]
-    (actions/with-statuses (t2/hydrate (mi/readable actions) :creator :can_write))))
+    (map without-definition (actions/with-statuses (t2/hydrate (mi/readable actions) :creator :can_write)))))
 
 (api.macros/defendpoint :get "/public" :- [:sequential ::actions.schema/action]
   "Fetch a list of Actions with public UUIDs. These actions are publicly-accessible *if* public sharing is enabled."

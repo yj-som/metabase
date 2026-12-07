@@ -187,8 +187,8 @@
 (deftest generate-test
   (mt/with-premium-features #{:data-apps}
     (mt/with-model-cleanup [:model/Action]
-      (doseq [[file-name path] [["request_discount.yaml" "http-actions/requestdiscount.yaml"]
-                                ["file_bug_report.yaml" "http-actions/filebugreport.yaml"]]
+      (doseq [[file-name path] [["request_discount.yaml" "collections/data_actions/requestdiscount.yaml"]
+                                ["file_bug_report.yaml" "collections/data_actions/filebugreport.yaml"]]
               :let [text      (slurp (io/resource (str "http_actions/" file-name)))
                     entity    (serialization/parse-entity-yaml text)
                     generated (generate 200 text)]]
@@ -200,6 +200,24 @@
                  generated)))
         (testing (str file-name ": a generated file comes back as it is")
           (is (= generated (generate 200 (:contents generated)))))))))
+
+(deftest generate-in-folder-test
+  (mt/with-premium-features #{:data-apps}
+    (mt/with-temp [:model/Collection {folder-eid :entity_id} {:namespace "data-actions" :name "Discounts"}]
+      (let [entity    (assoc (actions-rest.tu/request-discount-entity) :collection_id folder-eid)
+            generated (generate 200 (yaml/generate-string entity))]
+        (testing "an action in a data actions folder is written in its folder's directory"
+          (is (= "collections/data_actions/discounts/requestdiscount.yaml" (:path generated))))
+        (testing "and keeps its folder"
+          (is (= folder-eid (:collection_id (serialization/parse-entity-yaml (:contents generated))))))
+        (is (not (t2/exists? :model/Action :entity_id (:entity_id entity))))))))
+
+(deftest generate-unknown-folder-test
+  (mt/with-premium-features #{:data-apps}
+    (let [entity (assoc (actions-rest.tu/request-discount-entity) :collection_id "aFolderNotOnTheInstnc")]
+      (testing "an action in a folder the instance doesn't have yet is refused, naming the folder: its path depends on it"
+        (is (=? #".*aFolderNotOnTheInstnc.*" (generate 400 (yaml/generate-string entity)))))
+      (is (not (t2/exists? :model/Action :entity_id (:entity_id entity)))))))
 
 (deftest generate-refused-test
   (mt/with-premium-features #{:data-apps}

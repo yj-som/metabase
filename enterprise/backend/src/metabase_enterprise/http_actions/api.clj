@@ -110,6 +110,18 @@
                    (tru "The file isn''t an HTTP action: its type is neither http_action nor http_action_provider."))
     entity))
 
+(defn- import-error
+  "`e`, thrown while an action file is read as a pull reads it, as a 400 when the file names a row the instance doesn't
+  have, such as its collection, on which the file's path depends."
+  [e]
+  (if (serialization/target-not-found? e)
+    (let [{:keys [model id]} (ex-data e)]
+      (ex-info (tru "{0} {1} isn''t on this instance yet. Import the repository with it first: the file''s path depends on it."
+                    (name model) (pr-str id))
+               {:status-code 400}
+               e))
+    e))
+
 (defn- action-file
   "The `{:path :contents}` of the file of the HTTP action whose file text is `contents`, as an export writes it once a
   pull reads `contents`. Throws a 400 for an action a save refuses, and for a key a pull would drop."
@@ -126,7 +138,10 @@
       (catch ExceptionInfo e
         (throw (ex-info (ex-message e) {:status-code 400} e))))
     ;; the import and export transforms of a pull and the export after it, without saving the row in between
-    (let [exported (first (serialization/export-batch :model/Action (serialization/import :model/Action [entity])))]
+    (let [exported (first (try
+                            (serialization/export-batch :model/Action (serialization/import :model/Action [entity]))
+                            (catch ExceptionInfo e
+                              (throw (import-error e)))))]
       (when (instance? Throwable exported)
         (throw exported))
       {:path     (first (serialization/entity-file-paths (serialization/file-namer) [exported]))
