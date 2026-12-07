@@ -1,9 +1,10 @@
 import { useFormikContext } from "formik";
 import { useMemo } from "react";
-import { t } from "ttag";
+import { c, t } from "ttag";
 
+import { Link } from "metabase/common/components/Link";
 import { ListEmptyState } from "metabase/common/components/ListEmptyState";
-import { Card, Stack } from "metabase/ui";
+import { Button, Card, Stack } from "metabase/ui";
 import type { HttpActionParameter } from "metabase-types/api";
 
 import {
@@ -18,11 +19,18 @@ import { updateHttpActionParameter } from "./utils";
 
 const PARAMETERS_KEY = "http_action.parameters";
 
+type HttpParametersEditorProps = {
+  /** The URL of the Definition tab, where the placeholders that add parameters are written. */
+  definitionUrl: string;
+};
+
 /**
  * The parameters of the `http_action` of the form it's in, those its placeholders add included. Changing one writes
  * them all to the values, so an added one stays as it's changed.
  */
-export function HttpParametersEditor() {
+export function HttpParametersEditor({
+  definitionUrl,
+}: HttpParametersEditorProps) {
   const { values, setFieldValue } = useFormikContext<HttpRequestFormValues>();
   const items = useMemo(() => getParameterItems(values), [values]);
   const setParameters = (
@@ -49,7 +57,14 @@ export function HttpParametersEditor() {
   return (
     <FormSection
       label={t`Parameters`}
-      description={t`What the app passes to the action, one per {{params.name}} placeholder in the request. A placeholder that names no parameter adds one.`}
+      description={c(
+        "{0} is a link to the Definition tab that reads 'the request'",
+      )
+        .jt`What the app passes to the action, one per {{params.name}} placeholder in ${(
+        <Link key="request" to={definitionUrl} variant="brand">
+          {t`the request`}
+        </Link>
+      )}. A placeholder that names no parameter adds one.`}
     >
       <ErrorList prefix={PARAMETERS_KEY} withRows={false} />
       {items.length > 0 ? (
@@ -68,6 +83,11 @@ export function HttpParametersEditor() {
         <Card p={0} shadow="none" withBorder>
           <ListEmptyState
             label={t`The request has no {{params.name}} placeholders.`}
+            action={
+              <Button component={Link} to={definitionUrl}>
+                {t`Edit the request`}
+              </Button>
+            }
           />
         </Card>
       )}
