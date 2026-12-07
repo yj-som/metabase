@@ -51,12 +51,14 @@ function createActionMock<TAction extends MockedActionDefinition>(
   respond: (
     parameters: MockedActionParameters<TAction>,
   ) => Promise<ExecuteActionResult>,
+  canExecute = true,
 ): DataAppActionMock<MockedActionParameters<TAction>> {
   const calls =
     createMockCalls<DataAppActionMockCall<MockedActionParameters<TAction>>>();
 
   return {
     definition,
+    canExecute,
     respond: (parameters) => {
       if (!isActionParameters(definition, parameters)) {
         return Promise.reject(
@@ -99,6 +101,33 @@ export function mockDataAppAction<TAction extends MockedActionDefinition>(
 ): DataAppActionMock<MockedActionParameters<TAction>> {
   return createActionMock(action, async (parameters) =>
     typeof result === "function" ? result(parameters) : result,
+  );
+}
+
+/**
+ * An HTTP action that the viewer can't run in the app, as when none of their
+ * groups can read its collection: its hooks' `canExecute` is `false`, and a
+ * call rejects as the server answers one, with status 403 and `errorCode`
+ * `"no-access"`.
+ */
+export function mockDataAppActionNoAccess<TAction extends HttpActionDefinition>(
+  action: TAction,
+): DataAppActionMock<HttpActionParameters<TAction["parameters"]>>;
+export function mockDataAppActionNoAccess<
+  TAction extends MockedActionDefinition,
+>(action: TAction): DataAppActionMock<MockedActionParameters<TAction>> {
+  return createActionMock(
+    action,
+    () =>
+      Promise.reject({
+        status: 403,
+        data: {
+          message: "You don't have access to this action.",
+          errors: {},
+          "error-code": "no-access",
+        },
+      }),
+    false,
   );
 }
 

@@ -7,6 +7,7 @@ import type {
   QueryHttpActionResult,
 } from "embedding-sdk-bundle/lib/query-http-action";
 import type { SdkStore, SdkStoreState } from "embedding-sdk-bundle/store/types";
+import { useCanExecuteAction } from "embedding-sdk-package/hooks/private/use-can-execute-action";
 import { useLazySelector } from "embedding-sdk-package/hooks/private/use-lazy-selector";
 import { useMetabaseProviderPropsStore } from "embedding-sdk-package/lib/provider-props-store";
 
@@ -43,8 +44,9 @@ export function checkCached(
 
 /**
  * A read hook's read of `target`, through the bundle's `start` and `select`:
- * held while `enabled` and logged in, and started again when the action or
- * `target.parameters` change. `run` starts another read of the target with
+ * held while `enabled`, logged in and the viewer can run the action, and
+ * started again when the action or `target.parameters` change. A viewer who
+ * can't run the action gets no data, error or fetching. `run` starts another read of the target with
  * `options`, such as a refetch, and lets it go once it settles.
  */
 export function useHttpActionRead<TParams extends HttpActionReadTarget, TData>(
@@ -66,7 +68,8 @@ export function useHttpActionRead<TParams extends HttpActionReadTarget, TData>(
     },
   } = useMetabaseProviderPropsStore();
   const loginStatus = useLazySelector(getEmbeddingSdkBundle()?.getLoginStatus);
-  const isReady = enabled && loginStatus?.status === "success";
+  const { canExecute } = useCanExecuteAction(target.definition.entityId);
+  const isReady = enabled && canExecute && loginStatus?.status === "success";
   const reader = useMemo(
     () =>
       reduxStore === null ||
@@ -129,9 +132,10 @@ export function useHttpActionRead<TParams extends HttpActionReadTarget, TData>(
   }, [hookName, isReady, reader, readError]);
 
   return {
-    data: snapshot?.data ?? null,
-    error,
-    isFetching: snapshot?.isFetching ?? false,
+    data: canExecute ? (snapshot?.data ?? null) : null,
+    error: canExecute ? error : null,
+    isFetching: canExecute && (snapshot?.isFetching ?? false),
+    canExecute,
     run,
   };
 }
@@ -152,7 +156,7 @@ const useActionQueryImpl = <TDefinition extends CachedHttpActionDefinition>(
 ): UseActionQueryResult<TDefinition> => {
   checkCached(definition, "useActionQuery");
   const bundle = getEmbeddingSdkBundle();
-  const { data, error, isFetching, run } = useHttpActionRead(
+  const { data, error, isFetching, canExecute, run } = useHttpActionRead(
     "useActionQuery",
     bundle?.queryHttpAction,
     bundle?.getHttpActionReadSelector,
@@ -176,10 +180,11 @@ const useActionQueryImpl = <TDefinition extends CachedHttpActionDefinition>(
       TDefinition["result"]
     > | null,
     error,
-    isLoading: enabled && data === null && error === null,
+    isLoading: enabled && canExecute && data === null && error === null,
     isFetching,
     fetchedAt,
     refetch,
+    canExecute,
   };
 };
 

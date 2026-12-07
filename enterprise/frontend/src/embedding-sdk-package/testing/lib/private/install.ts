@@ -35,7 +35,11 @@ function getPropsStore() {
   >();
 }
 
-export function installMockSdk(bundle: MetabaseEmbeddingSdkBundleExports) {
+/** Installs `bundle` as the SDK, in a data app whose viewer can run the HTTP actions `runnableActions` names. */
+export function installMockSdk(
+  bundle: MetabaseEmbeddingSdkBundleExports,
+  runnableActions: string[] = [],
+) {
   const win = getWindow();
 
   if (!win) {
@@ -56,6 +60,7 @@ export function installMockSdk(bundle: MetabaseEmbeddingSdkBundleExports) {
     reduxStore: MOCK_SDK_STORE,
     loadingState: SdkLoadingState.Initialized,
     loadingError: null,
+    dataApp: { name: TEST_PROVIDER_NAME, runnableActions },
   });
 
   return () => {

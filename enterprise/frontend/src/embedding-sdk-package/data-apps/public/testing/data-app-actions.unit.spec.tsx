@@ -11,7 +11,11 @@ import {
   MetabaseTestProvider,
 } from "embedding-sdk-package/testing/components/MetabaseTestProvider";
 
-import { mockDataAppAction, mockDataAppActionError } from "./data-app-actions";
+import {
+  mockDataAppAction,
+  mockDataAppActionError,
+  mockDataAppActionNoAccess,
+} from "./data-app-actions";
 
 type RefundButtonProps = {
   parameters: { id: number; status?: string };
@@ -80,12 +84,21 @@ const LINEAR_PROJECTS = {
 } as const;
 
 function DiscountButton({ parameters }: { parameters: { deal_id: number } }) {
-  const { execute, result } = useDataAppAction(REQUEST_DISCOUNT);
+  const { execute, result, error, canExecute } =
+    useDataAppAction(REQUEST_DISCOUNT);
 
   return (
     <div>
-      <button onClick={() => execute(parameters)}>Request</button>
+      <p>{canExecute ? "Can request" : "Can't request"}</p>
+      <button onClick={() => execute(parameters).catch(() => null)}>
+        Request
+      </button>
       {result && <p>Discount {result.status}</p>}
+      {error && (
+        <p>
+          {error.status} {error.data.errorCode}
+        </p>
+      )}
     </div>
   );
 }
@@ -95,13 +108,14 @@ function ProjectsReader({
 }: {
   parameters: { first: number; after?: string };
 }) {
-  const { data, error, fetchedAt } = useActionQuery(
+  const { data, error, fetchedAt, isLoading } = useActionQuery(
     LINEAR_PROJECTS,
     parameters,
   );
 
   return (
     <div>
+      {isLoading && <p>Loading</p>}
       {data && <p>Cursor {data.end_cursor}</p>}
       {fetchedAt !== null && <p>Fetched</p>}
       {error && (
@@ -319,6 +333,52 @@ describe("mockDataAppAction with an HTTP action", () => {
 
     expect(await screen.findByText(message)).toBeInTheDocument();
     expect(linearProjects.calls()).toHaveLength(0);
+  });
+});
+
+describe("mockDataAppActionNoAccess", () => {
+  it("lets the viewer run a mocked HTTP action by default", async () => {
+    render(
+      <MetabaseTestProvider
+        dataAppActions={[
+          mockDataAppAction(REQUEST_DISCOUNT, { status: "pending" }),
+        ]}
+      >
+        <DiscountButton parameters={{ deal_id: 7 }} />
+      </MetabaseTestProvider>,
+    );
+
+    expect(await screen.findByText("Can request")).toBeInTheDocument();
+  });
+
+  it("makes canExecute false, and rejects execute with no-access", async () => {
+    const requestDiscount = mockDataAppActionNoAccess(REQUEST_DISCOUNT);
+    render(
+      <MetabaseTestProvider dataAppActions={[requestDiscount]}>
+        <DiscountButton parameters={{ deal_id: 7 }} />
+      </MetabaseTestProvider>,
+    );
+    expect(await screen.findByText("Can't request")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Request" }));
+
+    expect(await screen.findByText("403 no-access")).toBeInTheDocument();
+    expect(requestDiscount.calls()).toEqual([{ parameters: { deal_id: 7 } }]);
+  });
+
+  it("lets useActionQuery read nothing", async () => {
+    const linearProjects = mockDataAppActionNoAccess(LINEAR_PROJECTS);
+    render(
+      <MetabaseTestProvider dataAppActions={[linearProjects]}>
+        <ProjectsReader parameters={{ first: 50 }} />
+        <p>Rendered</p>
+      </MetabaseTestProvider>,
+    );
+    expect(await screen.findByText("Rendered")).toBeInTheDocument();
+
+    expect(screen.queryByText("Loading")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cursor/)).not.toBeInTheDocument();
+    expect(linearProjects.calls()).toEqual([]);
   });
 });
 

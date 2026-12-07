@@ -44,7 +44,7 @@ export type UseActionInfiniteQueryResult<
    * while `refetch` reads the pages again.
    */
   fetchNextPage: () => Promise<void>;
-  /** `true` while neither the first page nor an error has arrived. */
+  /** `true` while the viewer can run the action, and neither the first page nor an error has arrived. */
   isLoading: boolean;
   /** `true` while the list reads a page, or while `refetch` runs. */
   isFetching: boolean;
@@ -68,6 +68,12 @@ export type UseActionInfiniteQueryResult<
    * with the results it stored, unless `fresh` is set.
    */
   refetch: (options?: RefetchActionQueryOptions) => Promise<void>;
+  /**
+   * Whether the viewer can run the action in this app: the app lists it, and
+   * one of the viewer's groups can read its collection. While it is `false`
+   * the hook reads nothing.
+   */
+  canExecute: boolean;
 };
 
 /**

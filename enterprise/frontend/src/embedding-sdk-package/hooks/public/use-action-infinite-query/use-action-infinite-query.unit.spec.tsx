@@ -115,6 +115,31 @@ describe("useActionInfiniteQuery", () => {
     },
   );
 
+  it("reads nothing when the viewer can't run the action", () => {
+    const { store } = setup(<ProjectsPager />, {
+      upstream: byCursor(THREE_PAGES),
+      runnableActions: [],
+    });
+
+    expect(getPager().getByTestId("can-execute")).toHaveTextContent("false");
+    expect(getPages()).toHaveTextContent("[]");
+    expect(getPager().getByTestId("has-next")).toHaveTextContent("false");
+    expect(getPager().getByTestId("error")).toHaveTextContent("null");
+    expect(getPager().getByTestId("fetching")).toHaveTextContent("idle");
+    expect(getPager().getByTestId("fetched-at")).toHaveTextContent("null");
+    expect(getReadEntries(store)).toHaveLength(0);
+    expect(getRequestCount()).toBe(0);
+  });
+
+  it("isn't loading when the viewer can't run the action", () => {
+    setup(<ProjectsPager />, {
+      upstream: byCursor(THREE_PAGES),
+      runnableActions: [],
+    });
+
+    expect(getPager().getByTestId("status")).toHaveTextContent("idle");
+  });
+
   it("passes getNextParams the last page and every page so far", async () => {
     const getNextParams = jest.fn(
       (lastPage: ProjectsPage, _pages: ProjectsPage[]) =>
@@ -486,6 +511,7 @@ function ProjectsPager({
     error,
     refetch,
     fetchedAt,
+    canExecute,
   } = useActionInfiniteQuery(definition, {
     params,
     getNextParams: (lastPage, allPages) =>
@@ -508,6 +534,7 @@ function ProjectsPager({
 
   return (
     <section aria-label={label}>
+      <div data-testid="can-execute">{String(canExecute)}</div>
       <button onClick={() => fetchNextPage()}>next</button>
       <button onClick={() => refetch()}>refetch</button>
       <button onClick={() => refetch({ fresh: true })}>refetch fresh</button>

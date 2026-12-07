@@ -53,7 +53,10 @@ export type UseActionQueryResult<
   data: HttpActionResult<TDefinition["result"]> | null;
   /** The error of the last read for the current parameters, or `null` after a success and while a read runs. */
   error: ActionExecuteError | null;
-  /** `true` while enabled and neither a result nor an error has arrived for the current parameters. */
+  /**
+   * `true` while enabled, the viewer can run the action, and neither a result
+   * nor an error has arrived for the current parameters.
+   */
   isLoading: boolean;
   /**
    * `true` while a read of the current parameters runs: the first one, a
@@ -71,6 +74,12 @@ export type UseActionQueryResult<
    * still answer with the result it stored, unless `fresh` is set.
    */
   refetch: (options?: RefetchActionQueryOptions) => Promise<void>;
+  /**
+   * Whether the viewer can run the action in this app: the app lists it, and
+   * one of the viewer's groups can read its collection. While it is `false`
+   * the hook reads nothing.
+   */
+  canExecute: boolean;
 };
 
 /**

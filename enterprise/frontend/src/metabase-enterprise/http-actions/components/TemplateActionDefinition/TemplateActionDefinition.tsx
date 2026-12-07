@@ -26,8 +26,9 @@ import { TemplateParameterOverrides } from "./TemplateParameterOverrides";
 import {
   CACHE_KEY,
   CONFIG_KEY,
-  DEFINITION_KEY,
+  ENV_KEY,
   PARAMETERS_KEY,
+  SECRETS_KEY,
   TEMPLATE_KEY,
 } from "./utils";
 
@@ -57,15 +58,18 @@ export function TemplateActionDefinition({
     template.response.failure_when,
   );
   const templateCache = template.response.cache;
+  const config = template.config ?? [];
+  const parameters = template.parameters ?? [];
+  const hasBindings =
+    (provider.secrets ?? []).length + (provider.env ?? []).length > 0;
   const isDetachable = action !== undefined && !readOnly;
-  // the cache section shows its errors, and a template without one has no section to show them
+  // a section with nothing in it isn't shown, so the resolved request lists its errors
   const placedErrorKeys = [
     "name",
     TEMPLATE_KEY,
-    CONFIG_KEY,
-    `${DEFINITION_KEY}.secrets`,
-    `${DEFINITION_KEY}.env`,
-    PARAMETERS_KEY,
+    ...(config.length > 0 ? [CONFIG_KEY] : []),
+    ...(hasBindings ? [SECRETS_KEY, ENV_KEY] : []),
+    ...(parameters.length > 0 ? [PARAMETERS_KEY] : []),
     ...(templateCache !== undefined ? [CACHE_KEY] : []),
   ];
 
@@ -87,9 +91,11 @@ export function TemplateActionDefinition({
         </Card>
         <ErrorList prefix={TEMPLATE_KEY} />
       </FormSection>
-      <TemplateConfigSection entries={template.config ?? []} />
-      <TemplateBindings provider={provider} />
-      <TemplateParameterOverrides parameters={template.parameters ?? []} />
+      {config.length > 0 && <TemplateConfigSection entries={config} />}
+      {hasBindings && <TemplateBindings provider={provider} />}
+      {parameters.length > 0 && (
+        <TemplateParameterOverrides parameters={parameters} />
+      )}
       <ResolvedRequestSection
         resolution={resolution}
         placedErrorKeys={placedErrorKeys}
@@ -127,9 +133,8 @@ function TemplateConfigSection({ entries }: TemplateConfigSectionProps) {
 
   return (
     <TemplateListSection
-      label={t`Config`}
-      description={t`Fixed when the action is defined. A text entry can use a variable, as {{env.name}}; a date or a number can't.`}
-      emptyText={t`This template has no config.`}
+      label={t`Settings`}
+      description={t`The action always uses these values; the app that runs it can't change them. Text can include a variable, written as {{env.name}}. Numbers and dates can't.`}
       prefix={CONFIG_KEY}
       slugs={entries.map(({ slug }) => slug)}
     >

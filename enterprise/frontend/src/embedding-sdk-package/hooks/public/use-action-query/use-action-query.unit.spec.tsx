@@ -138,6 +138,26 @@ describe("useActionQuery", () => {
     expect(getRequestCount()).toBe(1);
   });
 
+  it("reads nothing when the viewer can't run the action", () => {
+    const { store } = setup(<ProjectsReader />, {
+      responses: [PAGE],
+      runnableActions: [],
+    });
+
+    expect(getReader().getByTestId("can-execute")).toHaveTextContent("false");
+    expect(getData()).toHaveTextContent("null");
+    expect(getReader().getByTestId("error")).toHaveTextContent("null");
+    expect(getReader().getByTestId("fetching")).toHaveTextContent("idle");
+    expect(getReader().getByTestId("fetched-at")).toHaveTextContent("null");
+    expect(getReadEntries(store)).toHaveLength(0);
+  });
+
+  it("isn't loading when the viewer can't run the action", () => {
+    setup(<ProjectsReader />, { responses: [PAGE], runnableActions: [] });
+
+    expect(getReader().getByTestId("status")).toHaveTextContent("idle");
+  });
+
   it("isn't fetching once a refetch's result shows", async () => {
     const renders: ReaderRender[] = [];
     setup(<StaleProjectsReader renders={renders} />, {
@@ -181,11 +201,12 @@ function ProjectsReader({
   parameters = { first: 50 },
   enabled,
 }: ProjectsReaderProps) {
-  const { data, error, isLoading, isFetching, fetchedAt, refetch } =
+  const { data, error, isLoading, isFetching, fetchedAt, refetch, canExecute } =
     useActionQuery(LINEAR_PROJECTS, parameters, { enabled });
 
   return (
     <section aria-label={label}>
+      <div data-testid="can-execute">{String(canExecute)}</div>
       <button onClick={() => refetch()}>refetch</button>
       <button onClick={() => refetch({ fresh: true })}>refetch fresh</button>
       <div data-testid="status">{isLoading ? "loading" : "idle"}</div>

@@ -19,7 +19,20 @@ import { notifyMockSdkStore } from "./install";
 export type MetabaseActionMock = {
   definition: SdkActionInput;
   respond: (parameters: ActionParameters) => Promise<ExecuteActionResult>;
+  /** `false` for an HTTP action the viewer can't run in the app. Defaults to `true`. */
+  canExecute?: boolean;
 };
+
+/** The entity ids of the mocked HTTP actions that the viewer can run, as the app's bundle lists them. */
+export function getRunnableActionIds(
+  actions: readonly MetabaseActionMock[],
+): string[] {
+  return actions.flatMap(({ definition, canExecute = true }) =>
+    canExecute && typeof definition === "object" && "type" in definition
+      ? [definition.entityId]
+      : [],
+  );
+}
 
 type ActionHandlers = Pick<
   MetabaseEmbeddingSdkBundleExports,

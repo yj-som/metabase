@@ -13,6 +13,7 @@ export {
 export {
   mockDataAppAction,
   mockDataAppActionError,
+  mockDataAppActionNoAccess,
   type DataAppActionMock,
   type DataAppActionMockCall,
   type DataAppActionMockError,

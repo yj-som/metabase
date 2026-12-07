@@ -1,6 +1,10 @@
 import { defineAction } from "embedding-sdk-package/hooks/public/use-action/define-action";
 
-import { mockDataAppAction, mockDataAppActionError } from "../data-app-actions";
+import {
+  mockDataAppAction,
+  mockDataAppActionError,
+  mockDataAppActionNoAccess,
+} from "../data-app-actions";
 
 const ORDERS_TABLE = {
   type: "table",
@@ -106,3 +110,9 @@ mockDataAppActionError(LINEAR_PROJECTS, {
 
 // @ts-expect-error `retryAfter` is in seconds, a number
 mockDataAppActionError(LINEAR_PROJECTS, { retryAfter: "60" });
+
+export const deniedFirst: number | undefined =
+  mockDataAppActionNoAccess(LINEAR_PROJECTS).lastCall()?.parameters.first;
+
+// @ts-expect-error only an HTTP action has a viewer who can't run it
+mockDataAppActionNoAccess(CREATE_ORDER);
