@@ -65,7 +65,7 @@ export function setupHttpActionPage({
     settings: mockRemoteSyncSettings(isRemoteSyncReadOnly),
   });
 
-  const { router } = renderWithProviders(
+  const { router, store } = renderWithProviders(
     <Route path="/data-studio">{getDataStudioHttpActionRoutes(Outlet)}</Route>,
     {
       withRouter: true,
@@ -75,7 +75,7 @@ export function setupHttpActionPage({
     },
   );
 
-  return { router };
+  return { router, store };
 }
 
 /** Clicks Save, and returns the body of the next request that the route named `routeName` answers. */

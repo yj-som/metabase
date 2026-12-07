@@ -6,11 +6,15 @@ import {
   parseRequestBody,
   setupCreateHttpActionEndpoint,
   setupHttpActionsEndpoints,
+  setupPropertiesEndpoints,
+  setupRemoteSyncSettingsEndpoint,
   setupTestActionEndpoint,
 } from "__support__/server-mocks";
-import { screen, waitFor, within } from "__support__/ui";
+import { act, screen, waitFor, within } from "__support__/ui";
 import { delay } from "__support__/utils";
 import { reinitialize } from "metabase/plugins";
+import { settingsApi } from "metabase/settings";
+import { remoteSyncApi } from "metabase-enterprise/api";
 import type {
   HttpActionDefinition,
   HttpActionDraft,
@@ -24,6 +28,9 @@ import {
   createMockDataApp,
   createMockHttpRequestAction,
   createMockHttpRequestSecret,
+  createMockSettings,
+  createMockTokenFeatures,
+  createMockUpdateRemoteSyncSettingsResponse,
 } from "metabase-types/api/mocks";
 
 import {
@@ -1126,6 +1133,48 @@ describe("HttpActionPage", () => {
       expect(
         screen.queryByRole("button", { name: "Save" }),
       ).not.toBeInTheDocument();
+    });
+
+    it("enables the inputs once remote sync is saved as read-write, without a reload", async () => {
+      // the server answers `can_write` by the sync type at the time of each read
+      let isReadOnly = true;
+      fetchMock.get(`path:/api/action/${REQUEST_DISCOUNT.id}`, () => ({
+        ...REQUEST_DISCOUNT,
+        can_write: !isReadOnly,
+      }));
+      setupPropertiesEndpoints(() =>
+        createMockSettings({
+          "remote-sync-enabled": true,
+          "remote-sync-type": isReadOnly ? "read-only" : "read-write",
+          "token-features": createMockTokenFeatures({ remote_sync: true }),
+        }),
+      );
+      setupRemoteSyncSettingsEndpoint(() => {
+        isReadOnly = false;
+        return createMockUpdateRemoteSyncSettingsResponse();
+      });
+      const { store } = setup({ isRemoteSyncReadOnly: true });
+      // the app keeps the settings subscribed, so a save that invalidates them reads them again
+      await act(async () => {
+        await store.dispatch(
+          settingsApi.endpoints.getSessionProperties.initiate(),
+        );
+      });
+      expect(await screen.findByLabelText("URL")).toBeDisabled();
+
+      await act(async () => {
+        await store.dispatch(
+          remoteSyncApi.endpoints.updateRemoteSyncSettings.initiate({
+            "remote-sync-type": "read-write",
+          }),
+        );
+        await fetchMock.callHistory.flush(true);
+      });
+
+      await waitFor(() =>
+        expect(screen.queryByText("Managed in git")).not.toBeInTheDocument(),
+      );
+      await waitFor(() => expect(screen.getByLabelText("URL")).toBeEnabled());
     });
   });
 
