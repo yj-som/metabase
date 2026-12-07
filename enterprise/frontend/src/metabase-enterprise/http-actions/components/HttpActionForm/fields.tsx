@@ -22,6 +22,7 @@ import {
   OptionalNumberInput,
   type OptionalNumberInputProps,
 } from "./OptionalNumberInput";
+import { graphqlLanguage } from "./graphql-language";
 
 /** `name` is the field's Formik path, and `errorKey` where its error is when that isn't `name`. */
 type FieldProps = {
@@ -141,7 +142,7 @@ export function TagsField<T extends string | number = string>({
 type CodeFieldProps = FieldProps & {
   /** The editor's accessible name. */
   label: string;
-  /** GraphQL and text aren't highlighted. */
+  /** Text isn't highlighted. */
   language: "json" | "graphql" | "text";
   placeholder?: string;
   /** More editor extensions, such as a completion source: the same array on each render, or the editor is reset. */
@@ -149,6 +150,12 @@ type CodeFieldProps = FieldProps & {
 };
 
 const NO_EXTENSIONS: Extension[] = [];
+
+const EDITOR_LANGUAGES = {
+  json: "json",
+  graphql: graphqlLanguage,
+  text: undefined,
+} as const;
 
 /** A code editor of text that is always there, so a cleared one holds `""`; its error is under it. */
 export function CodeField({
@@ -179,7 +186,7 @@ export function CodeField({
           // the content attribute labels the editable element, this one the editor as a whole
           aria-label={label}
           placeholder={placeholder}
-          language={language === "json" ? "json" : undefined}
+          language={EDITOR_LANGUAGES[language]}
           extensions={editorExtensions}
           readOnly={readOnly}
           onChange={setValue}

@@ -82,7 +82,7 @@ export function HttpResponseEditor({
         label={t`Error message`}
         description={
           isGraphqlBody
-            ? t`Where the message is in an error response, which the app shows: ${PATH_EXAMPLES}. Without one, it's ${GRAPHQL_DEFAULT_ERROR_MESSAGE}, as for any GraphQL body.`
+            ? t`Where the message is in an error response, which the app shows: ${PATH_EXAMPLES}. Default: ${GRAPHQL_DEFAULT_ERROR_MESSAGE}`
             : t`Where the message is in an error response, which the app shows: ${PATH_EXAMPLES}. Without one, a short text response is shown as it is.`
         }
       >

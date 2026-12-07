@@ -719,6 +719,45 @@ describe("HttpActionPage", () => {
   });
 
   describe("parameters", () => {
+    it("links the request in the tab's description to the Definition tab, keeping unsaved changes", async () => {
+      const { router } = setup();
+
+      const legacy = await openParameterCard("Legacy");
+      await userEvent.type(within(legacy).getByLabelText("Label"), "Old note");
+      await userEvent.click(
+        within(screen.getByRole("region", { name: "Parameters" })).getByRole(
+          "link",
+          { name: "the request" },
+        ),
+      );
+
+      expect(await screen.findByLabelText("URL")).toBeInTheDocument();
+      expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(
+        within(await openParameterCard("Old note")).getByLabelText("Label"),
+      ).toHaveValue("Old note");
+    });
+
+    it("offers to edit the request when it has no placeholders", async () => {
+      const { router } = setup({
+        initialRoute: "/data-studio/http-actions/new",
+      });
+
+      await userEvent.click(
+        await screen.findByRole("tab", { name: "Parameters" }),
+      );
+      expect(
+        screen.getByText("The request has no {{params.name}} placeholders."),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("link", { name: "Edit the request" }),
+      );
+
+      expect(await screen.findByLabelText("URL")).toBeInTheDocument();
+      expect(router?.location.pathname).toBe("/data-studio/http-actions/new");
+    });
+
     it("shows every parameter as a card with its fields without a click, and saves an edit of the second one's label", async () => {
       setup();
 
@@ -1004,6 +1043,16 @@ describe("HttpActionPage", () => {
           },
         },
       });
+    });
+
+    it("gives a GraphQL body's default error message path in the field's help", async () => {
+      await setupFailureWhen(TEAM_NAME);
+
+      expect(
+        within(screen.getByRole("region", { name: "Error message" })).getByText(
+          /\. Default: errors\[0\]\.message$/,
+        ),
+      ).toBeInTheDocument();
     });
 
     it("shows errors as the GraphQL default, says rows of its own replace it, and goes back to it once the last row is removed", async () => {
