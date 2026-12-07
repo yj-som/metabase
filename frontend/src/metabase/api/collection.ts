@@ -27,6 +27,7 @@ import {
   provideCollectionItemListTags,
   provideCollectionListTags,
   provideCollectionTags,
+  tag,
 } from "./tags";
 
 const getCollectionItemTagModels = (
@@ -130,6 +131,8 @@ export const collectionApi = Api.injectEndpoints({
         url: "/api/collection/graph?skip-graph=true",
         body,
       }),
+      invalidatesTags: (_, error) =>
+        invalidateTags(error, [tag("collection-permissions")]),
     }),
     createCollection: builder.mutation<Collection, CreateCollectionRequest>({
       query: (body) => ({

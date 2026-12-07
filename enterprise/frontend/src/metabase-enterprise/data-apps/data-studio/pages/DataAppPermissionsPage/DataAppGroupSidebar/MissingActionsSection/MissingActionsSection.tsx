@@ -9,7 +9,6 @@ import {
 import { getGroupNameLocalized } from "metabase/common/utils/groups";
 import CS from "metabase/css/core/index.css";
 import { CollectionPermissionsModal } from "metabase/permissions";
-import { useDispatch } from "metabase/redux";
 import {
   Badge,
   Box,
@@ -20,11 +19,7 @@ import {
   Stack,
   Title,
 } from "metabase/ui";
-import {
-  EnterpriseApi,
-  idTag,
-  useListActionProvidersQuery,
-} from "metabase-enterprise/api";
+import { useListActionProvidersQuery } from "metabase-enterprise/api";
 import { ChangeConfirmModal } from "metabase-enterprise/http-actions/components/ChangeConfirmModal";
 import { useHttpActionUsages } from "metabase-enterprise/http-actions/hooks/use-http-action-usages";
 import { getHttpActionIconName } from "metabase-enterprise/http-actions/utils";
@@ -62,17 +57,6 @@ export function MissingActionsSection({
 }: MissingActionsSectionProps) {
   const { data: providers = NO_PROVIDERS } = useListActionProvidersQuery();
   const [modal, setModal] = useState<ActionModal>();
-  const dispatch = useDispatch();
-
-  const refreshWarnings = () => {
-    dispatch(EnterpriseApi.util.invalidateTags([idTag("data-app", app.slug)]));
-  };
-
-  const closePermissions = () => {
-    setModal(undefined);
-    refreshWarnings();
-  };
-
   return (
     <Stack role="region" aria-label={t`Missing actions`}>
       <Group gap="sm" wrap="nowrap">
@@ -104,7 +88,6 @@ export function MissingActionsSection({
           group={group}
           action={modal.action}
           folder={modal.folder}
-          onGranted={refreshWarnings}
           onClose={() => setModal(undefined)}
         />
       )}
@@ -117,7 +100,7 @@ export function MissingActionsSection({
                 : String(modal.action.collection.id),
           }}
           namespace="data-actions"
-          onClose={closePermissions}
+          onClose={() => setModal(undefined)}
         />
       )}
     </Stack>
@@ -197,7 +180,6 @@ type GrantAccessModalProps = {
   group: DataAppGroup;
   action: DataAppMissingAction;
   folder: Folder;
-  onGranted: () => void;
   onClose: () => void;
 };
 
@@ -206,7 +188,6 @@ function GrantAccessModal({
   group,
   action,
   folder,
-  onGranted,
   onClose,
 }: GrantAccessModalProps) {
   const { usages } = useHttpActionUsages();
@@ -239,7 +220,6 @@ function GrantAccessModal({
       confirmButtonText={t`Grant access`}
       successMessage={t`${groupName} can run ${action.name}`}
       onConfirm={grantAccess}
-      onSuccess={onGranted}
       onClose={onClose}
     />
   );

@@ -234,7 +234,7 @@ describe("MissingActionsSection", () => {
     await waitForWarningReads(2);
   });
 
-  it("opens the folder's permissions in place, and reads the warnings again when it closes", async () => {
+  it("opens the folder's permissions in place, and reads the warnings again once they are saved", async () => {
     setup({
       actions: [createMockDataAppMissingAction({ other_action_count: 2 })],
     });
@@ -252,9 +252,12 @@ describe("MissingActionsSection", () => {
       }),
     ).toBeInTheDocument();
 
+    const financeRow = within(dialog).getByRole("row", { name: /Finance/ });
+    await userEvent.click(within(financeRow).getByTestId("permissions-select"));
     await userEvent.click(
-      within(dialog).getByRole("button", { name: "Cancel" }),
+      within(screen.getByRole("listbox")).getByText("View"),
     );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),

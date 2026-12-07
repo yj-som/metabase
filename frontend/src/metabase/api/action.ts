@@ -105,15 +105,26 @@ export const actionApi = Api.injectEndpoints({
         { id, ...patch },
         { dispatch, queryFulfilled },
       ) => {
-        const patchResult = dispatch(
-          actionApi.util.updateQueryData("getAction", { id }, (draft) => {
-            Object.assign(draft, patch);
-          }),
-        );
+        const patchResults = [
+          dispatch(
+            actionApi.util.updateQueryData("getAction", { id }, (draft) => {
+              Object.assign(draft, patch);
+            }),
+          ),
+          dispatch(
+            actionApi.util.updateQueryData(
+              "getDataStudioAction",
+              { id },
+              (draft) => {
+                Object.assign(draft, patch);
+              },
+            ),
+          ),
+        ];
         try {
           await queryFulfilled;
         } catch {
-          patchResult.undo();
+          patchResults.forEach((patchResult) => patchResult.undo());
         }
       },
     }),

@@ -10,7 +10,7 @@ import type {
 } from "metabase-types/api";
 
 import { EnterpriseApi } from "./api";
-import { idTag, invalidateTags, listTag } from "./tags";
+import { idTag, invalidateTags, listTag, tag } from "./tags";
 
 // Repo status is a single resource; tag it so it and the app list both refresh
 // when a sync changes things.
@@ -54,7 +54,12 @@ export const dataAppApi = EnterpriseApi.injectEndpoints({
         method: "GET",
         url: `/api/ee/apps/${encodeURIComponent(slug)}/group-permission-warnings`,
       }),
-      providesTags: (_, __, slug) => [idTag("data-app", slug)],
+      // who can run an action also changes with its folder's permissions and with the action itself
+      providesTags: (_, __, slug) => [
+        idTag("data-app", slug),
+        tag("collection-permissions"),
+        listTag("action"),
+      ],
     }),
     getDataAppGroups: builder.query<DataAppGroup[], string>({
       query: (slug) => ({
