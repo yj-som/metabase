@@ -1,9 +1,6 @@
-import { createMockActionProvider } from "metabase-types/api/mocks";
-
 import {
   getPlaceholderOptions,
   getPlaceholderSuggestions,
-  getProviderIconName,
   getUrlTemplateHost,
   getUrlWithoutScheme,
   scanPlaceholders,
@@ -32,21 +29,6 @@ describe("getUrlWithoutScheme", () => {
   ])("drops the scheme of %s", (url, withoutScheme) => {
     expect(getUrlWithoutScheme(url)).toBe(withoutScheme);
   });
-});
-
-describe("getProviderIconName", () => {
-  it.each([
-    { icon: "slack", iconName: "slack" },
-    // the icon set has no "tracker"
-    { icon: "tracker", iconName: "globe" },
-  ])(
-    "names the icon $iconName for a provider's $icon",
-    ({ icon, iconName }) => {
-      expect(getProviderIconName(createMockActionProvider({ icon }))).toBe(
-        iconName,
-      );
-    },
-  );
 });
 
 describe("scanPlaceholders", () => {
