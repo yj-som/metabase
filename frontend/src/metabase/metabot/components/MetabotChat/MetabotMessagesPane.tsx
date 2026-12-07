@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 
+import { useSetting } from "metabase/settings";
 import { Box } from "metabase/ui";
 
 import type { MetabotAgentId } from "../../state";
@@ -19,7 +20,6 @@ type MetabotMessagesPaneProps = Pick<
   | "debug"
   | "size"
   | "chartsAsLinks"
-  | "supportsReasoning"
   | "onRetryMessage"
   | "onContinueMessage"
   | "onRefreshConversation"
@@ -40,7 +40,8 @@ type MetabotMessagesPaneProps = Pick<
 /**
  * The scrolling list of the messages of a Metabot conversation. It scrolls
  * each new user message to the top, and keeps the space below the latest turn
- * free for the reply.
+ * free for the reply. It shows the reasoning of the model only when the AI
+ * provider supports it (`llm-metabot-supports-reasoning?`).
  */
 export function MetabotMessagesPane({
   className,
@@ -53,6 +54,8 @@ export function MetabotMessagesPane({
     hasMessages,
     conversationId,
   );
+  const supportsReasoning =
+    useSetting("llm-metabot-supports-reasoning?") ?? true;
 
   return (
     <Box
@@ -68,7 +71,7 @@ export function MetabotMessagesPane({
           className={Styles.messages}
           data-testid="metabot-chat-inner-messages"
         >
-          <Messages {...messagesProps} />
+          <Messages {...messagesProps} supportsReasoning={supportsReasoning} />
           {/* filler - height gets set via ref mutation */}
           <div ref={fillerRef} data-testid="metabot-message-filler" />
         </Box>

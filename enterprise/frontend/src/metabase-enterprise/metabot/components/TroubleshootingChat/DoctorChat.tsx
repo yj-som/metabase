@@ -1,8 +1,10 @@
 import { useDisclosure } from "@mantine/hooks";
+import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { AIProviderConfigurationModal } from "metabase/metabot/components/AIProviderConfigurationModal";
 import { AIProviderConfigurationNotice } from "metabase/metabot/components/AIProviderConfigurationNotice";
+import { MetabotChatComposer } from "metabase/metabot/components/MetabotChat/MetabotChatComposer";
 import { MetabotChatEditor } from "metabase/metabot/components/MetabotChat/MetabotChatEditor";
 import { MetabotConversationHistory } from "metabase/metabot/components/MetabotChat/MetabotConversationHistory";
 import { MetabotMessagesPane } from "metabase/metabot/components/MetabotChat/MetabotMessagesPane";
@@ -48,6 +50,8 @@ export function DoctorChat() {
     continueResponse,
     isDoingScience,
     debugMode,
+    longChatNotice,
+    isContextWindowFull,
     submitInput,
     cancelRequest,
     refreshConversation,
@@ -98,37 +102,53 @@ export function DoctorChat() {
             onRefreshConversation={refreshConversation}
           />
         )}
-        <Flex
-          bd="1px solid border-neutral"
-          bdrs="sm"
-          pr="0.75rem"
-          className={S.inputContainer}
-        >
-          {isConfigured ? (
-            <MetabotChatEditor
-              ref={promptInputRef}
-              value={prompt}
-              onChange={setPrompt}
-              onSubmit={() => submitInput(prompt, REQUEST_OPTIONS)}
-              onStop={cancelRequest}
-              isResponding={isDoingScience}
-              placeholder={t`Describe the problem that you see on this instance`}
-              suggestionConfig={{ suggestionModels: SUGGESTION_MODELS }}
-            />
-          ) : (
+        {isConfigured ? (
+          <MetabotChatComposer
+            longChatNotice={longChatNotice}
+            isContextWindowFull={isContextWindowFull}
+            onNewChat={createNewConversation}
+          >
+            <InputBox>
+              <MetabotChatEditor
+                ref={promptInputRef}
+                value={prompt}
+                onChange={setPrompt}
+                onSubmit={() => submitInput(prompt, REQUEST_OPTIONS)}
+                onStop={cancelRequest}
+                isResponding={isDoingScience}
+                placeholder={t`Describe the problem that you see on this instance`}
+                suggestionConfig={{ suggestionModels: SUGGESTION_MODELS }}
+              />
+            </InputBox>
+          </MetabotChatComposer>
+        ) : (
+          <InputBox>
             <AIProviderConfigurationNotice
               p="0.75rem"
               featureName={metabotName}
               inline
               onConfigureAi={openAiProviderModal}
             />
-          )}
-        </Flex>
+          </InputBox>
+        )}
       </Stack>
       <AIProviderConfigurationModal
         opened={isAiProviderModalOpen}
         onClose={closeAiProviderModal}
       />
     </SettingsSection>
+  );
+}
+
+function InputBox({ children }: { children: ReactNode }) {
+  return (
+    <Flex
+      bd="1px solid border-neutral"
+      bdrs="sm"
+      pr="0.75rem"
+      className={S.inputContainer}
+    >
+      {children}
+    </Flex>
   );
 }

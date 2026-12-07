@@ -6,7 +6,6 @@ import { t } from "ttag";
 import EmptyDashboardBot from "assets/img/dashboard-empty.svg?component";
 import { AIProviderConfigurationModal } from "metabase/metabot/components/AIProviderConfigurationModal";
 import { AIProviderConfigurationNotice } from "metabase/metabot/components/AIProviderConfigurationNotice";
-import { MetabotLongChatNotice } from "metabase/metabot/components/MetabotChat/MetabotLongChatNotice";
 import { useSetting } from "metabase/settings";
 import {
   Box,
@@ -28,6 +27,7 @@ import type { MetabotAgentId } from "../../state";
 import type { MetabotChatConfig } from "../Metabot";
 
 import Styles from "./MetabotChat.module.css";
+import { MetabotChatComposer } from "./MetabotChatComposer";
 import { MetabotChatEditor } from "./MetabotChatEditor";
 import { MetabotContextUsageRing } from "./MetabotContextUsageRing";
 import { MetabotMessagesPane } from "./MetabotMessagesPane";
@@ -71,8 +71,6 @@ export const MetabotChat = ({
   const metabotName = useSetting("metabot-name");
   const { isConfigured } = useUserMetabotPermissions();
   const showIllustrations = useSetting("metabot-show-illustrations");
-  const supportsReasoning =
-    useSetting("llm-metabot-supports-reasoning?") ?? true;
 
   const hasMessages = metabot.messages.length > 0;
 
@@ -133,7 +131,6 @@ export const MetabotChat = ({
           agentId={agentId}
           size={size}
           chartsAsLinks={!isFullPageMetabot}
-          supportsReasoning={supportsReasoning}
           onRetryMessage={metabot.retryMessage}
           onContinueMessage={metabot.continueResponse}
           onRefreshConversation={metabot.refreshConversation}
@@ -208,13 +205,11 @@ export const MetabotChat = ({
       {isConfigured && (
         <Box className={Styles.footerContainer}>
           <Box className={Styles.textInputContainer}>
-            {metabot.longChatNotice && onNewConversation && (
-              <MetabotLongChatNotice
-                variant={metabot.longChatNotice}
-                onNewChat={onNewConversation}
-              />
-            )}
-            {!metabot.isContextWindowFull && (
+            <MetabotChatComposer
+              longChatNotice={metabot.longChatNotice}
+              isContextWindowFull={metabot.isContextWindowFull}
+              onNewChat={onNewConversation}
+            >
               <Paper
                 className={cx(
                   Styles.inputContainer,
@@ -234,7 +229,7 @@ export const MetabotChat = ({
                   }}
                 />
               </Paper>
-            )}
+            </MetabotChatComposer>
           </Box>
           <Box className={Styles.footerRow}>
             <Text fz="sm" c="text-secondary" ta="center">

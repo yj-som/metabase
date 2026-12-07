@@ -8,7 +8,7 @@ import {
   setupLlmProvidersEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
-import { screen } from "__support__/ui";
+import { screen, within } from "__support__/ui";
 import { useMetabotPrompt } from "metabase/metabot";
 import { METABOT_ERR_MSG } from "metabase/metabot/constants";
 import {
@@ -149,6 +149,37 @@ describe("TroubleshootingChat", () => {
       await screen.findByText(METABOT_ERR_MSG.outOfSync),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Refresh" })).toBeInTheDocument();
+  });
+
+  it("replaces the editor with a new chat action when the context window is full", async () => {
+    mockAgentEndpoint({
+      events: [
+        {
+          type: "error",
+          errorText:
+            "This conversation has reached its maximum length and can't continue. Please start a new chat.",
+        },
+        {
+          type: "finish",
+          finishReason: "error",
+          messageMetadata: { errorCode: "ai_provider_context_full" },
+        },
+      ],
+    });
+    setup();
+
+    await enterChatMessage("Why does sync fail?");
+
+    const notice = await screen.findByTestId("metabot-long-chat-notice");
+    expect(screen.queryByTestId("metabot-chat-input")).not.toBeInTheDocument();
+
+    await userEvent.click(
+      within(notice).getByTestId("metabot-long-chat-new-chat"),
+    );
+    expect(await screen.findByTestId("metabot-chat-input")).toBeInTheDocument();
+    expect(
+      screen.queryByTestId("metabot-long-chat-notice"),
+    ).not.toBeInTheDocument();
   });
 
   it("shows the editor when the Metabot permissions request fails", async () => {
