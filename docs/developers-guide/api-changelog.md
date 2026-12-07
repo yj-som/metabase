@@ -33,9 +33,10 @@ summary: Breaking changes to the Metabase API, listed by release.
     `GET /api/collection/:id/items` for a `data-actions` collection or its root. A data app never reads them:
     `GET /api/action/:id` answers `403`.
   - `POST /api/action/:id/execute` runs an HTTP action only for a data app that lists it in its `allowed_actions`,
-    called by a user who can open the app, or for a data app's dev preview that a superuser's API key authenticates
-    and that names the action by its entity id, with no list. It answers `403` with the `error-code` `not-allowed`
-    otherwise. Success is a `200` whose body holds only the result fields the action declares. An error's body is
+    called by a user who can open the app and one of whose groups can read the action's `data-actions` collection,
+    or its root for an action at the root, or for a data app's dev preview that a superuser's API key authenticates
+    and that names the action by its entity id, with no list. It answers `403` with the `error-code` `no-access`
+    to a user whose groups can't read that collection, and `403` with `not-allowed` otherwise. Success is a `200` whose body holds only the result fields the action declares. An error's body is
     `{message, error-code, upstream-status?, errors?}`. The codes are `action-missing` (`404`) for an action the app
     lists, or the dev preview names, that is archived, no longer exists or has no HTTP type,
     `invalid-parameters` (`400`, with `errors` by parameter), `not-configured` and `host-not-allowed` (`400`),
@@ -77,12 +78,17 @@ summary: Breaking changes to the Metabase API, listed by release.
   - `GET /api/ee/apps/generate/schema` takes `action-ids`, the entity ids of the HTTP actions to type, and answers
     `schemaVersion: 4`, with `httpActions`: each action's `entityId`, `name`, `parameters` and `result`. An id that
     names no HTTP action that isn't archived is skipped.
-  - A data app whose `allowed_actions` names an action that doesn't exist, is archived, or isn't an HTTP action no
-    longer opens. `GET /api/ee/apps/:slug` answers other users with `409` and the `error-code`
-    `data-app-action-missing`, and `GET /api/ee/apps/:slug/bundle` answers everyone that way, also for a matching
-    `If-None-Match`; for superusers its body also has `missing-action-ids`. Superusers still read the app: the data
-    apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have `missing_actions` for
-    them, those of the entity ids in `allowed_actions` that name no live HTTP action, sorted.
+  - `GET /api/ee/apps/:slug/bundle` answers with the header `X-Metabase-Data-App-Runnable-Actions`, a JSON array
+    of the entity ids of the HTTP actions in the app's `allowed_actions` that the user can run, sorted, and
+    `Cache-Control: private, no-cache`, on a `200` and on a `304` alike. A data app whose `allowed_actions` names
+    an action that doesn't exist, is archived, or isn't an HTTP action still opens, and that id is in no user's list.
+    The data apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have
+    `missing_actions` for superusers, those of the entity ids in `allowed_actions` that name no live HTTP action,
+    sorted.
+  - Each group of `GET /api/ee/apps/:slug/group-permission-warnings` has `missing_actions` next to
+    `missing_tables`: the live HTTP actions the app lists that neither the group nor All Users (All tenant users for
+    a tenant group) can run, each `{id, entity_id, name, type, collection, other_action_count}`, with `template`
+    for an `http_action_provider`. A group with missing actions and no missing tables is now listed.
 
 ## Metabase 0.66.0
 
