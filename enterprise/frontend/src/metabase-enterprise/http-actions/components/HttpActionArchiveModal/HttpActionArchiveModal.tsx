@@ -80,7 +80,7 @@ function getConfirmationCopy(change: HttpActionArchiveChange, name: string) {
     .with("archive", () => ({
       title: t`Archive ${name}?`,
       message: t`Apps can't run it while it's archived.`,
-      appsMessage: t`These apps list it and will stop opening:`,
+      appsMessage: t`These apps list it. Their viewers can't run it until it's restored:`,
       success: t`${name} archived`,
     }))
     .with("restore", () => ({
@@ -92,7 +92,7 @@ function getConfirmationCopy(change: HttpActionArchiveChange, name: string) {
     .with("delete", () => ({
       title: t`Delete ${name} permanently?`,
       message: t`This can't be undone.`,
-      appsMessage: t`These apps list it and won't open until it's removed from their allowed actions:`,
+      appsMessage: t`These apps list it. Their viewers won't be able to run it:`,
       success: t`${name} deleted`,
     }))
     .exhaustive();

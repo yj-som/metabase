@@ -1274,7 +1274,7 @@ describe("HttpActionPage", () => {
   });
 
   describe("archive", () => {
-    it("archives from the header menu after a confirmation that lists the apps that will stop opening and says unsaved changes will be lost, without asking to leave", async () => {
+    it("archives from the header menu after a confirmation that lists the apps whose viewers can't run it and says unsaved changes will be lost, without asking to leave", async () => {
       const { router } = setup();
 
       await replaceText(
@@ -1288,7 +1288,9 @@ describe("HttpActionPage", () => {
 
       const dialog = await screen.findByRole("dialog");
       expect(
-        within(dialog).getByText("These apps list it and will stop opening:"),
+        within(dialog).getByText(
+          "These apps list it. Their viewers can't run it until it's restored:",
+        ),
       ).toBeInTheDocument();
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
       expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
@@ -1328,6 +1330,41 @@ describe("HttpActionPage", () => {
 
       await waitFor(() =>
         expect(getRouteRequestBodies(PUT_ROUTE)).toEqual([{ archived: false }]),
+      );
+    });
+
+    it("deletes an archived action after a confirmation that lists the apps whose viewers won't be able to run it", async () => {
+      setup({
+        action: createMockHttpRequestAction({
+          ...REQUEST_DISCOUNT,
+          archived: true,
+          can_write: true,
+        }),
+      });
+
+      await userEvent.click(
+        await screen.findByRole("button", { name: "Delete permanently" }),
+      );
+
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText(
+          "These apps list it. Their viewers won't be able to run it:",
+        ),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText("Sales")).toBeInTheDocument();
+
+      await clickButton(dialog, "Delete permanently");
+
+      await waitFor(() =>
+        expect(
+          fetchMock.callHistory.called(
+            `path:/api/action/${REQUEST_DISCOUNT.id}`,
+            {
+              method: "DELETE",
+            },
+          ),
+        ).toBe(true),
       );
     });
 
