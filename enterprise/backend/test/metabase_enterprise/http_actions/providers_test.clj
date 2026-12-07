@@ -6,7 +6,7 @@
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
    [metabase-enterprise.http-actions.providers :as providers]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu]
-   [metabase-enterprise.http-request.core :as http-request]
+   [metabase-enterprise.http-request.send :as http-request.send]
    [metabase.test :as mt]))
 
 (set! *warn-on-reflection* true)
@@ -104,7 +104,7 @@
             :when                                 default
             {:keys [allowed_hosts] :as secret}    secrets]
       (testing [provider-id slot (:slot secret)]
-        (is (http-request/allowed-origin? (http-request/origin default) allowed_hosts))))))
+        (is (http-request.send/allowed-origin? (http-request.send/origin default) allowed_hosts))))))
 
 (defn- do-with-template-action!
   "Calls `f` with a function of an expected status and parameters that runs, as Rasta in a data app, a saved action of

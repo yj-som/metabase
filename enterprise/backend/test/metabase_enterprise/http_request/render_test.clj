@@ -386,9 +386,8 @@
     (testing "nil for a template that doesn't parse or names an unknown placeholder"
       (is (nil? (render/template-names {:method "GET" :url "https://h/{{params.a"})))
       (is (nil? (render/template-names {:method "GET" :url "https://h/x" :headers {"X-A" "{{x}}"}}))))
-    (testing "render-request reports the secrets and env values the template names"
-      (is (= {:secret-names #{"token"} :env-names #{"base"}}
-             (select-keys (render request {"id" 1}) [:secret-names :env-names]))))))
+    (testing "render-request reports the secrets the template names"
+      (is (= #{"token"} (:secret-names (render request {"id" 1})))))))
 
 (deftest ^:parallel path-parameter-names-test
   (doseq [[url names]

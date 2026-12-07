@@ -127,7 +127,7 @@
   [response-spec {:keys [status truncated?] :as response} secret-values]
   (when truncated?
     (throw (send/error 502 "upstream-response-too-large"
-                       (clean-message (tru "The request failed with status {0}" status) secret-values)
+                       (tru "The request failed with status {0}" status)
                        :upstream-status status)))
   (let [{success-status :success_status error-message :error_message conditions :failure_when :keys [result]}
         response-spec
@@ -148,8 +148,7 @@
         (cond
           (empty? result)      {:result {}}
           (= ::not-json body)  (throw (send/error 502 "upstream-invalid-response"
-                                                  (clean-message (tru "The request failed with status {0}" status)
-                                                                 secret-values)
+                                                  (tru "The request failed with status {0}" status)
                                                   :upstream-status status))
           :else                {:result (project result body secret-values)}))
       (let [message (clean-message (upstream-message response error-message body
