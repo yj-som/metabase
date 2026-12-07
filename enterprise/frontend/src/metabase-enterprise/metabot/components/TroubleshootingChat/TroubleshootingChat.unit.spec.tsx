@@ -172,8 +172,9 @@ describe("TroubleshootingChat", () => {
   });
 
   it("shows the editor when the Metabot permissions request fails", async () => {
-    // The first route that matches answers, so this one wins over the route
-    // that `setup` adds.
+    // The chat must not depend on this request: an editor gated on the Metabot
+    // permissions (`canUseMetabot`) would stay hidden. The first route that
+    // matches answers, so this one wins over the route that `setup` adds.
     fetchMock.get("path:/api/metabot/permissions/user-permissions", 500);
     setup();
 
@@ -193,7 +194,9 @@ describe("TroubleshootingChat", () => {
     expect(
       await screen.findByText("No past conversations"),
     ).toBeInTheDocument();
-    const [call] = fetchMock.callHistory.calls("metabot-conversations-list");
+    const calls = fetchMock.callHistory.calls("metabot-conversations-list");
+    expect(calls).toHaveLength(1);
+    const [call] = calls;
     expect(new URL(call.url).searchParams.get("profile_id")).toBe("doctor");
   });
 
@@ -227,7 +230,7 @@ describe("TroubleshootingChat", () => {
     });
   });
 
-  it("is hidden when Metabot or the AI features are turned off", () => {
+  it("is hidden when Metabot is turned off", () => {
     setup({ isMetabotEnabled: false });
 
     expect(
