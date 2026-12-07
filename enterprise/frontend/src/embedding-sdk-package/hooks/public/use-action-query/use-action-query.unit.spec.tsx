@@ -152,6 +152,29 @@ describe("useActionQuery", () => {
     expect(getReadEntries(store)).toHaveLength(0);
   });
 
+  it("stops reading once a read answers no-access", async () => {
+    setup(<ProjectsReader />, {
+      responses: [
+        {
+          status: 403,
+          body: {
+            message: "You don't have access to this action.",
+            "error-code": "no-access",
+          },
+        },
+      ],
+    });
+
+    await waitFor(() =>
+      expect(getReader().getByTestId("can-execute")).toHaveTextContent("false"),
+    );
+    expect(getReader().getByTestId("error")).toHaveTextContent("null");
+
+    await userEvent.click(getReader().getByRole("button", { name: "refetch" }));
+
+    expect(getRequestCount()).toBe(1);
+  });
+
   it("isn't loading when the viewer can't run the action", () => {
     setup(<ProjectsReader />, { responses: [PAGE], runnableActions: [] });
 

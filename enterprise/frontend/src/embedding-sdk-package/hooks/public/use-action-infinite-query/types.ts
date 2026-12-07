@@ -71,7 +71,8 @@ export type UseActionInfiniteQueryResult<
   /**
    * Whether the viewer can run the action in this app: the app lists it, and
    * one of the viewer's groups can read its collection. While it is `false`
-   * the hook reads nothing.
+   * the hook reads nothing. It turns `false` for every hook of the action when
+   * a read or a call fails with `errorCode` `"no-access"`.
    */
   canExecute: boolean;
 };

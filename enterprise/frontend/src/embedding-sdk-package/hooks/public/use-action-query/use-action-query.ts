@@ -68,7 +68,9 @@ export function useHttpActionRead<TParams extends HttpActionReadTarget, TData>(
     },
   } = useMetabaseProviderPropsStore();
   const loginStatus = useLazySelector(getEmbeddingSdkBundle()?.getLoginStatus);
-  const { canExecute } = useCanExecuteAction(target.definition.entityId);
+  const { canExecute, markDenied } = useCanExecuteAction(
+    target.definition.entityId,
+  );
   const isReady = enabled && canExecute && loginStatus?.status === "success";
   const reader = useMemo(
     () =>
@@ -130,6 +132,12 @@ export function useHttpActionRead<TParams extends HttpActionReadTarget, TData>(
     }
     return readError === undefined ? null : toActionExecuteError(readError);
   }, [hookName, isReady, reader, readError]);
+
+  useEffect(() => {
+    if (error?.data.errorCode === "no-access") {
+      markDenied();
+    }
+  }, [error, markDenied]);
 
   return {
     data: canExecute ? (snapshot?.data ?? null) : null,
