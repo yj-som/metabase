@@ -64,7 +64,7 @@ export function DoctorChat() {
   return (
     <SettingsSection
       title={t`Troubleshoot with ${metabotName}`}
-      description={t`${metabotName} reads the status of this instance with read-only tools to find the cause of a problem, and changes nothing. What you type and what it reads go to the AI provider of this instance.`}
+      description={t`${metabotName} looks at this instance to help find the cause of a problem, without changing your settings or content. Your messages and what it reads, including some of your data, go to your AI provider.`}
     >
       <Stack gap="md">
         {isConfigured && (

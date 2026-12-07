@@ -85,10 +85,8 @@ describe("TroubleshootingChat", () => {
     expect(
       await screen.findByRole("heading", { name: `Troubleshoot with Doc` }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/reads the status of this instance/),
-    ).toHaveTextContent(
-      "Doc reads the status of this instance with read-only tools to find the cause of a problem, and changes nothing. What you type and what it reads go to the AI provider of this instance.",
+    expect(screen.getByText(/looks at this instance/)).toHaveTextContent(
+      "Doc looks at this instance and its databases to help find the cause of a problem, without changing your settings or content. Your messages and what it reads, including some of your data, go to your AI provider.",
     );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });

@@ -8,9 +8,11 @@ import {
 import { TroubleshootingChat } from "./components/TroubleshootingChat";
 
 export function initializePlugin() {
-  // The backend registers the `doctor` profile in every EE build, with or
-  // without a token.
-  PLUGIN_METABOT_DOCTOR.TroubleshootingChat = TroubleshootingChat;
+  // Without this token feature, the backend refuses each turn of the `doctor`
+  // profile.
+  if (hasPremiumFeature("metabot-doctor")) {
+    PLUGIN_METABOT_DOCTOR.TroubleshootingChat = TroubleshootingChat;
+  }
 
   if (
     hasPremiumFeature("offer-metabase-ai-managed") ||

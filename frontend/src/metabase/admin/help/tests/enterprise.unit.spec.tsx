@@ -28,6 +28,10 @@ const PRO_CLOUD_FEATURES: Partial<TokenFeatures> = {
   audit_app: true,
 };
 
+const DOCTOR_FEATURES: Partial<TokenFeatures> = {
+  "metabot-doctor": true,
+};
+
 const PRO_SELF_HOSTED_FEATURES: Partial<TokenFeatures> = {
   sandboxes: true,
   whitelabel: true,
@@ -66,16 +70,28 @@ describe("Help (EE)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows the troubleshooting chat without a token", async () => {
-    setup({ isPaidPlan: false });
+  it("shows the troubleshooting chat with the `metabot-doctor` feature", async () => {
+    setup({ tokenFeatures: DOCTOR_FEATURES });
 
     expect(
       await screen.findByRole("heading", { name: "Troubleshoot with Metabot" }),
     ).toBeInTheDocument();
   });
 
+  it("does not show the troubleshooting chat without the `metabot-doctor` feature", async () => {
+    setup({ tokenFeatures: PRO_CLOUD_FEATURES });
+
+    expect(
+      await screen.findByRole("heading", { name: "Diagnostic info" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: /Troubleshoot with/ }),
+    ).not.toBeInTheDocument();
+  });
+
   it("does not show the troubleshooting chat to a non-admin with the Monitoring permission", async () => {
     setup({
+      tokenFeatures: DOCTOR_FEATURES,
       currentUser: createMockUser({
         is_superuser: false,
         permissions: { can_access_monitoring: true },
