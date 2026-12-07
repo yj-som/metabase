@@ -179,7 +179,7 @@ describe("ActionListPage", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("offers HTTP request and From a template… after the query items with the feature", async () => {
+  it("offers Blank request and From a template… after the query items with the feature", async () => {
     setup({ hasDataAppsFeature: true });
 
     await userEvent.click(await screen.findByRole("button", { name: /New/ }));
@@ -192,12 +192,12 @@ describe("ActionListPage", () => {
     ).toEqual([
       "Table",
       "SQL query",
-      "HTTP request",
+      "Blank request",
       "From a template…",
       "Collection",
     ]);
     expect(
-      within(menu).getByRole("menuitem", { name: /HTTP request/ }),
+      within(menu).getByRole("menuitem", { name: /Blank request/ }),
     ).toHaveAttribute("href", "/data-studio/actions/new/http");
   });
 
@@ -225,7 +225,7 @@ describe("ActionListPage", () => {
     await userEvent.click(await screen.findByRole("button", { name: /New/ }));
 
     expect(
-      screen.queryByRole("menuitem", { name: /HTTP request/ }),
+      screen.queryByRole("menuitem", { name: /Blank request/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("menuitem", { name: /From a template/ }),
@@ -236,7 +236,7 @@ describe("ActionListPage", () => {
     { hasDataAppsFeature: false, items: ["Collection"] },
     {
       hasDataAppsFeature: true,
-      items: ["HTTP request", "From a template…", "Collection"],
+      items: ["Blank request", "From a template…", "Collection"],
     },
   ])(
     "offers $items without an actions-enabled database when the feature is $hasDataAppsFeature",

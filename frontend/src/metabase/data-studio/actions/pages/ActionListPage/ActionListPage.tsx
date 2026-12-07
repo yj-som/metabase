@@ -156,7 +156,7 @@ function ActionsCreateMenu({ canCreateQueryActions }: ActionsCreateMenuProps) {
           <Button leftSection={<Icon name="add" />}>{t`New`}</Button>
         </Menu.Target>
         <Menu.Dropdown>
-          {hasActionItems && (
+          {canCreateQueryActions && (
             <Menu.Label>{t`Create your action with…`}</Menu.Label>
           )}
           {canCreateQueryActions && (

@@ -9,7 +9,7 @@ import * as Urls from "metabase/urls";
 import { TemplatePickerModal } from "../../components/TemplatePickerModal";
 import { HTTP_ACTION_ICON_NAMES } from "../../utils";
 
-/** The Data actions New menu's HTTP request and From a template… items, and the template picker the latter opens. */
+/** The Data actions New menu's HTTP action group, and the template picker its From a template… item opens. */
 export function useHttpActionCreateMenu(): {
   menuItems: ReactNode;
   modal: ReactNode;
@@ -20,6 +20,7 @@ export function useHttpActionCreateMenu(): {
   return {
     menuItems: (
       <>
+        <Menu.Label>{t`HTTP action`}</Menu.Label>
         <Menu.Item
           component={ForwardRefLink}
           to={Urls.newDataStudioHttpAction()}
@@ -27,7 +28,7 @@ export function useHttpActionCreateMenu(): {
             <FixedSizeIcon name={HTTP_ACTION_ICON_NAMES.http_action} />
           }
         >
-          {t`HTTP request`}
+          {t`Blank request`}
         </Menu.Item>
         <Menu.Item
           leftSection={
