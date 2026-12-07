@@ -102,22 +102,21 @@ describe("scenarios > data studio > HTTP actions", () => {
 
     cy.log("make the body's placeholder a list of integers with a default");
     cy.findByRole("tab", { name: "Parameters" }).click();
-    cy.findByRole("list", { name: "Parameters" }).within(() => {
-      cy.findByRole("listitem", { name: "deal_id" }).should("be.visible");
-      cy.findByRole("listitem", { name: "contact_ids" }).click();
-    });
-    cy.findByTestId("http-parameter-details").findByLabelText("Type").click();
+    cy.findByRole("region", { name: "Deal Id" }).should("be.visible");
+    cy.findByRole("region", { name: "Contact Ids" })
+      .findByLabelText("Type")
+      .click();
     pickOption("List");
-    cy.findByTestId("http-parameter-details")
+    cy.findByRole("region", { name: "Contact Ids" })
       .findByLabelText("Item type")
       .click();
     pickOption("Integer");
-    cy.findByTestId("http-parameter-details")
+    cy.findByRole("region", { name: "Contact Ids" })
       .findByLabelText("Default")
       .type("7{enter}");
-    cy.findByRole("listitem", { name: "contact_ids" }).should(
+    cy.findByRole("region", { name: "Contact Ids" }).should(
       "contain",
-      "List",
+      "List of Integer",
     );
 
     cy.log("give the app one field of the response");

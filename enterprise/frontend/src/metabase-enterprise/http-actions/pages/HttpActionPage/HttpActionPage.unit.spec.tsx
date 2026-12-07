@@ -206,11 +206,10 @@ function getTextInputs() {
   return inputs;
 }
 
-async function openParameterDetails(slug: string) {
+/** Opens the Parameters tab, and returns the card of the parameter labeled `label`. */
+async function openParameterCard(label: string) {
   await userEvent.click(await screen.findByRole("tab", { name: "Parameters" }));
-  await userEvent.click(
-    within(screen.getByRole("listitem", { name: slug })).getByRole("button"),
-  );
+  return screen.getByRole("region", { name: label });
 }
 
 async function sendTest() {
@@ -611,10 +610,10 @@ describe("HttpActionPage", () => {
       });
       await userEvent.click(screen.getByRole("tab", { name: "Parameters" }));
       expect(
-        within(screen.getByRole("list", { name: "Parameters" }))
-          .getAllByRole("listitem")
-          .map((item) => item.getAttribute("aria-label")),
-      ).toEqual(["team_id"]);
+        within(screen.getByRole("region", { name: "Parameters" }))
+          .getAllByRole("region")
+          .map((card) => card.getAttribute("aria-label")),
+      ).toEqual(["Team Id"]);
       await userEvent.click(screen.getByRole("tab", { name: "Definition" }));
 
       const body = await screen.findByRole("region", { name: "Body" });
@@ -785,6 +784,57 @@ describe("HttpActionPage", () => {
   });
 
   describe("parameters", () => {
+    it("shows every parameter as a card with its fields without a click, and saves an edit of the second one's label", async () => {
+      setup();
+
+      await userEvent.click(
+        await screen.findByRole("tab", { name: "Parameters" }),
+      );
+      for (const name of ["Deal Id", "Legacy"]) {
+        const card = screen.getByRole("region", { name });
+        expect(within(card).getByLabelText("Label")).toBeInTheDocument();
+        expect(within(card).getByLabelText("Type")).toBeInTheDocument();
+        expect(
+          within(card).getByRole("switch", { name: /^Required/ }),
+        ).toBeInTheDocument();
+      }
+      await userEvent.type(
+        within(screen.getByRole("region", { name: "Legacy" })).getByLabelText(
+          "Label",
+        ),
+        "Old note",
+      );
+
+      expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
+        "http_action.parameters",
+        [
+          { slug: "deal_id", type: "integer", required: true },
+          { slug: "legacy", type: "string", name: "Old note" },
+        ],
+      );
+    });
+
+    it("shows an unused parameter's card as not used, with a Remove that drops it from the save, and neither on a used one's", async () => {
+      setup();
+
+      const unused = await openParameterCard("Legacy");
+      const used = screen.getByRole("region", { name: "Deal Id" });
+      expect(within(unused).getByText("Not used")).toBeInTheDocument();
+      expect(within(used).queryByText("Not used")).not.toBeInTheDocument();
+      expect(
+        within(used).queryByRole("button", { name: /Remove/ }),
+      ).not.toBeInTheDocument();
+      await clickButton(unused, /Remove/);
+
+      expect(
+        screen.queryByRole("region", { name: "Legacy" }),
+      ).not.toBeInTheDocument();
+      expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
+        "http_action.parameters",
+        [{ slug: "deal_id", type: "integer", required: true }],
+      );
+    });
+
     it("adds a parameter for each new placeholder and flags those no placeholder uses", async () => {
       setup();
 
@@ -794,16 +844,17 @@ describe("HttpActionPage", () => {
       );
       await userEvent.click(screen.getByRole("tab", { name: "Parameters" }));
 
-      const list = screen.getByRole("list", { name: "Parameters" });
-      const items = within(list).getAllByRole("listitem");
-      expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
-        "deal_id",
-        "legacy",
-        "note",
+      const cards = within(
+        screen.getByRole("region", { name: "Parameters" }),
+      ).getAllByRole("region");
+      expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+        "Deal Id",
+        "Legacy",
+        "Note",
       ]);
-      expect(within(items[1]).getByText("Not used")).toBeInTheDocument();
-      expect(within(items[0]).queryByText("Not used")).not.toBeInTheDocument();
-      expect(within(items[2]).queryByText("Not used")).not.toBeInTheDocument();
+      expect(within(cards[1]).getByText("Not used")).toBeInTheDocument();
+      expect(within(cards[0]).queryByText("Not used")).not.toBeInTheDocument();
+      expect(within(cards[2]).queryByText("Not used")).not.toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: {
@@ -816,7 +867,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("edits a parameter in its details, and needs a default for a hidden one", async () => {
+    it("edits a parameter in its card, and needs a default for a hidden one", async () => {
       setup({
         resolution: refuseParameters((parameter, key) =>
           parameter.hidden && parameter.default === undefined
@@ -825,15 +876,17 @@ describe("HttpActionPage", () => {
         ),
       });
 
-      await openParameterDetails("deal_id");
-      await userEvent.click(screen.getByRole("switch", { name: /^Hidden/ }));
+      const card = await openParameterCard("Deal Id");
+      await userEvent.click(
+        within(card).getByRole("switch", { name: /^Hidden/ }),
+      );
 
       expect(
-        await screen.findByText("A hidden parameter needs a default."),
+        await within(card).findByText("A hidden parameter needs a default."),
       ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 
-      await userEvent.type(screen.getByLabelText("Default"), "42");
+      await userEvent.type(within(card).getByLabelText("Default"), "42");
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
       );
@@ -856,7 +909,7 @@ describe("HttpActionPage", () => {
     it("asks for a number while a number field's text isn't one, without resolving the draft, puts back the stored one on Cancel, takes negative and decimal numbers, and saves a cleared one as none", async () => {
       setup({ action: WITH_INTEGER_DEFAULT });
 
-      await openParameterDetails("deal_id");
+      await openParameterCard("Deal Id");
       const getDefault = () => screen.getByLabelText("Default");
       const typeMinusOver = (input: HTMLElement) =>
         userEvent.type(input, "-", {
@@ -934,10 +987,10 @@ describe("HttpActionPage", () => {
             : {};
         }),
       });
-      const getDefault = () => screen.getByRole("textbox", { name: "Default" });
-
-      await openParameterDetails("legacy");
-      await pickOption("Type", "List");
+      const card = await openParameterCard("Legacy");
+      const getDefault = () =>
+        within(card).getByRole("textbox", { name: "Default" });
+      await pickOption("Type", "List", card);
       await userEvent.type(getDefault(), "Acme, Inc.{enter}");
       expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
         ["http_action", "parameters", "1"],
@@ -949,7 +1002,8 @@ describe("HttpActionPage", () => {
         },
       );
 
-      await pickOption("Item type", "Integer");
+      await pickOption("Item type", "Integer", card);
+      expect(within(card).getByText("List of Integer")).toBeInTheDocument();
       const maximumItems = screen.getByLabelText("Maximum items");
       expect(maximumItems).toHaveAttribute("placeholder", "100");
       await userEvent.type(maximumItems, "5");
@@ -988,18 +1042,18 @@ describe("HttpActionPage", () => {
         ),
       });
 
-      await openParameterDetails("legacy");
-      await pickOption("Type", "List");
-      await pickOption("Item type", "Enum");
+      const card = await openParameterCard("Legacy");
+      await pickOption("Type", "List", card);
+      await pickOption("Item type", "Enum", card);
 
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 
       await userEvent.type(
-        screen.getByRole("textbox", { name: "Values" }),
+        within(card).getByRole("textbox", { name: "Values" }),
         "gold{enter}",
       );
-      await pickOption("Default", "gold");
+      await pickOption("Default", "gold", card);
       await waitFor(() =>
         expect(screen.getByRole("button", { name: "Save" })).toBeEnabled(),
       );
@@ -1016,7 +1070,7 @@ describe("HttpActionPage", () => {
       expect(screen.queryByText(message)).not.toBeInTheDocument();
     });
 
-    it("lists in a parameter's details what a resolve refuses under one of its fields' keys, as one of an enum's values", async () => {
+    it("lists in a parameter's card what a resolve refuses under one of its fields' keys, as one of an enum's values", async () => {
       const message = "should be a string";
       setup({
         resolution: refuseParameters((parameter, key) =>
@@ -1024,14 +1078,10 @@ describe("HttpActionPage", () => {
         ),
       });
 
-      await openParameterDetails("legacy");
-      await pickOption("Type", "Enum");
+      const card = await openParameterCard("Legacy");
+      await pickOption("Type", "Enum", card);
 
-      expect(
-        await within(screen.getByTestId("http-parameter-details")).findByText(
-          message,
-        ),
-      ).toBeInTheDocument();
+      expect(await within(card).findByText(message)).toBeInTheDocument();
     });
 
     it("shows a stored empty-list default, and saves no default or an empty list as the checkbox and the typed items say", async () => {
@@ -1050,10 +1100,14 @@ describe("HttpActionPage", () => {
         }),
       });
 
-      await openParameterDetails("deal_ids");
-      const defaultInput = screen.getByRole("textbox", { name: "Default" });
+      const card = await openParameterCard("Deals");
+      const defaultInput = within(card).getByRole("textbox", {
+        name: "Default",
+      });
       const getEmptyList = () =>
-        screen.getByRole("checkbox", { name: "Default to an empty list" });
+        within(card).getByRole("checkbox", {
+          name: "Default to an empty list",
+        });
       expect(getEmptyList()).toBeChecked();
       expect(defaultInput).toHaveAttribute("placeholder", "Empty list");
 
@@ -1063,7 +1117,9 @@ describe("HttpActionPage", () => {
 
       await userEvent.type(defaultInput, "7{enter}");
       expect(
-        screen.queryByRole("checkbox", { name: "Default to an empty list" }),
+        within(card).queryByRole("checkbox", {
+          name: "Default to an empty list",
+        }),
       ).not.toBeInTheDocument();
       await userEvent.type(defaultInput, "{backspace}");
       expect(getEmptyList()).not.toBeChecked();
@@ -1569,8 +1625,7 @@ describe("HttpActionPage", () => {
         await screen.findByRole("textbox", { name: "Legacy" }),
         "abc",
       );
-      await openParameterDetails("legacy");
-      await pickOption("Type", "Integer");
+      await pickOption("Type", "Integer", await openParameterCard("Legacy"));
       await userEvent.click(screen.getByRole("tab", { name: "Test" }));
       await sendTest();
 
@@ -1799,6 +1854,12 @@ describe("HttpActionPage", () => {
         expect(
           screen.queryByRole("button", { name: "Action options" }),
         ).not.toBeInTheDocument();
+
+        await openParameterCard("Team Id");
+        getTextInputs().forEach((input) => expect(input).toBeDisabled());
+        screen
+          .getAllByRole("switch")
+          .forEach((input) => expect(input).toBeDisabled());
 
         await userEvent.click(screen.getByRole("tab", { name: "Response" }));
         getTextInputs().forEach((input) => expect(input).toBeDisabled());

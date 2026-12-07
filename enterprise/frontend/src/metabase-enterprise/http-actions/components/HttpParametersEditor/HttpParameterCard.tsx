@@ -26,7 +26,7 @@ import {
 } from "../HttpParameterInputs";
 
 import { ParameterCard } from "./ParameterCard";
-import { getParameterTypeOptions } from "./utils";
+import { getListItemTypeOptions, getParameterTypeOptions } from "./utils";
 
 /** The fields that show their own errors; the card lists the parameter's other errors below them. */
 const FIELDS_WITH_ERRORS = [
@@ -38,6 +38,12 @@ const FIELDS_WITH_ERRORS = [
   "min",
   "max",
   "max_length",
+  "items.values",
+  "items.min",
+  "items.max",
+  "items.max_length",
+  "min_items",
+  "max_items",
 ] as const;
 
 type FieldWithError = (typeof FIELDS_WITH_ERRORS)[number];
@@ -123,6 +129,30 @@ export function HttpParameterCard({
             onChange={(values) => update({ values })}
           />
         )}
+        {parameter.type === "list" && (
+          <Select
+            w={SHORT_INPUT_WIDTH}
+            inputWrapperOrder={INLINE_INPUT_WRAPPER_ORDER}
+            label={t`Item type`}
+            data={getListItemTypeOptions()}
+            value={parameter.items.type}
+            allowDeselect={false}
+            disabled={readOnly}
+            onChange={(type) => update({ items: { type } })}
+          />
+        )}
+        {parameter.type === "list" && parameter.items.type === "enum" && (
+          <TagsInput
+            w={SHORT_INPUT_WIDTH}
+            inputWrapperOrder={INLINE_INPUT_WRAPPER_ORDER}
+            label={t`Values`}
+            description={t`The values each item can have.`}
+            error={getFieldError("items.values")}
+            value={parameter.items.values}
+            disabled={readOnly}
+            onChange={(values) => update({ items: { values } })}
+          />
+        )}
       </Group>
       <Textarea
         label={t`Description`}
@@ -159,8 +189,18 @@ export function HttpParameterCard({
           error={getFieldError("default")}
           readOnly={readOnly}
           isInline
+          withEmptyListCheckbox={parameter.type === "list"}
           onChange={(value) => update({ default: value })}
         />
+        {parameter.type === "list" && (
+          <ParameterLimitInputs
+            type={parameter.items.type}
+            limits={getParameterLimits(parameter.items)}
+            errorKey={`${errorKey}.items`}
+            isInline
+            onChange={(items) => update({ items })}
+          />
+        )}
         <ParameterLimitInputs
           type={parameter.type}
           limits={getParameterLimits(parameter)}
