@@ -7,7 +7,6 @@ import _ from "underscore";
 
 import type {
   ActionExecutionResult,
-  BaseEntityId,
   CreateActionRequest,
   DataActionListItem,
   DataStudioAction,
@@ -29,8 +28,7 @@ import type {
 import type { GetPublicAction } from "metabase-types/api/actions";
 import { isObject } from "metabase-types/guards";
 
-import { Api, type baseQuery } from "./api";
-import { parseSeconds } from "./client/errors";
+import { Api } from "./api";
 import {
   idTag,
   invalidateTags,
@@ -38,51 +36,15 @@ import {
   provideActionListTags,
   provideActionTags,
 } from "./tags";
-import { runRtkEndpoint } from "./utils";
 
 /* eslint-disable metabase/no-literal-metabase-strings -- HTTP header names */
 const RESULT_AGE_HEADER = "X-Metabase-Result-Age";
 const RESULT_TTL_HEADER = "X-Metabase-Result-TTL";
 /* eslint-enable metabase/no-literal-metabase-strings */
 
-type RunActionRequest = {
-  id: WritebackActionId | BaseEntityId;
-  body: Record<string, unknown>;
-};
-
-/** Runs an action on the raw response, so that `toData` gets a success's headers. */
-async function runAction<TData>(
-  runBaseQuery: (
-    args: Parameters<typeof baseQuery>[0],
-  ) => ReturnType<typeof baseQuery>,
-  { id, body }: RunActionRequest,
-  toData: (result: ActionExecutionResult, headers: Headers) => TData,
-): Promise<QueryReturnValue<TData, unknown, undefined>> {
-  const { data: response, error } = await runBaseQuery({
-    method: "POST",
-    url: `/api/action/${id}/execute`,
-    body,
-    rawResponse: true,
-  });
-
-  if (error !== undefined) {
-    return { error };
-  }
-
-  if (!(response instanceof Response)) {
-    return { error: new Error("Expected the raw execute response") };
-  }
-
-  try {
-    const result: unknown = await response.json();
-
-    return isObject(result)
-      ? { data: toData(result, response.headers) }
-      : { error: new Error("Expected an action result") };
-  } catch (parseError) {
-    return { error: parseError };
-  }
-}
+/** A header's whole seconds, or `null`: Metabase sends seconds, never an HTTP date. */
+const parseSeconds = (value: unknown): number | null =>
+  typeof value === "string" && /^\d+$/.test(value) ? Number(value) : null;
 
 /** `fetchedAt` comes from the result's age, not a server clock; without both of the server's headers the result isn't kept. */
 function toHttpActionRead(
@@ -272,17 +234,36 @@ export const actionApi = Api.injectEndpoints({
       }),
     }),
     queryHttpAction: builder.query<HttpActionRead, QueryHttpActionRequest>({
-      queryFn: (
+      // On the raw response, so that a success's headers reach the read.
+      queryFn: async (
         { id, parameters, maxTtlSeconds, fresh },
         _api,
         _extraOptions,
         baseQuery,
-      ) =>
-        runAction(
-          baseQuery,
-          { id, body: { parameters, read: true, fresh } },
-          (result, headers) => toHttpActionRead(result, headers, maxTtlSeconds),
-        ),
+      ) => {
+        const { data: response, error } = await baseQuery({
+          method: "POST",
+          url: `/api/action/${id}/execute`,
+          body: { parameters, read: true, fresh },
+          rawResponse: true,
+        });
+        if (error !== undefined) {
+          return { error };
+        }
+        if (!(response instanceof Response)) {
+          return { error: new Error("Expected the raw execute response") };
+        }
+        try {
+          const result: unknown = await response.json();
+          return isObject(result)
+            ? {
+                data: toHttpActionRead(result, response.headers, maxTtlSeconds),
+              }
+            : { error: new Error("Expected an action result") };
+        } catch (parseError) {
+          return { error: parseError };
+        }
+      },
       serializeQueryArgs: ({ endpointName, endpointDefinition, queryArgs }) =>
         defaultSerializeQueryArgs({
           endpointName,
@@ -331,17 +312,17 @@ export const actionApi = Api.injectEndpoints({
             actionApi.util.getRunningQueryThunk("queryHttpAction", args),
           );
         }
+        const read = dispatch(
+          actionApi.endpoints.queryHttpAction.initiate(args, {
+            forceRefetch: fresh === true || skipMemory === true,
+          }),
+        );
         try {
-          return {
-            data: await runRtkEndpoint(
-              args,
-              dispatch,
-              actionApi.endpoints.queryHttpAction,
-              { forceRefetch: fresh === true || skipMemory === true },
-            ),
-          };
+          return { data: await read.unwrap() };
         } catch (error) {
           return { error };
+        } finally {
+          read.unsubscribe();
         }
       },
       serializeQueryArgs: ({ endpointName, endpointDefinition, queryArgs }) =>

@@ -144,7 +144,7 @@
                  (mask/mask host secret-values) (name policy))
       (host-not-allowed policy host secret-values))
 
-    (some #(instance? InterruptedIOException %) (take-while some? (iterate ex-cause e)))
+    (some #(instance? InterruptedIOException %) (u/full-exception-chain e))
     (upstream-timeout timeout-ms)
 
     :else

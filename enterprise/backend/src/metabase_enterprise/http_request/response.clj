@@ -45,13 +45,10 @@
         (catch Exception _ ::not-json)))))
 
 (defn- header-value
-  "The value of the header `lower-name` in `headers`, whatever the case of its name there; the first one when it
-  came more than once."
+  "The value of the header `lower-name` in `headers`, whose names clj-http lower-cases for [[send/send!]]; the first
+  one when it came more than once."
   [headers lower-name]
-  (some (fn [[k v]] (when (= lower-name (u/lower-case-en (name k))) (if (sequential? v) (first v) v))) headers))
-
-(defn- content-type [headers]
-  (header-value headers "content-type"))
+  (let [v (get headers lower-name)] (if (sequential? v) (first v) v)))
 
 (defn- retry-after-seconds
   "The seconds the `Retry-After` header in `headers` says to wait (RFC 9110 §10.2.3), from 1, so that the answer never
@@ -80,7 +77,7 @@
                     (when-not (= ::not-json body)
                       (let [v (get-path body ks)]
                         (when (and (string? v) (not (str/blank? v))) v))))
-        text      (when (some-> (content-type headers) u/lower-case-en (str/starts-with? "text/plain"))
+        text      (when (some-> (header-value headers "content-type") u/lower-case-en (str/starts-with? "text/plain"))
                     (let [s (str/trim (codecs/bytes->str body-bytes))]
                       (when (and (seq s) (<= (count s) max-text-body-length)) s)))]
     (or from-path text fallback)))
@@ -155,7 +152,7 @@
   [response-spec {:keys [status truncated?] :as response} secret-values]
   (when truncated?
     (throw (send/error 502 "upstream-response-too-large"
-                       (clean-message (tru "The request failed with status {0}" status) secret-values)
+                       (tru "The request failed with status {0}" status)
                        :upstream-status status)))
   (let [{success-status :success_status error-message :error_message conditions :failure_when :keys [result]}
         response-spec
@@ -176,8 +173,7 @@
         (cond
           (empty? result)      {:result {}}
           (= ::not-json body)  (throw (send/error 502 "upstream-invalid-response"
-                                                  (clean-message (tru "The request failed with status {0}" status)
-                                                                 secret-values)
+                                                  (tru "The request failed with status {0}" status)
                                                   :upstream-status status))
           :else                {:result (project result body secret-values)}))
       (let [message     (clean-message (upstream-message response error-message body

@@ -27,9 +27,7 @@
  [metabase-enterprise.http-request.response
   effective-response]
  [metabase-enterprise.http-request.send
-  allowed-origin?
   error
-  origin
   request-headers
   send!])
 

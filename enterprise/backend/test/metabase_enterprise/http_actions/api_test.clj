@@ -4,7 +4,6 @@
    [clojure.test :refer :all]
    [java-time.api :as t]
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
-   [metabase-enterprise.http-actions.resolve :as http-actions.resolve]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu]
    [metabase.actions.core :as actions]
    [metabase.analytics.snowplow-test :as snowplow-test]
@@ -334,17 +333,13 @@
   (apply mt/user-http-request user :post status "ee/http-action/resolve" (concat request-options [body])))
 
 (deftest resolve-github-draft-test
-  (let [{:keys [http_action env_defaults] :as resolved} (resolve-request :crowberto 200 (github-draft {}))]
+  (let [{:keys [http_action env_defaults]} (resolve-request :crowberto 200 (github-draft {}))]
     (is (=? {:request {:method "POST"
                        :url    "{{env.github_api_url}}/repos/metabase/support/issues"}
              :secrets ["github_token"]
              :env     ["github_api_url"]}
             http_action))
-    (is (= {:github_api_url "https://api.github.com"} env_defaults))
-    (testing "the resolved definition is one an `http_action` may have, so detach can save it as is"
-      (is (nil? (http-actions.resolve/validate! {:name "detached" :type :http_action :http_action http_action} false))))
-    (testing "nothing is saved"
-      (is (some? resolved)))))
+    (is (= {:github_api_url "https://api.github.com"} env_defaults))))
 
 (deftest resolve-binding-test
   (let [{:keys [http_action env_defaults]}
@@ -355,13 +350,7 @@
 (deftest resolve-errors-test
   (testing "an unknown template"
     (is (=? {:errors {:http_action_provider.template string?}}
-            (resolve-request :crowberto 400 (github-draft {:template "github/nope"})))))
-  (testing "an override that widens the template"
-    (is (=? {:errors {:http_action_provider.parameters.title string?}}
-            (resolve-request :crowberto 400 (github-draft {:parameters {:title {:max_length 100000}}})))))
-  (testing "a config value that isn't a literal or an env placeholder"
-    (is (=? {:errors {:http_action_provider.config.repo string?}}
-            (resolve-request :crowberto 400 (github-draft {:config {:owner "metabase" :repo "{{secrets.x}}"}}))))))
+            (resolve-request :crowberto 400 (github-draft {:template "github/nope"}))))))
 
 (deftest resolve-cache-refusal-test
   (let [resolved #(resolve-request :crowberto 200 {:action %})

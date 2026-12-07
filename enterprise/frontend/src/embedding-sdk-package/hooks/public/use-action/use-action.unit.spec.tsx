@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 import { useRef } from "react";
 
+import { getRouteRequestBodies } from "__support__/server-mocks";
 import { screen, waitFor } from "__support__/ui";
 import { executeAction } from "embedding-sdk-bundle/lib/execute-action";
 import { getLoginStatus } from "embedding-sdk-bundle/store/selectors";
@@ -10,6 +11,7 @@ import { createMockSdkConfig } from "embedding-sdk-bundle/test/mocks/config";
 import {
   type ExecuteResponse,
   REQUEST_DISCOUNT,
+  getRequestIds,
   respondInOrder,
 } from "embedding-sdk-bundle/test/mocks/http-action";
 import { setupSdkState } from "embedding-sdk-bundle/test/server-mocks/sdk-init";
@@ -154,7 +156,9 @@ describe("useAction", () => {
 
       await userEvent.click(screen.getByText("deal 1"));
       await userEvent.click(screen.getByText("deal 1"));
-      await waitFor(() => expect(getRequestIds()).toHaveLength(2));
+      await waitFor(() =>
+        expect(getRequestIds(HTTP_EXECUTE_PATH)).toHaveLength(2),
+      );
       expect(screen.getByTestId("status")).toHaveTextContent("executing");
 
       firstResponse.resolve(UPSTREAM_REJECTED);
@@ -169,7 +173,7 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
 
-      const [requestId, ...retryIds] = getRequestIds();
+      const [requestId, ...retryIds] = getRequestIds(HTTP_EXECUTE_PATH);
       expect(isUuid(requestId)).toBe(true);
       expect(retryIds).toEqual([requestId, requestId]);
     });
@@ -190,7 +194,9 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
       await userEvent.click(screen.getByText("deal 1"));
-      await waitFor(() => expect(getRequestIds()).toHaveLength(2));
+      await waitFor(() =>
+        expect(getRequestIds(HTTP_EXECUTE_PATH)).toHaveLength(2),
+      );
       await waitFor(() =>
         expect(screen.getByTestId("status")).toHaveTextContent("idle"),
       );
@@ -202,11 +208,15 @@ describe("useAction", () => {
       );
       await userEvent.click(screen.getByText("reset"));
       await userEvent.click(screen.getByText("deal 2"));
-      await waitFor(() => expect(getRequestIds()).toHaveLength(4));
+      await waitFor(() =>
+        expect(getRequestIds(HTTP_EXECUTE_PATH)).toHaveLength(4),
+      );
       await userEvent.click(screen.getByText("deal 1"));
-      await waitFor(() => expect(getRequestIds()).toHaveLength(5));
+      await waitFor(() =>
+        expect(getRequestIds(HTTP_EXECUTE_PATH)).toHaveLength(5),
+      );
 
-      const requestIds = getRequestIds();
+      const requestIds = getRequestIds(HTTP_EXECUTE_PATH);
       expect(requestIds.every(isUuid)).toBe(true);
       expect(new Set(requestIds).size).toBe(5);
     });
@@ -216,7 +226,9 @@ describe("useAction", () => {
 
       await userEvent.click(screen.getByText("deal 1 with own id"));
 
-      await waitFor(() => expect(getRequestIds()).toEqual([CALLER_REQUEST_ID]));
+      await waitFor(() =>
+        expect(getRequestIds(HTTP_EXECUTE_PATH)).toEqual([CALLER_REQUEST_ID]),
+      );
     });
 
     it("passes the seconds of Retry-After as retryAfter", async () => {
@@ -245,11 +257,11 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
 
-      expect(getRequestBodies()).toEqual([
+      expect(getRouteRequestBodies(HTTP_EXECUTE_PATH)).toEqual([
         { parameters: { deal_id: 1 } },
         { parameters: { deal_id: 2 } },
       ]);
-      const [requestId, nextRequestId] = getRequestIds();
+      const [requestId, nextRequestId] = getRequestIds(HTTP_EXECUTE_PATH);
       expect(nextRequestId).not.toBe(requestId);
     });
 
@@ -268,11 +280,11 @@ describe("useAction", () => {
         expect(screen.getByTestId("result")).toHaveTextContent('"granted"'),
       );
 
-      expect(getRequestBodies()).toEqual([
+      expect(getRouteRequestBodies(HTTP_EXECUTE_PATH)).toEqual([
         { parameters: { deal_id: 1 } },
         { parameters: { deal_id: 1 } },
       ]);
-      const [requestId, retryId] = getRequestIds();
+      const [requestId, retryId] = getRequestIds(HTTP_EXECUTE_PATH);
       expect(retryId).toBe(requestId);
     });
   });
@@ -343,20 +355,6 @@ describe("useAction", () => {
     });
   });
 });
-
-function getRequestIds() {
-  return fetchMock.callHistory
-    .calls(HTTP_EXECUTE_PATH)
-    .map((call) =>
-      new Headers(call.options.headers).get("x-metabase-request-id"),
-    );
-}
-
-function getRequestBodies() {
-  return fetchMock.callHistory
-    .calls(HTTP_EXECUTE_PATH)
-    .map((call): unknown => JSON.parse(String(call.options.body)));
-}
 
 type HttpActionSetupOpts = {
   responses: (ExecuteResponse | Promise<ExecuteResponse>)[];

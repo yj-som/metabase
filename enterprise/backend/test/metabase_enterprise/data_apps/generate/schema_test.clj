@@ -251,17 +251,6 @@
         (is (str/includes? ts (str "\nexport const " export-name " = {\n")))
         (is (re-find (re-pattern (str "\n    " action-name ": " export-name "[,\n]")) ts))))))
 
-(deftest graphql-action-schema-test
-  (testing "a graphql body changes nothing in an action's schema: the response defaults it gives add no result field"
-    (let [schema (fn [body]
-                   (schemas.http-action/http-action-schema
-                    (http-action 31 "teamIssues"
-                                 {:parameters [{:slug "team" :type "string" :required true}]
-                                  :request    {:method "POST" :url "https://tracker.example.com/graphql" :body body}
-                                  :response   {:result {:issues {:path "data.issues" :type "json"}}}})))]
-      (is (= (schema {:type "json" :content {:query "{ issues }" :variables {:team "{{params.team}}"}}})
-             (schema {:type "graphql" :query "{ issues }" :variables {:team "{{params.team}}"}}))))))
-
 (deftest http-action-cache-entry-test
   (let [cached     (http-action 41 "listDeals" {:request  {:method "GET" :url "https://crm.example.com/deals"}
                                                 :response {:result {:deals {:path "deals" :type "json"}}

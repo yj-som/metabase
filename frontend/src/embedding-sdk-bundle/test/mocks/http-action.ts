@@ -2,6 +2,7 @@
 
 import fetchMock from "fetch-mock";
 
+import { getRouteRequestBodies } from "__support__/server-mocks";
 import type { SdkStore } from "embedding-sdk-bundle/store/types";
 import { Api } from "metabase/api";
 
@@ -59,11 +60,15 @@ export const cachedResult = (
 export const getRequestCount = () =>
   fetchMock.callHistory.calls(LINEAR_PROJECTS_EXECUTE_PATH).length;
 
-export function getRequestBodies(): unknown[] {
-  return fetchMock.callHistory
-    .calls(LINEAR_PROJECTS_EXECUTE_PATH)
-    .map((call) => JSON.parse(String(call.options.body)));
-}
+export const getRequestBodies = () =>
+  getRouteRequestBodies(LINEAR_PROJECTS_EXECUTE_PATH);
+
+export const getRequestIds = (path: string) =>
+  fetchMock.callHistory
+    .calls(path)
+    .map((call) =>
+      new Headers(call.options.headers).get("x-metabase-request-id"),
+    );
 
 // A read's entry appears in the store as it starts, before its request does.
 export const getReadEntries = (store: SdkStore) =>

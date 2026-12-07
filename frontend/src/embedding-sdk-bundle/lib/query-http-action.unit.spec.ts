@@ -10,6 +10,7 @@ import {
   getReadEntries,
   getRequestBodies,
   getRequestCount,
+  getRequestIds,
 } from "embedding-sdk-bundle/test/mocks/http-action";
 import { Api } from "metabase/api";
 import { defer } from "metabase/utils/promise";
@@ -53,13 +54,7 @@ describe("queryHttpAction", () => {
       { parameters: { first: 50 }, read: true },
       { parameters: { first: 50 }, read: true, fresh: true },
     ]);
-    expect(
-      fetchMock.callHistory
-        .calls(LINEAR_PROJECTS_EXECUTE_PATH)
-        .map((call) =>
-          new Headers(call.options.headers).get("x-metabase-request-id"),
-        ),
-    ).toEqual([null, null]);
+    expect(getRequestIds(LINEAR_PROJECTS_EXECUTE_PATH)).toEqual([null, null]);
   });
 
   it("selects the result, and when its upstream answered on this clock", async () => {
