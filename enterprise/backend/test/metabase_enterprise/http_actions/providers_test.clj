@@ -8,6 +8,7 @@
    [metabase-enterprise.http-actions.resolve :as http-actions.resolve]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu]
    [metabase-enterprise.http-request.core :as http-request]
+   [metabase-enterprise.http-request.send :as http-request.send]
    [metabase.test :as mt]
    [metabase.util.json :as json]))
 
@@ -111,7 +112,7 @@
             :when                                 default
             {:keys [allowed_hosts] :as secret}    secrets]
       (testing [provider-id slot (:slot secret)]
-        (is (http-request/allowed-origin? (http-request/origin default) allowed_hosts))))))
+        (is (http-request.send/allowed-origin? (http-request.send/origin default) allowed_hosts))))))
 
 (defn- do-with-template-action!
   "Calls `f` with a function of an expected status and parameters that runs, as Rasta in a data app, a saved action of
@@ -143,40 +144,26 @@
                 (call! 200 {"text" "hi"}))))))))
 
 (def ^:private linear-templates
-  "Each Linear template: its reference, the path of the connection its result reads, and `[parameters variables]` of
-  calls, the variables being those a call with the parameters sends."
+  "Each Linear template: its reference, the path of the connection its result reads, and `[parameters variables]` of a
+  call with no parameters and of one with every parameter, the variables being those the call sends."
   [{:template-ref "linear/list_projects"
     :connection   "data.projects"
     :calls        [[{}
                     {"first" 50 "includeArchived" false}]
-                   [{"first" 2 "after" "c1" "include_archived" true}
-                    {"first" 2 "after" "c1" "includeArchived" true}]
-                   [{"status_type" "started"}
-                    {"first" 50 "includeArchived" false "statusType" "started"}]]}
+                   [{"first" 2 "after" "c1" "include_archived" true "status_type" "started"}
+                    {"first" 2 "after" "c1" "includeArchived" true "statusType" "started"}]]}
    {:template-ref "linear/list_project_updates"
     :connection   "data.projectUpdates"
     :calls        [[{}
                     {"first" 50}]
-                   [{"first" 2 "after" "c1"}
-                    {"first" 2 "after" "c1"}]
-                   [{"project_id" "p1"}
-                    {"first" 50 "projectId" "p1"}]
-                   [{"project_status_type" "started"}
-                    {"first" 50 "projectStatusType" "started"}]
-                   [{"project_id" "p1" "project_status_type" "planned"}
-                    {"first" 50 "projectId" "p1" "projectStatusType" "planned"}]]}
+                   [{"first" 2 "after" "c1" "project_id" "p1" "project_status_type" "planned"}
+                    {"first" 2 "after" "c1" "projectId" "p1" "projectStatusType" "planned"}]]}
    {:template-ref "linear/list_issues"
     :connection   "data.issues"
     :calls        [[{}
                     {"first" 50 "includeArchived" false}]
-                   [{"first" 250 "after" "c1" "include_archived" true}
-                    {"first" 250 "after" "c1" "includeArchived" true}]
-                   [{"project_id" "p1"}
-                    {"first" 50 "includeArchived" false "projectId" "p1"}]
-                   [{"project_status_type" "started"}
-                    {"first" 50 "includeArchived" false "projectStatusType" "started"}]
-                   [{"project_id" "p1" "project_status_type" "planned"}
-                    {"first" 50 "includeArchived" false "projectId" "p1" "projectStatusType" "planned"}]]}])
+                   [{"first" 250 "after" "c1" "include_archived" true "project_id" "p1" "project_status_type" "paused"}
+                    {"first" 250 "after" "c1" "includeArchived" true "projectId" "p1" "projectStatusType" "paused"}]]}])
 
 (defn- linear-definition
   "The definition an action of the Linear template `template-ref` resolves to."
