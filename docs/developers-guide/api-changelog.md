@@ -21,12 +21,17 @@ summary: Breaking changes to the Metabase API, listed by release.
   - `POST /api/action` takes `{name, description, type: "http_action", http_action: {...}}` or
     `{name, description, type: "http_action_provider", http_action_provider: {...}}`. Only superusers create HTTP
     actions. The name starts with a letter, holds only letters, digits and underscores, and no other HTTP action has
-    it, ignoring case. An HTTP action has no `collection_id`, `model_id`, `parameters`, `parameter_mappings` or
-    `visualization_settings`; its `parameters` in responses are computed from its definition. An invalid definition
-    is answered with `400` and an `errors` map from the path of each wrong part to what is wrong.
+    it, ignoring case. An HTTP action's `collection_id` is a collection of the `data-actions` namespace, or `null`
+    for the root of that namespace; any other collection is answered with `400`. An HTTP action has no `model_id`,
+    `parameters`, `parameter_mappings` or `visualization_settings`; its `parameters` in responses are computed
+    from its definition. An invalid definition is answered with `400` and an `errors` map from the path of each
+    wrong part to what is wrong.
   - `PUT /api/action/:id` replaces the `http_action` or `http_action_provider` map whole.
-  - `GET /api/action` leaves HTTP actions out, unless `type` names an HTTP type. Only superusers read HTTP actions,
-    there and with `GET /api/action/:id`. A data app never reads them: `GET /api/action/:id` answers `403`.
+  - `GET /api/action` leaves HTTP actions out, unless `type` names an HTTP type, or `include-http=true` asks for
+    them with the other actions. Without the Data Apps premium feature, the HTTP actions it lists have no definition.
+    Only superusers read HTTP actions, there, with `GET /api/action/:id`, and among the items of
+    `GET /api/collection/:id/items` for a `data-actions` collection or its root. A data app never reads them:
+    `GET /api/action/:id` answers `403`.
   - `POST /api/action/:id/execute` runs an HTTP action only for a data app that lists it in its `allowed_actions`,
     called by a user who can open the app, or for a data app's dev preview that a superuser's API key authenticates
     and that names the action by its entity id, with no list. It answers `403` with the `error-code` `not-allowed`
