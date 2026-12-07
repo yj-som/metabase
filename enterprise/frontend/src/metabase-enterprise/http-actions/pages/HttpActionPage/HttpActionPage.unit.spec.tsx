@@ -75,8 +75,9 @@ const WITH_INTEGER_DEFAULT = createMockHttpRequestAction({
 });
 
 // a key with a dot, which a picked path quotes
-const TEST_RESPONSE_BODY =
-  '{"data":{"id":"r_1","n":1,"items":[{"sku.code":"A1"}]}}';
+const TEST_RESPONSE_BODY = {
+  data: { id: "r_1", n: 1, items: [{ "sku.code": "A1" }] },
+};
 
 const TEST_RUN = createMockActionTestResult({
   response: createMockActionTestResponse({ body: TEST_RESPONSE_BODY }),

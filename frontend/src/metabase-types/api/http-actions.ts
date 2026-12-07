@@ -186,17 +186,24 @@ export type TestHttpActionRequest = {
   | { action: HttpActionDraft; action_id?: never }
 );
 
+/**
+ * A message body of a test run: a JSON value when `content_type` is `application/json`, and otherwise its text, with
+ * its media type, or null for none.
+ */
+export type ActionTestBody = {
+  body: unknown;
+  content_type: string | null;
+};
+
 export type ActionTestResult = {
-  request: {
+  request: ActionTestBody & {
     method: string;
     url: string;
     headers: Record<string, string>;
-    body: string | null;
   };
-  response?: {
+  response?: ActionTestBody & {
     status: number;
     headers: Record<string, unknown>;
-    body: string;
     truncated: boolean;
   };
   result?: Record<string, unknown>;

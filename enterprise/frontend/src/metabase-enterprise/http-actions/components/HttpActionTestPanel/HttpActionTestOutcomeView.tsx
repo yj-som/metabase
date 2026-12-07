@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { Alert, Code, Group, Icon, Stack, Text } from "metabase/ui";
+import type { ActionTestBody } from "metabase-types/api";
 
 import { FormSection } from "../HttpActionForm";
 
 import type { HttpActionTestOutcome } from "./types";
-import { getRefusedTestError } from "./utils";
+import { getBodyText, getRefusedTestError } from "./utils";
 
 export function HttpActionTestOutcomeView({
   outcome,
@@ -31,7 +32,7 @@ export function HttpActionTestOutcomeView({
         description={t`As it was sent, with secrets masked.`}
       >
         <Code block>{`${request.method} ${request.url}`}</Code>
-        <MessageParts headers={request.headers} body={request.body} />
+        <MessageParts headers={request.headers} body={request} />
       </FormSection>
       <FormSection
         label={t`Raw response`}
@@ -46,7 +47,7 @@ export function HttpActionTestOutcomeView({
             {response.truncated && (
               <WarningAlert>{t`The response is over 2 MB, so only its first 2 MB shows.`}</WarningAlert>
             )}
-            <MessageParts headers={response.headers} body={response.body} />
+            <MessageParts headers={response.headers} body={response} />
           </>
         ) : (
           <Text c="text-secondary">{t`No response arrived.`}</Text>
@@ -73,9 +74,10 @@ function MessageParts({
   body,
 }: {
   headers: Record<string, unknown>;
-  body: string | null;
+  body: ActionTestBody;
 }) {
   const entries = Object.entries(headers);
+  const bodyText = getBodyText(body);
   return (
     <>
       <Part label={t`Headers`}>
@@ -97,9 +99,8 @@ function MessageParts({
         )}
       </Part>
       <Part label={t`Body`}>
-        {/* as it was sent or arrived: parsing it would rewrite numbers and lose big integers */}
-        {body !== null && body !== "" ? (
-          <BodyCode>{body}</BodyCode>
+        {bodyText !== null ? (
+          <BodyCode>{bodyText}</BodyCode>
         ) : (
           <Text c="text-secondary">{t`No body`}</Text>
         )}

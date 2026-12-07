@@ -86,7 +86,8 @@ export const createMockActionTestResponse = (
 ): NonNullable<ActionTestResult["response"]> => ({
   status: 201,
   headers: { "x-request-id": "abc" },
-  body: '{"data":{"id":"r_1"}}',
+  body: { data: { id: "r_1" } },
+  content_type: "application/json",
   truncated: false,
   ...opts,
 });
@@ -98,7 +99,8 @@ export const createMockActionTestResult = (
     method: "POST",
     url: "https://crm.acme.com/deals/5",
     headers: { Authorization: "Bearer ***" },
-    body: '{"source":"metabase"}',
+    body: { source: "metabase" },
+    content_type: "application/json",
   },
   response: createMockActionTestResponse(),
   result: { request_id: "r_1" },

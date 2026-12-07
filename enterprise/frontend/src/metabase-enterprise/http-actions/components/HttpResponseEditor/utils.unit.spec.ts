@@ -3,9 +3,19 @@ import { createMockActionTestResult } from "metabase-types/api/mocks";
 
 import { formatResponsePath, getPickableResponse } from "./utils";
 
-function getRun(body: string, truncated = false): ActionTestResult {
+function getRun(
+  body: unknown,
+  contentType: string | null,
+  truncated = false,
+): ActionTestResult {
   return createMockActionTestResult({
-    response: { status: 200, headers: {}, body, truncated },
+    response: {
+      status: 200,
+      headers: {},
+      body,
+      content_type: contentType,
+      truncated,
+    },
   });
 }
 
@@ -23,12 +33,12 @@ describe("getPickableResponse", () => {
     ],
     [
       "a response cut at 2 MB",
-      getRun('{"items": [1, 2', true),
+      getRun('{"items": [1, 2', "text/plain", true),
       "The last test response was cut at 2 MB, so it can't be read as JSON.",
     ],
     [
       "a response that isn't JSON",
-      getRun("<html>Bad gateway</html>"),
+      getRun("<html>Bad gateway</html>", "text/html"),
       "The last test response isn't a JSON object or list.",
     ],
   ])("says why there's nothing to pick with %s", (_case, run, message) => {
@@ -36,7 +46,18 @@ describe("getPickableResponse", () => {
   });
 
   it("picks from a JSON object", () => {
-    expect(getPickableResponse(getRun('{"data": {"id": "r_1"}}'))).toEqual({
+    expect(
+      getPickableResponse(getRun({ data: { id: "r_1" } }, "application/json")),
+    ).toEqual({
+      type: "fields",
+      container: { data: { id: "r_1" } },
+    });
+  });
+
+  it("picks from JSON text of another media type, as a run reads it", () => {
+    expect(
+      getPickableResponse(getRun('{"data": {"id": "r_1"}}', "text/plain")),
+    ).toEqual({
       type: "fields",
       container: { data: { id: "r_1" } },
     });

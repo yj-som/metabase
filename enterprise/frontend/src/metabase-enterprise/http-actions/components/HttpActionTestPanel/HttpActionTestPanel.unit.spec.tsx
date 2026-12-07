@@ -44,8 +44,8 @@ const EVERY_PARAMETER_TYPE: HttpActionTestParameter[] = [
 
 const TARGET: HttpActionTestTarget = { action_id: 1 };
 
-// a big integer and a decimal that JSON.parse would rewrite, so that a body shown as it arrived can be told apart
-const RESPONSE_BODY = '{"data":{"n":12345678901234567890,"x":1.50}}';
+// a line break, which shows as one, and a backslash before an n, which isn't one
+const RESPONSE_BODY = { data: { note: "line 1\nline 2", path: "C:\\new" } };
 
 const RUN = createMockActionTestResult({
   response: createMockActionTestResponse({ body: RESPONSE_BODY }),
@@ -196,13 +196,25 @@ describe("HttpActionTestPanel", () => {
     ).toBeInTheDocument();
     expect(within(request).getByText("Authorization")).toBeInTheDocument();
     expect(within(request).getByText("Bearer ***")).toBeInTheDocument();
-    expect(getBodyText(request)).toBe('{"source":"metabase"}');
+    expect(getBodyText(request)).toBe(
+      JSON.stringify({ source: "metabase" }, null, 2),
+    );
 
     const response = screen.getByRole("region", { name: "Raw response" });
     expect(within(response).getByText("201")).toBeInTheDocument();
     expect(within(response).getByText("x-request-id")).toBeInTheDocument();
     expect(within(response).getByText("abc")).toBeInTheDocument();
-    expect(getBodyText(response)).toBe(RESPONSE_BODY);
+    expect(getBodyText(response)).toBe(
+      [
+        "{",
+        '  "data": {',
+        '    "note": "line 1',
+        'line 2",',
+        '    "path": "C:\\\\new"',
+        "  }",
+        "}",
+      ].join("\n"),
+    );
     expect(within(response).queryByText(/2 MB/)).not.toBeInTheDocument();
 
     const app = screen.getByRole("region", { name: "What the app gets" });
@@ -219,7 +231,7 @@ describe("HttpActionTestPanel", () => {
     setupRun({
       response: createMockActionTestResponse({
         status: 422,
-        body: '{"error":{"message":"The deal is closed"}}',
+        body: { error: { message: "The deal is closed" } },
       }),
       error,
     });
@@ -254,11 +266,30 @@ describe("HttpActionTestPanel", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows a raw body that isn't JSON as text, and says when it was cut", async () => {
+  it("shows a JSON body of null, and no body for a request without one", async () => {
+    setupRun({
+      request: {
+        ...createMockActionTestResult().request,
+        body: null,
+        content_type: null,
+      },
+      response: createMockActionTestResponse({ body: null }),
+    });
+
+    await send();
+
+    const request = await screen.findByRole("region", { name: "Request" });
+    expect(within(request).getByText("No body")).toBeInTheDocument();
+    const response = screen.getByRole("region", { name: "Raw response" });
+    expect(getBodyText(response)).toBe("null");
+  });
+
+  it("shows a raw body that isn't JSON as text, each \\n as a line break, and says when it was cut", async () => {
     setupRun({
       response: createMockActionTestResponse({
         status: 502,
-        body: "<html>Bad gateway",
+        body: "<html>Bad\\ngateway",
+        content_type: "text/html",
         truncated: true,
       }),
       error: {
@@ -272,7 +303,7 @@ describe("HttpActionTestPanel", () => {
     const response = await screen.findByRole("region", {
       name: "Raw response",
     });
-    expect(getBodyText(response)).toBe("<html>Bad gateway");
+    expect(getBodyText(response)).toBe("<html>Bad\ngateway");
     expect(
       within(response).getByText(
         "The response is over 2 MB, so only its first 2 MB shows.",

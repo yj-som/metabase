@@ -62,12 +62,15 @@ summary: Breaking changes to the Metabase API, listed by release.
     `action_id`, a draft, `action: {type, http_action}` or `action: {type, http_action_provider}`, or both, a draft of
     the saved action. A draft of a saved action runs as that action, so its audit row and `{{action.entity_id}}` name
     it. A draft is checked as a save would check it, but for its name, and is not saved. The answer is a `200` with
-    `request: {method, url, headers, body}`, the request as sent, `response: {status, headers, body, truncated}`, the
-    raw response when one arrived, and either `result`, the declared result fields, or
-    `error: {message, error-code}` when the request failed. The values of the secrets that the request uses, and of
-    the `X-Metabase-Identity` header, are `***` everywhere in it. What stops the request from being built, such as
-    invalid parameters or a secret that isn't set, is answered as an error of the endpoint. A data app can't call it:
-    it answers `403`.
+    `request: {method, url, headers, body, content_type}`, the request as sent, `response: {status, headers, body,
+    content_type, truncated}`, the raw response when one arrived, and either `result`, the declared result fields, or
+    `error: {message, error-code}` when the request failed. A whole `body` of a JSON media type (`application/json`,
+    or one ending in `+json`) is its JSON value, with the `content_type` `application/json`. Any other `body` is its
+    text, with its media type as `content_type`: `text/plain` for JSON that was cut or doesn't parse, and null without
+    one. A request without a body has a null `body` and `content_type`. The values of the secrets that the request
+    uses, and of the `X-Metabase-Identity` header, are `***` everywhere in it. What stops the request from being
+    built, such as invalid parameters or a secret that isn't set, is answered as an error of the endpoint. A data app
+    can't call it: it answers `403`.
   - The new `GET /api/ee/http-action/template` lists, for superusers only, the providers of the templates that an
     action of type `http_action_provider` names as `provider/template`, such as `slack/post_message`. Each provider
     has `id`, `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `env`, its env

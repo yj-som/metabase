@@ -1,6 +1,6 @@
 import { t } from "ttag";
 
-import type { ActionTestResult } from "metabase-types/api";
+import type { ActionTestBody, ActionTestResult } from "metabase-types/api";
 import { isObject } from "metabase-types/guards";
 
 import { parseJsonBody } from "../../utils";
@@ -32,13 +32,22 @@ export function getPickableResponse(
       message: t`The last test response was cut at 2 MB, so it can't be read as JSON.`,
     };
   }
-  const parsed = parseJsonBody(run.response.body);
-  return parsed.isValid && isObject(parsed.content)
-    ? { type: "fields", container: parsed.content }
+  const content = getResponseJson(run.response);
+  return isObject(content)
+    ? { type: "fields", container: content }
     : {
         type: "none",
         message: t`The last test response isn't a JSON object or list.`,
       };
+}
+
+/** The JSON value of a test response: the value itself, or its text parsed whatever its media type, as a run reads it. */
+function getResponseJson({ body, content_type }: ActionTestBody): unknown {
+  if (content_type === "application/json") {
+    return body;
+  }
+  const parsed = typeof body === "string" ? parseJsonBody(body) : undefined;
+  return parsed?.isValid ? parsed.content : undefined;
 }
 
 const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]*$/;

@@ -38,10 +38,17 @@ function setup({
   );
 }
 
-async function openPathPicker(body: string) {
+async function openPathPicker(json: string) {
+  const body: unknown = JSON.parse(json);
   setup({
     testRun: createMockActionTestResult({
-      response: { status: 200, headers: {}, body, truncated: false },
+      response: {
+        status: 200,
+        headers: {},
+        body,
+        content_type: "application/json",
+        truncated: false,
+      },
     }),
   });
   await userEvent.click(
