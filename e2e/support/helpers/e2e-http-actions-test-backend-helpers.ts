@@ -62,8 +62,8 @@ export function syncHttpActionsRepository({
     `${PROJECT_ROOT}/e2e/support/assets/data-apps/repositories/http-actions`,
   );
   cy.task("copyDirectory", {
-    source: `${PROJECT_ROOT}/e2e/support/http-actions-test-backend/actions`,
-    destination: `${LOCAL_GIT_PATH}/actions`,
+    source: `${PROJECT_ROOT}/e2e/support/http-actions-test-backend/http-actions`,
+    destination: `${LOCAL_GIT_PATH}/http-actions`,
   });
   commitToRepo(message);
   configureGitAndPullChanges(syncType);
