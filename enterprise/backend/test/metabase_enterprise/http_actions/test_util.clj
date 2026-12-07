@@ -50,8 +50,8 @@
   (swap! clock + (long (* seconds 1e9))))
 
 (defn request-discount
-  "An HTTP action modelled on the test backend's `actions/request_discount.yaml`, with a hidden parameter, and a name no
-  other action has."
+  "An HTTP action modelled on the test backend's `http-actions/request_discount.yaml`, with a hidden parameter, and a
+  name no other action has."
   []
   {:name        (str "a" (mt/random-name))
    :type        "http_action"
@@ -90,8 +90,8 @@
    :http_action_provider (assoc definition :template template-ref)})
 
 (def file-bug-report
-  "The test backend's `actions/file_bug_report.yaml`, a template action, as the API takes it, binding its token slot to
-  another secret."
+  "The test backend's `http-actions/file_bug_report.yaml`, a template action, as the API takes it, binding its token
+  slot to another secret."
   {:name                 "fileBugReport"
    :type                 "http_action_provider"
    :http_action_provider {:template   "github/create_issue"
@@ -122,13 +122,13 @@
                   response (assoc :response response))})
 
 (def request-discount-yaml
-  "The text of the test backend's `actions/request_discount.yaml`, an HTTP action as git holds it, on which
+  "The text of the test backend's `http-actions/request_discount.yaml`, an HTTP action as git holds it, on which
   [[request-discount]] is modelled."
   (delay (slurp (io/resource "http_actions/request_discount.yaml"))))
 
 (defn request-discount-entity
-  "The HTTP action of [[request-discount-yaml]], or of the file `file-name` beside it in the test backend's `actions/`
-  folder."
+  "The HTTP action of [[request-discount-yaml]], or of the file `file-name` beside it in the test backend's
+  `http-actions/` folder."
   ([]
    (yaml/parse-string @request-discount-yaml))
   ([file-name]
