@@ -58,7 +58,10 @@ import {
 } from "../../components/HttpActionForm";
 import { HttpActionUsageItem } from "../../components/HttpActionUsageItem";
 import { ManagedInGitBanner } from "../../components/ManagedInGitBanner";
-import { HTTP_ACTION_NAME_MAX_LENGTH } from "../../utils";
+import {
+  HTTP_ACTION_ICON_NAMES,
+  HTTP_ACTION_NAME_MAX_LENGTH,
+} from "../../utils";
 
 import {
   type HttpActionPageTab,
@@ -102,6 +105,9 @@ export function HttpActionPageFrame<
   children,
 }: HttpActionPageFrameProps<V, T>) {
   usePageTitle(action?.name ?? t`New HTTP action`);
+  const type =
+    action?.type ??
+    (newTemplateRef === undefined ? "http_action" : "http_action_provider");
   const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
   const { values, setFieldValue } = useFormikContext<V>();
   const setName = (name: string) => setFieldValue("name", name);
@@ -222,7 +228,7 @@ export function HttpActionPageFrame<
               <ErrorList messages={getErrorMessages(errors, "name")} />
             </Stack>
           }
-          icon="globe"
+          icon={HTTP_ACTION_ICON_NAMES[type]}
           menu={
             action !== undefined &&
             !readOnly && (

@@ -317,7 +317,6 @@ describe("ActionListPage", () => {
     const link = await screen.findByRole("link", { name: /requestDiscount/ });
     expect(link).toHaveAttribute("href", "/data-studio/actions/21");
     expect(within(link).getByText("Needs setup")).toBeInTheDocument();
-    expect(within(link).getByLabelText("globe icon")).toBeInTheDocument();
   });
 
   it("offers only Collection without an actions-enabled database, and still links to the archive", async () => {

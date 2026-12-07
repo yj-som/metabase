@@ -126,7 +126,7 @@ async function waitForWarningReads(count: number) {
 }
 
 describe("MissingActionsSection", () => {
-  it("lists each missing action with its icon and folder", async () => {
+  it("lists each missing action with its folder", async () => {
     setup({
       actions: [
         createMockDataAppMissingAction({ id: 1, name: "requestDiscount" }),
@@ -145,13 +145,9 @@ describe("MissingActionsSection", () => {
       name: "Missing actions",
     });
     const request = within(section).getByLabelText("requestDiscount");
-    expect(within(request).getByLabelText("globe icon")).toBeInTheDocument();
     expect(within(request).getByText("Sales actions")).toBeInTheDocument();
 
     const post = within(section).getByLabelText("postUpdate");
-    expect(
-      await within(post).findByLabelText("slack icon"),
-    ).toBeInTheDocument();
     expect(within(post).getByText("Data actions")).toBeInTheDocument();
   });
 

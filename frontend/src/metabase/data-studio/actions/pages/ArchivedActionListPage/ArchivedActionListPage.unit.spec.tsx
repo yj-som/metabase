@@ -108,7 +108,6 @@ describe("ArchivedActionListPage", () => {
       screen.getByRole("link", { name: /requestDiscount/ }),
     ).toHaveAttribute("href", "/data-studio/actions/21");
     const row = getRow("requestDiscount");
-    expect(within(row).getByLabelText("globe icon")).toBeInTheDocument();
 
     await userEvent.click(
       within(row).getByRole("button", { name: "Unarchive action" }),

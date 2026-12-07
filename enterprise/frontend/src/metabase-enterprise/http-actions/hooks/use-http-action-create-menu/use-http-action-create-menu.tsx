@@ -7,6 +7,7 @@ import { FixedSizeIcon, Menu } from "metabase/ui";
 import * as Urls from "metabase/urls";
 
 import { TemplatePickerModal } from "../../components/TemplatePickerModal";
+import { HTTP_ACTION_ICON_NAMES } from "../../utils";
 
 /** The Data actions New menu's HTTP request and From a template… items, and the template picker the latter opens. */
 export function useHttpActionCreateMenu(): {
@@ -22,12 +23,16 @@ export function useHttpActionCreateMenu(): {
         <Menu.Item
           component={ForwardRefLink}
           to={Urls.newDataStudioHttpAction()}
-          leftSection={<FixedSizeIcon name="globe" />}
+          leftSection={
+            <FixedSizeIcon name={HTTP_ACTION_ICON_NAMES.http_action} />
+          }
         >
           {t`HTTP request`}
         </Menu.Item>
         <Menu.Item
-          leftSection={<FixedSizeIcon name="copy" />}
+          leftSection={
+            <FixedSizeIcon name={HTTP_ACTION_ICON_NAMES.http_action_provider} />
+          }
           onClick={() => setIsPickingTemplate(true)}
         >
           {t`From a template…`}

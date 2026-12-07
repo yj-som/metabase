@@ -19,12 +19,10 @@ import {
   Stack,
   Title,
 } from "metabase/ui";
-import { useListActionProvidersQuery } from "metabase-enterprise/api";
 import { ChangeConfirmModal } from "metabase-enterprise/http-actions/components/ChangeConfirmModal";
 import { useHttpActionUsages } from "metabase-enterprise/http-actions/hooks/use-http-action-usages";
-import { getHttpActionIconName } from "metabase-enterprise/http-actions/utils";
+import { HTTP_ACTION_ICON_NAMES } from "metabase-enterprise/http-actions/utils";
 import type {
-  ActionProvider,
   CollectionPermission,
   CollectionPermissions,
   DataApp,
@@ -34,8 +32,6 @@ import type {
 } from "metabase-types/api";
 
 import S from "../MissingItem.module.css";
-
-const NO_PROVIDERS: ActionProvider[] = [];
 
 type Folder = NonNullable<DataAppMissingAction["collection"]>;
 
@@ -55,7 +51,6 @@ export function MissingActionsSection({
   group,
   actions,
 }: MissingActionsSectionProps) {
-  const { data: providers = NO_PROVIDERS } = useListActionProvidersQuery();
   const [modal, setModal] = useState<ActionModal>();
   return (
     <Stack role="region" aria-label={t`Missing actions`}>
@@ -70,7 +65,7 @@ export function MissingActionsSection({
           <MissingActionItem
             key={action.id}
             action={action}
-            iconName={getHttpActionIconName(providers, action.template)}
+            iconName={HTTP_ACTION_ICON_NAMES[action.type]}
             onGrantAccess={
               action.collection !== null && action.other_action_count === 0
                 ? (folder) => setModal({ type: "grant", action, folder })

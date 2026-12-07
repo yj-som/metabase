@@ -8,6 +8,7 @@ import * as Errors from "metabase/utils/errors";
 import type {
   ActionProvider,
   HttpActionParameter,
+  HttpActionType,
   IconName,
 } from "metabase-types/api";
 
@@ -37,6 +38,11 @@ export function getUrlWithoutScheme(url: string): string {
   return url.replace(URL_SCHEME, "");
 }
 
+export const HTTP_ACTION_ICON_NAMES = {
+  http_action: "network",
+  http_action_provider: "copy",
+} as const satisfies Record<HttpActionType, IconName>;
+
 // the icon set may not have a provider's icon
 const PROVIDER_FALLBACK_ICON: IconName = "globe";
 
@@ -63,20 +69,6 @@ export function findProviderTemplate(
   return provider === undefined || template === undefined
     ? undefined
     : { provider, template };
-}
-
-/** The icon of an HTTP action: its template's provider's, or the globe for a request or an unknown template. */
-export function getHttpActionIconName(
-  providers: ActionProvider[],
-  templateRef: string | null | undefined,
-): IconName {
-  const found =
-    templateRef === null || templateRef === undefined
-      ? undefined
-      : findProviderTemplate(providers, templateRef);
-  return found === undefined
-    ? PROVIDER_FALLBACK_ICON
-    : getProviderIconName(found.provider);
 }
 
 /** The `provider/template` reference that [[findProviderTemplate]] reads. */
