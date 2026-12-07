@@ -203,7 +203,7 @@ describe("HttpActionTestPanel", () => {
     expect(within(response).getByText("x-request-id")).toBeInTheDocument();
     expect(within(response).getByText("abc")).toBeInTheDocument();
     expect(getBodyText(response)).toBe(RESPONSE_BODY);
-    expect(within(response).queryByText(/1 MB/)).not.toBeInTheDocument();
+    expect(within(response).queryByText(/2 MB/)).not.toBeInTheDocument();
 
     const app = screen.getByRole("region", { name: "What the app gets" });
     expect(getBodyText(app)).toBe(
@@ -275,7 +275,7 @@ describe("HttpActionTestPanel", () => {
     expect(getBodyText(response)).toBe("<html>Bad gateway");
     expect(
       within(response).getByText(
-        "The response is over 1 MB, so only its first 1 MB shows.",
+        "The response is over 2 MB, so only its first 2 MB shows.",
       ),
     ).toBeInTheDocument();
   });

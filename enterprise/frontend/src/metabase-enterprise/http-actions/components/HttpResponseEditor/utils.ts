@@ -29,7 +29,7 @@ export function getPickableResponse(
   if (run.response.truncated) {
     return {
       type: "none",
-      message: t`The last test response was cut at 1 MB, so it can't be read as JSON.`,
+      message: t`The last test response was cut at 2 MB, so it can't be read as JSON.`,
     };
   }
   const parsed = parseJsonBody(run.response.body);

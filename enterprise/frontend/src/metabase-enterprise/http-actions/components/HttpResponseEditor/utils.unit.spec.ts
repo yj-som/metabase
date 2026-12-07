@@ -22,9 +22,9 @@ describe("getPickableResponse", () => {
       "The last test got no response.",
     ],
     [
-      "a response cut at 1 MB",
+      "a response cut at 2 MB",
       getRun('{"items": [1, 2', true),
-      "The last test response was cut at 1 MB, so it can't be read as JSON.",
+      "The last test response was cut at 2 MB, so it can't be read as JSON.",
     ],
     [
       "a response that isn't JSON",

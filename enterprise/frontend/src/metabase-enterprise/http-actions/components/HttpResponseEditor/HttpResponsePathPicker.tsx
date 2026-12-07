@@ -23,7 +23,7 @@ import {
   formatResponsePath,
 } from "./utils";
 
-// a list's items usually share their fields, and a long one would make a response near 1 MB slow to open
+// a list's items usually share their fields, and a long one would make a response near 2 MB slow to open
 const MAX_LIST_ITEMS = 10;
 const MAX_OBJECT_FIELDS = 100;
 // each level is a nested list of its own, and a few KB of brackets nest deeper than the page can render

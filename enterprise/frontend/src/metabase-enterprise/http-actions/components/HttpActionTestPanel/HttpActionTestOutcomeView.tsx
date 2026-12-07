@@ -44,7 +44,7 @@ export function HttpActionTestOutcomeView({
               <Text>{response.status}</Text>
             </Group>
             {response.truncated && (
-              <WarningAlert>{t`The response is over 1 MB, so only its first 1 MB shows.`}</WarningAlert>
+              <WarningAlert>{t`The response is over 2 MB, so only its first 2 MB shows.`}</WarningAlert>
             )}
             <MessageParts headers={response.headers} body={response.body} />
           </>
