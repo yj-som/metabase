@@ -24,7 +24,7 @@
   [status message & {:as more}]
   (merge {:status-code 400 :error-code "upstream-rejected" :upstream-status status :message message} more))
 
-(def ^:private html {"Content-Type" "text/html"})
+(def ^:private html {"content-type" "text/html"})
 
 (def ^:private map-response-cases
   "`[description spec upstream secrets expected]`, `expected` being the result, or the ex-data plus `:message`, of
@@ -53,7 +53,7 @@
     {} (response 400 "bad thing" :headers {"content-type" "text/plain; charset=utf-8"}) []
     (rejected 400 "bad thing")]
    ["a text body over 500 characters gives the generic message"
-    {} (response 400 (apply str (repeat 501 "x")) :headers {"Content-Type" "text/plain"}) []
+    {} (response 400 (apply str (repeat 501 "x")) :headers {"content-type" "text/plain"}) []
     (rejected 400 "The request failed with status 400")]
    ["a 5xx is a 502" {} (response 503 "") []
     {:status-code 502 :error-code "upstream-unavailable" :upstream-status 503
@@ -67,7 +67,7 @@
    ;; a secret with control characters, echoed raw
    ["masked in a JSON error message" {:error_message "message"} (response 400 {:message "got line1\nline2\tend done"})
     ["line1\nline2\tend"] (rejected 400 "got *** done")]
-   ["masked in a text body" {} (response 400 "got line1\nline2\tend done" :headers {"Content-Type" "text/plain"})
+   ["masked in a text body" {} (response 400 "got line1\nline2\tend done" :headers {"content-type" "text/plain"})
     ["line1\nline2\tend"] (rejected 400 "got *** done")]
    ;; failure_when: a value that isn't empty
    ["a value that isn't empty matches"
@@ -113,7 +113,7 @@
     (list '=? {:message "The service reported an error."})]
    ["a short text body still comes first"
     {:failure_when [{:path "ok" :equals false}]}
-    (response 200 "{\"ok\":false}" :headers {"Content-Type" "text/plain"}) []
+    (response 200 "{\"ok\":false}" :headers {"content-type" "text/plain"}) []
     (list '=? {:message "{\"ok\":false}"})]
    ["a status that isn't a success is the plain rejection, which no condition names"
     {:error_message "error" :failure_when [{:path "ok" :equals false}]}
@@ -153,7 +153,7 @@
   (ring.time/format-date (Date. (long (u/wallclock-ms-in (* 1000 seconds))))))
 
 (deftest ^:parallel retry-after-test
-  (let [retry-after #(:retry-after (outcome {} (response %1 {} :headers {"Retry-After" %2}) []))]
+  (let [retry-after #(:retry-after (outcome {} (response %1 {} :headers {"retry-after" %2}) []))]
     (testing "an upstream 429 says to slow down, with the seconds to wait"
       (is (= {:status-code 429 :error-code "too-many-requests" :upstream-status 429 :retry-after 120
               :message "slow down"}
@@ -173,13 +173,13 @@
     (testing "a 503 keeps its 502 and carries the header's seconds, but only when it sends a valid one"
       (is (= {:status-code 502 :error-code "upstream-unavailable" :upstream-status 503 :retry-after 2
               :message "The request failed with status 503"}
-             (outcome {} (response 503 "" :headers {"Retry-After" "2"}) [])))
+             (outcome {} (response 503 "" :headers {"retry-after" "2"}) [])))
       (is (= 300 (retry-after 503 (http-date 86400))))
       (is (not (contains? (outcome {} (response 503 "") []) :retry-after)))
-      (is (not (contains? (outcome {} (response 503 "" :headers {"Retry-After" "soon"}) []) :retry-after))))
+      (is (not (contains? (outcome {} (response 503 "" :headers {"retry-after" "soon"}) []) :retry-after))))
     (testing "no other status carries it"
-      (is (not (contains? (outcome {} (response 500 "" :headers {"Retry-After" "2"}) []) :retry-after)))
-      (is (not (contains? (outcome {} (response 400 "" :headers {"Retry-After" "2"}) []) :retry-after))))))
+      (is (not (contains? (outcome {} (response 500 "" :headers {"retry-after" "2"}) []) :retry-after)))
+      (is (not (contains? (outcome {} (response 400 "" :headers {"retry-after" "2"}) []) :retry-after))))))
 
 (deftest ^:parallel message-capped-and-masked-test
   (let [m (:message (outcome {:error_message "message"}

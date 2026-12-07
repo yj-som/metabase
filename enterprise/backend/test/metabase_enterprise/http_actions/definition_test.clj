@@ -317,9 +317,9 @@
   (testing "a template that writes or sends {{request.id}} can't cache its result"
     (doseq [[path value message] [[[:method] "PUT" #".*\bPUT\b.*"]
                                   [[:headers :X-Idempotency-Key] "{{request.id}}" #".*\{\{request\.id\}\}.*"]]]
-      (is (=? {(keyword "templates[3].response.cache") message}
+      (is (=? {(keyword "templates[2].response.cache") message}
               (http-actions.definition/provider-errors
-               (assoc-in (providers/provider "github") (into [:templates 3 :request] path) value))))))
+               (assoc-in (providers/provider "github") (into [:templates 2 :request] path) value))))))
   (let [response #(:response (http-actions.resolve/resolve-definition
                               (update (template-action "github/get_issue" %) :type keyword)))]
     (testing "a template action keeps its template's cache, or lowers it, or turns it off"

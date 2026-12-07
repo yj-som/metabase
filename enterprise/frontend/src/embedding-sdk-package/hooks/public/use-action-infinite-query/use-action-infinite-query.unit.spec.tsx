@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 import { type ReactNode, useEffect, useState } from "react";
 
+import { parseObjectRequestBody } from "__support__/server-mocks";
 import { screen, waitFor, within } from "__support__/ui";
 import { waitForRequestsToSettle } from "__support__/utils";
 import {
@@ -15,6 +16,7 @@ import {
   getRequestCount,
 } from "embedding-sdk-bundle/test/mocks/http-action";
 import { defer } from "metabase/utils/promise";
+import { isObject } from "metabase-types/guards";
 
 import { useActionQuery } from "../use-action-query";
 import {
@@ -908,12 +910,7 @@ function noResponse(): never {
 }
 
 function isProjectsParams(value: unknown): value is ProjectsParams {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "first" in value &&
-    typeof value.first === "number"
-  );
+  return isObject(value) && typeof value.first === "number";
 }
 
 type SetupOpts = RenderReadersOpts & {
@@ -924,16 +921,12 @@ function setup(
   pagers: ReactNode,
   { upstream = noResponse, ...renderOpts }: SetupOpts = {},
 ) {
-  fetchMock.post(LINEAR_PROJECTS_EXECUTE_PATH, ({ options }) => {
-    const body: unknown = JSON.parse(String(options.body));
-    const params =
-      typeof body === "object" && body !== null && "parameters" in body
-        ? body.parameters
-        : undefined;
-    if (!isProjectsParams(params)) {
+  fetchMock.post(LINEAR_PROJECTS_EXECUTE_PATH, (call) => {
+    const { parameters } = parseObjectRequestBody(call);
+    if (!isProjectsParams(parameters)) {
       throw new Error("The read sent no parameters");
     }
-    return upstream(params);
+    return upstream(parameters);
   });
 
   return renderReaders(pagers, renderOpts);

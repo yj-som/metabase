@@ -93,4 +93,13 @@
               {:parameters [{:slug "flag" :type "boolean"}
                             {:slug "day" :type "date"}
                             {:slug "fixed" :type "string" :hidden true :default "x"}
-                            {:slug "at" :type "datetime" :name "When" :required true}]}))))))
+                            {:slug "at" :type "datetime" :name "When" :required true}]}))))
+    (testing "a list is a multi-select of its item type's Metabase type"
+      (is (=? [{:id "tags" :type :string/= :isMultiSelect true :required false}
+               {:id "ids" :type :number/= :isMultiSelect true}
+               {:id "kinds" :type :string/= :isMultiSelect true
+                :values_source_type :static-list :values_source_config {:values ["a" "b"]}}]
+              (parameter/computed-parameters
+               {:parameters [{:slug "tags" :type "list" :items {:type "string"}}
+                             {:slug "ids" :type "list" :items {:type "integer"}}
+                             {:slug "kinds" :type "list" :items {:type "enum" :values ["a" "b"]}}]}))))))
