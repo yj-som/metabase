@@ -37,7 +37,8 @@ const EVERY_TYPE = {
 } as const;
 
 function TypeContract() {
-  const { execute, result } = useDataAppAction(EVERY_TYPE);
+  const { execute, result, canExecute } = useDataAppAction(EVERY_TYPE);
+  const executable: boolean = canExecute;
 
   void execute({ deal_id: 1, priority: "high" });
   void execute(
@@ -78,6 +79,7 @@ function TypeContract() {
   void result?.missing;
 
   return [
+    executable,
     requestId,
     count,
     ratio,

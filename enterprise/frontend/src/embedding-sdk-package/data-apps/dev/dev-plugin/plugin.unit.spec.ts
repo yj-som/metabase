@@ -186,13 +186,18 @@ type TestPlugin = {
   configureServer: (server: FakeDevServer) => Promise<() => void>;
 };
 
-function makePlugin(appSlug: string, allowedHosts: string[] = []): TestPlugin {
+function makePlugin(
+  appSlug: string,
+  allowedHosts: string[] = [],
+  allowedActions: string[] = [],
+): TestPlugin {
   // Vite declares every hook on `Plugin` as an `ObjectHook` union (a function or
   // a `{ handler }` object) bound to Rollup's plugin context. The tests call the
   // hooks we return as plain functions, which no assignable type expresses.
   return dataAppSandboxDevPlugin(
     appSlug,
     allowedHosts,
+    allowedActions,
   ) as unknown as TestPlugin;
 }
 
@@ -274,6 +279,15 @@ describe("dataAppSandboxDevPlugin", () => {
         `export const allowedHosts = ${JSON.stringify(["https://api.example.com"])};`,
       );
       expect(source).not.toContain("mb_dev_key");
+    });
+
+    it("exports allowedActions", () => {
+      const plugin = makePlugin(APP_SLUG, [], ["requestDiscount000001"]);
+      const source = plugin.load(RESOLVED(DATA_APP_DEV_CONFIG_VIRTUAL_ID));
+
+      expect(source).toContain(
+        `export const allowedActions = ${JSON.stringify(["requestDiscount000001"])};`,
+      );
     });
 
     it("does not load unrelated ids", () => {

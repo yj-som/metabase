@@ -251,6 +251,8 @@ export type UseActionResult<
   error: ActionExecuteError | null;
   /** Clear `result` and `error`. */
   reset: () => void;
+  /** Always `true`: the server checks a query or implicit action when it runs. */
+  canExecute: boolean;
 };
 
 // ============================================================================
@@ -384,6 +386,13 @@ export type UseHttpActionResult<TDefinition extends HttpActionDefinition> = {
   error: ActionExecuteError | null;
   /** Clear `result` and `error`, and start a new submission. */
   reset: () => void;
+  /**
+   * Whether the viewer can run the action in this app: the app lists it, and
+   * one of the viewer's groups can read its collection. `false` outside a data
+   * app. It turns `false` for every hook of the action when a call fails with
+   * `errorCode` `"no-access"`.
+   */
+  canExecute: boolean;
 };
 
 /**

@@ -3,6 +3,7 @@ import _ from "underscore";
 
 import type { ExecuteActionResult } from "embedding-sdk-bundle/lib/execute-action";
 import type { SdkActionInput } from "embedding-sdk-bundle/types/action";
+import { useCanExecuteAction } from "embedding-sdk-package/hooks/private/use-can-execute-action";
 import { useMetabaseProviderPropsStore } from "embedding-sdk-package/lib/provider-props-store";
 import { getWindow } from "embedding-sdk-shared/lib/get-window";
 // eslint-disable-next-line metabase/no-external-references-for-sdk-package-code -- the shared helper falls back where `crypto.randomUUID` is missing (an instance served over plain HTTP)
@@ -27,6 +28,7 @@ type UseActionImplResult<TParameters, TResult> = {
   result: TResult | null;
   error: ActionExecuteError | null;
   reset: () => void;
+  canExecute: boolean;
 };
 
 type Submission = {
@@ -88,6 +90,12 @@ const useActionImpl = <
   const executeAction =
     getWindow()?.METABASE_EMBEDDING_SDK_BUNDLE?.executeAction;
 
+  const httpActionEntityId =
+    actionId !== null && typeof actionId === "object" && "type" in actionId
+      ? actionId.entityId
+      : null;
+  const { canExecute, markDenied } = useCanExecuteAction(httpActionEntityId);
+
   const [result, setResult] = useState<TResult | null>(null);
   const [isExecuting, setIsExecuting] = useState(false);
   const [error, setError] = useState<ActionExecuteError | null>(null);
@@ -137,6 +145,9 @@ const useActionImpl = <
         return next;
       } catch (err) {
         const adapted = toActionExecuteError(err);
+        if (adapted.data.errorCode === "no-access") {
+          markDenied();
+        }
         setError(adapted);
         setResult(null);
         throw adapted;
@@ -144,7 +155,7 @@ const useActionImpl = <
         setIsExecuting(false);
       }
     },
-    [actionId, executeAction, reduxStore],
+    [actionId, executeAction, reduxStore, markDenied],
   );
 
   return {
@@ -153,6 +164,7 @@ const useActionImpl = <
     result,
     error,
     reset,
+    canExecute,
   };
 };
 

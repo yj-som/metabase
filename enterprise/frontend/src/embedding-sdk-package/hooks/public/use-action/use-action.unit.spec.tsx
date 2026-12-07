@@ -10,6 +10,7 @@ import { renderWithSDKProviders } from "embedding-sdk-bundle/test/__support__/ui
 import { createMockSdkConfig } from "embedding-sdk-bundle/test/mocks/config";
 import { setupSdkState } from "embedding-sdk-bundle/test/server-mocks/sdk-init";
 import type { SdkActionId } from "embedding-sdk-bundle/types/action";
+import { ensureMetabaseProviderPropsStore } from "embedding-sdk-shared/lib/ensure-metabase-provider-props-store";
 import { defer } from "metabase/utils/promise";
 import { isUuid } from "metabase/utils/uuid";
 
@@ -37,6 +38,14 @@ const UPSTREAM_REJECTED: ExecuteResponse = {
     message: "Discount too large",
     "error-code": "upstream-rejected",
     "upstream-status": 422,
+  },
+};
+
+const NO_ACCESS: ExecuteResponse = {
+  status: 403,
+  body: {
+    message: "You don't have access to this action.",
+    "error-code": "no-access",
   },
 };
 
@@ -248,6 +257,72 @@ describe("useAction", () => {
       expect(retryId).toBe(requestId);
     });
   });
+
+  describe("canExecute", () => {
+    beforeEach(() => {
+      ensureMetabaseProviderPropsStore().updateInternalProps({ dataApp: null });
+    });
+
+    it("is executable when the bundle lists the action", () => {
+      setupCanExecute({ runnableActions: [REQUEST_DISCOUNT.entityId] });
+
+      expect(screen.getByTestId("first can execute")).toHaveTextContent("true");
+    });
+
+    it("isn't executable when the bundle doesn't list it", () => {
+      setupCanExecute({ runnableActions: ["otherAction000000001"] });
+
+      expect(screen.getByTestId("first can execute")).toHaveTextContent(
+        "false",
+      );
+    });
+
+    it("isn't executable outside a data app", () => {
+      setupCanExecute();
+
+      expect(screen.getByTestId("first can execute")).toHaveTextContent(
+        "false",
+      );
+    });
+
+    it("a query action is always executable", () => {
+      setup();
+
+      expect(screen.getByTestId("can execute")).toHaveTextContent("true");
+    });
+
+    it("a no-access error makes the action not executable for every hook", async () => {
+      setupCanExecute({
+        runnableActions: [REQUEST_DISCOUNT.entityId],
+        responses: [NO_ACCESS],
+      });
+
+      await userEvent.click(screen.getByText("first execute"));
+
+      await waitFor(() =>
+        expect(screen.getByTestId("first can execute")).toHaveTextContent(
+          "false",
+        ),
+      );
+      expect(screen.getByTestId("second can execute")).toHaveTextContent(
+        "false",
+      );
+    });
+
+    it("another error keeps the action executable", async () => {
+      setupCanExecute({
+        runnableActions: [REQUEST_DISCOUNT.entityId],
+        responses: [UPSTREAM_REJECTED],
+      });
+
+      await userEvent.click(screen.getByText("first execute"));
+
+      await waitFor(() =>
+        expect(fetchMock.callHistory.calls(HTTP_EXECUTE_PATH)).toHaveLength(1),
+      );
+      expect(screen.getByTestId("first can execute")).toHaveTextContent("true");
+    });
+  });
 });
 
 function getRequestIds() {
@@ -319,6 +394,59 @@ const HttpActionTestComponent = () => {
   );
 };
 
+type CanExecuteSetupOpts = {
+  runnableActions?: string[];
+  responses?: ExecuteResponse[];
+};
+
+function setupCanExecute({
+  runnableActions,
+  responses = [],
+}: CanExecuteSetupOpts = {}) {
+  respondInOrder(HTTP_EXECUTE_PATH, responses);
+
+  if (runnableActions !== undefined) {
+    ensureMetabaseProviderPropsStore().updateInternalProps({
+      dataApp: { name: "sales", runnableActions },
+    });
+  }
+
+  const { state } = setupSdkState();
+
+  renderWithSDKProviders(
+    <>
+      <CanExecuteTestComponent label="first" />
+      <CanExecuteTestComponent label="second" />
+    </>,
+    {
+      metabaseEmbeddingSdkBundleExports: { executeAction, getLoginStatus },
+      storeInitialState: state,
+      componentProviderProps: {
+        authConfig: createMockSdkConfig(),
+      },
+    },
+  );
+}
+
+const CanExecuteTestComponent = ({ label }: { label: string }) => {
+  const { execute, canExecute } = useDataAppAction(REQUEST_DISCOUNT);
+
+  const submit = async () => {
+    try {
+      await execute({ deal_id: 1 });
+    } catch {
+      // the test reads canExecute
+    }
+  };
+
+  return (
+    <div>
+      <button onClick={submit}>{`${label} execute`}</button>
+      <div data-testid={`${label} can execute`}>{String(canExecute)}</div>
+    </div>
+  );
+};
+
 type SetupProps = {
   actionId?: SdkActionId | null;
   status?: number;
@@ -360,7 +488,7 @@ const TestComponent = ({
   actionId: SdkActionId | null;
   onResolved: (value: unknown) => void;
 }) => {
-  const { execute, isExecuting, result, error, reset } = useAction<{
+  const { execute, isExecuting, result, error, reset, canExecute } = useAction<{
     amount: number;
   }>(actionId);
 
@@ -381,6 +509,7 @@ const TestComponent = ({
       <div data-testid="error">
         {error ? (error.data.message ?? "") : "null"}
       </div>
+      <div data-testid="can execute">{String(canExecute)}</div>
     </div>
   );
 };
