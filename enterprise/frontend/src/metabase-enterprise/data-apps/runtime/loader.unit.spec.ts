@@ -120,24 +120,6 @@ describe("fetchDataAppBundleCode", () => {
     },
   );
 
-  it.each([false, true])(
-    "reports the server's message when the app lists a missing action (embedded: %s)",
-    async (embedded) => {
-      const message =
-        "This app uses an action that no longer exists. Ask an admin to fix it.";
-      setup(
-        new Response(
-          JSON.stringify({ "error-code": "data-app-action-missing", message }),
-          { status: 409, headers: { "Content-Type": "application/json" } },
-        ),
-      );
-
-      await expect(
-        fetchDataAppBundleCode("demo", { embedded }),
-      ).rejects.toMatchObject({ status: 409, message });
-    },
-  );
-
   it("reads the CSP alongside the bundle source and allowed hosts", async () => {
     setup(
       new Response("CODE", {

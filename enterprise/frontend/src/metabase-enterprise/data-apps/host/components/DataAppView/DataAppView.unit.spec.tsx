@@ -183,12 +183,6 @@ describe("DataAppView", () => {
       title: "This data app is outdated",
       message: "This app was built for version 1 of data apps.",
     },
-    {
-      code: "data-app-action-missing",
-      title: "This data app can’t be opened",
-      message:
-        "This app uses an action that no longer exists. Ask an admin to fix it.",
-    },
   ])(
     "shows $title with the API's message instead of the app when the app 409s with $code",
     ({ code, title, message }) => {
@@ -207,17 +201,6 @@ describe("DataAppView", () => {
       message:
         "This app was built for version 1 of data apps. Migrate it to the current version, then rebuild and sync it again.",
     },
-    {
-      app: {
-        missing_actions: [
-          createMockEntityId("aRcHiVeDaCtIoNiDxxxx1"),
-          createMockEntityId("gOnEaCtIoNeNtItYiDxx2"),
-        ],
-      },
-      title: "This data app can’t be opened",
-      message:
-        "This app lists actions that don’t exist, were archived, or aren’t HTTP actions: aRcHiVeDaCtIoNiDxxxx1, gOnEaCtIoNeNtItYiDxx2. Remove them from its allowed actions, in Data Studio or its data_app.yaml, or restore them.",
-    },
   ])(
     "shows $title instead of the app to an admin, who still receives the app's metadata",
     ({ app, title, message }) => {
@@ -228,6 +211,21 @@ describe("DataAppView", () => {
       expect(screen.queryByTitle("Sales")).not.toBeInTheDocument();
     },
   );
+
+  it("opens an app that lists a missing action, for an admin too", () => {
+    setup({
+      data: createMockDataApp({
+        name: "Sales",
+        missing_actions: [createMockEntityId("aRcHiVeDaCtIoNiDxxxx1")],
+      }),
+      isAdmin: true,
+    });
+
+    expect(screen.getByTitle("Sales")).toBeInTheDocument();
+    expect(
+      screen.queryByText("This data app can’t be opened"),
+    ).not.toBeInTheDocument();
+  });
 
   describe("when MB_ISOLATED_ORIGIN can't be used", () => {
     const settings: Partial<Settings> = {
