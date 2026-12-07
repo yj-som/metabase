@@ -9,9 +9,9 @@ import {
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { screen, within } from "__support__/ui";
-import { useMetabotPrompt } from "metabase/metabot";
 import { METABOT_ERR_MSG } from "metabase/metabot/constants";
 import {
+  DraftProbe,
   enterChatMessage,
   forkButton,
   input,
@@ -34,18 +34,7 @@ const METABOT_NAME = "Doc";
 
 const SAVED_CONVERSATION_ID = "11111111-1111-1111-1111-111111111111";
 
-const APP_DRAFT = "Regular Metabot draft";
-
-/** Shows and sets the draft of the regular Metabot (the omnibot agent). */
-function AppDraftProbe() {
-  const { prompt, setPrompt } = useMetabotPrompt("omnibot");
-  return (
-    <>
-      <output data-testid="app-draft">{prompt}</output>
-      <button onClick={() => setPrompt(APP_DRAFT)}>Set app draft</button>
-    </>
-  );
-}
+const APP_DRAFT = "app draft";
 
 type SetupOpts = {
   isConfigured?: boolean;
@@ -62,7 +51,7 @@ function setup({
     ui: (
       <>
         <TroubleshootingChat />
-        <AppDraftProbe />
+        <DraftProbe agentId="omnibot" label="app" />
       </>
     ),
     isConfigured,
@@ -83,10 +72,12 @@ describe("TroubleshootingChat", () => {
     setup();
 
     expect(
-      await screen.findByRole("heading", { name: `Troubleshoot with Doc` }),
+      await screen.findByRole("heading", {
+        name: `Troubleshoot with ${METABOT_NAME}`,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(/looks at this instance/)).toHaveTextContent(
-      "Doc looks at this instance and its databases to help find the cause of a problem, without changing your settings or content. Your messages and what it reads, including some of your data, go to your AI provider.",
+      `${METABOT_NAME} looks at this instance to help find the cause of a problem, without changing your settings or content. Your messages and what it reads, including some of your data, go to your AI provider.`,
     );
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
@@ -122,7 +113,7 @@ describe("TroubleshootingChat", () => {
     setup();
 
     await userEvent.click(
-      await screen.findByRole("button", { name: "Set app draft" }),
+      await screen.findByRole("button", { name: "Type in app" }),
     );
     expect(await input()).toHaveTextContent("");
 
@@ -240,7 +231,9 @@ describe("TroubleshootingChat", () => {
     setup({ isMetabotEnabled: false });
 
     expect(
-      screen.queryByRole("heading", { name: "Troubleshoot with Doc" }),
+      screen.queryByRole("heading", {
+        name: `Troubleshoot with ${METABOT_NAME}`,
+      }),
     ).not.toBeInTheDocument();
   });
 

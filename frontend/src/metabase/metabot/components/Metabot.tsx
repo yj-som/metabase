@@ -3,7 +3,6 @@ import { tinykeys } from "tinykeys";
 import { t } from "ttag";
 
 import MetabotFailure from "assets/img/metabot-failure.svg?component";
-import { listTag } from "metabase/api/tags";
 import ErrorBoundary from "metabase/common/components/ErrorBoundary";
 import { getUser } from "metabase/current-user";
 import {
@@ -12,24 +11,14 @@ import {
   useUserMetabotPermissions,
 } from "metabase/metabot/hooks";
 import { Sidebar } from "metabase/nav/components/Sidebar";
-import { useDispatch, useSelector } from "metabase/redux";
+import { useSelector } from "metabase/redux";
 import type { SuggestionModel } from "metabase/rich_text_editing/tiptap/extensions/shared/types";
-import {
-  ActionIcon,
-  Box,
-  Button,
-  Flex,
-  Icon,
-  Text,
-  Tooltip,
-} from "metabase/ui";
+import { ActionIcon, Box, Button, Flex, Icon, Text } from "metabase/ui";
 
 import { trackMetabotChatOpened } from "../analytics";
-import { metabotApi } from "../api";
-import { isHistoryEnabledProfile } from "../constants";
 import type { MetabotAgentId } from "../state";
 
-import { MetabotConversationHistory } from "./MetabotChat/MetabotConversationHistory";
+import { MetabotConversationActions } from "./MetabotChat/MetabotConversationActions";
 import { createLazyMetabotChat, prefetchMetabotChat } from "./MetabotChat/lazy";
 
 const MetabotErrorFallback = ({ onRetry }: { onRetry: () => void }) => {
@@ -62,14 +51,6 @@ const MetabotErrorFallback = ({ onRetry }: { onRetry: () => void }) => {
 const MetabotSidebarActions = ({ agentId }: { agentId: MetabotAgentId }) => {
   const metabot = useMetabotAgent(agentId);
   const { isConfigured } = useUserMetabotPermissions();
-  const dispatch = useDispatch();
-
-  const handleNewConversation = () => {
-    metabot.createNewConversation();
-    dispatch(
-      metabotApi.util.invalidateTags([listTag("metabot-prompt-suggestions")]),
-    );
-  };
 
   const handleCloseChat = () => {
     metabot.setPrompt("");
@@ -78,25 +59,7 @@ const MetabotSidebarActions = ({ agentId }: { agentId: MetabotAgentId }) => {
 
   return (
     <Flex gap="sm">
-      {isConfigured && (
-        <Tooltip label={t`New conversation`} position="bottom">
-          <ActionIcon
-            variant="subtle"
-            onClick={handleNewConversation}
-            aria-label={t`New conversation`}
-            data-testid="metabot-new-conversation"
-          >
-            <Icon c="text-primary" name="edit_document_outlined" size={16} />
-          </ActionIcon>
-        </Tooltip>
-      )}
-      {isConfigured && isHistoryEnabledProfile(metabot.profile) && (
-        <MetabotConversationHistory
-          profileId={metabot.profile}
-          activeConversationId={metabot.conversationId}
-          onConversationSelect={metabot.loadConversation}
-        />
-      )}
+      {isConfigured && <MetabotConversationActions agentId={agentId} />}
       <ActionIcon
         variant="subtle"
         onClick={handleCloseChat}

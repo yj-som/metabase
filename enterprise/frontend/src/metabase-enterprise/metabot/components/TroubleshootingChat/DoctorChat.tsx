@@ -1,19 +1,18 @@
 import { useDisclosure } from "@mantine/hooks";
-import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { AIProviderConfigurationModal } from "metabase/metabot/components/AIProviderConfigurationModal";
 import { AIProviderConfigurationNotice } from "metabase/metabot/components/AIProviderConfigurationNotice";
 import { MetabotChatComposer } from "metabase/metabot/components/MetabotChat/MetabotChatComposer";
 import { MetabotChatEditor } from "metabase/metabot/components/MetabotChat/MetabotChatEditor";
-import { MetabotConversationHistory } from "metabase/metabot/components/MetabotChat/MetabotConversationHistory";
+import { MetabotConversationActions } from "metabase/metabot/components/MetabotChat/MetabotConversationActions";
 import { MetabotMessagesPane } from "metabase/metabot/components/MetabotChat/MetabotMessagesPane";
 import { useMetabotAgent } from "metabase/metabot/hooks";
 import type { MetabotAgentId } from "metabase/metabot/state";
 import type { SuggestionModel } from "metabase/rich_text_editing/tiptap/extensions/shared/types";
 import { useSetting } from "metabase/settings";
 import { SettingsSection } from "metabase/settings-components";
-import { ActionIcon, Flex, Group, Icon, Stack, Tooltip } from "metabase/ui";
+import { Flex, Group, Stack } from "metabase/ui";
 
 import S from "./DoctorChat.module.css";
 
@@ -22,8 +21,6 @@ import S from "./DoctorChat.module.css";
 const DOCTOR_AGENT_ID: MetabotAgentId = "doctor";
 // A mention sends the name and the id of the database in the message.
 const SUGGESTION_MODELS: SuggestionModel[] = ["database"];
-// The chat is on this page, so the Metabot sidebar must stay closed.
-const REQUEST_OPTIONS = { preventOpenSidebar: true } as const;
 
 /**
  * The chat with the doctor (the `doctor` Metabot profile) on Admin > Help.
@@ -43,7 +40,6 @@ export function DoctorChat() {
     prompt,
     setPrompt,
     promptInputRef,
-    profile,
     messages,
     conversationId,
     retryMessage,
@@ -56,7 +52,6 @@ export function DoctorChat() {
     cancelRequest,
     refreshConversation,
     createNewConversation,
-    loadConversation,
   } = useMetabotAgent(DOCTOR_AGENT_ID);
 
   const hasMessages = messages.length > 0;
@@ -69,21 +64,7 @@ export function DoctorChat() {
       <Stack gap="md">
         {isConfigured && (
           <Group justify="flex-end" gap="sm">
-            <Tooltip label={t`New conversation`} position="bottom">
-              <ActionIcon
-                variant="subtle"
-                onClick={createNewConversation}
-                aria-label={t`New conversation`}
-                data-testid="metabot-new-conversation"
-              >
-                <Icon c="text-primary" name="edit_document_outlined" />
-              </ActionIcon>
-            </Tooltip>
-            <MetabotConversationHistory
-              profileId={profile}
-              activeConversationId={conversationId}
-              onConversationSelect={loadConversation}
-            />
+            <MetabotConversationActions agentId={DOCTOR_AGENT_ID} />
           </Group>
         )}
         {hasMessages && (
@@ -96,59 +77,47 @@ export function DoctorChat() {
             agentId={DOCTOR_AGENT_ID}
             size="md"
             onRetryMessage={retryMessage}
-            onContinueMessage={
-              continueResponse && (() => continueResponse(REQUEST_OPTIONS))
-            }
+            onContinueMessage={continueResponse}
             onRefreshConversation={refreshConversation}
           />
         )}
-        {isConfigured ? (
-          <MetabotChatComposer
-            longChatNotice={longChatNotice}
-            isContextWindowFull={isContextWindowFull}
-            onNewChat={createNewConversation}
+        <MetabotChatComposer
+          longChatNotice={longChatNotice}
+          isContextWindowFull={isContextWindowFull}
+          onNewChat={createNewConversation}
+        >
+          <Flex
+            bd="1px solid border-neutral"
+            bdrs="sm"
+            pr="0.75rem"
+            className={S.inputContainer}
           >
-            <InputBox>
+            {isConfigured ? (
               <MetabotChatEditor
                 ref={promptInputRef}
                 value={prompt}
                 onChange={setPrompt}
-                onSubmit={() => submitInput(prompt, REQUEST_OPTIONS)}
+                onSubmit={() => submitInput(prompt)}
                 onStop={cancelRequest}
                 isResponding={isDoingScience}
                 placeholder={t`Describe the problem that you see on this instance`}
                 suggestionConfig={{ suggestionModels: SUGGESTION_MODELS }}
               />
-            </InputBox>
-          </MetabotChatComposer>
-        ) : (
-          <InputBox>
-            <AIProviderConfigurationNotice
-              p="0.75rem"
-              featureName={metabotName}
-              inline
-              onConfigureAi={openAiProviderModal}
-            />
-          </InputBox>
-        )}
+            ) : (
+              <AIProviderConfigurationNotice
+                p="0.75rem"
+                featureName={metabotName}
+                inline
+                onConfigureAi={openAiProviderModal}
+              />
+            )}
+          </Flex>
+        </MetabotChatComposer>
       </Stack>
       <AIProviderConfigurationModal
         opened={isAiProviderModalOpen}
         onClose={closeAiProviderModal}
       />
     </SettingsSection>
-  );
-}
-
-function InputBox({ children }: { children: ReactNode }) {
-  return (
-    <Flex
-      bd="1px solid border-neutral"
-      bdrs="sm"
-      pr="0.75rem"
-      className={S.inputContainer}
-    >
-      {children}
-    </Flex>
   );
 }

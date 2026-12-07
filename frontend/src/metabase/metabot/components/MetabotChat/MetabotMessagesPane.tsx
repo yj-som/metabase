@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, memo } from "react";
 
 import { useSetting } from "metabase/settings";
 import { Box } from "metabase/ui";
@@ -42,8 +42,10 @@ type MetabotMessagesPaneProps = Pick<
  * each new user message to the top, and keeps the space below the latest turn
  * free for the reply. It shows the reasoning of the model only when the AI
  * provider supports it (`llm-metabot-supports-reasoning?`).
+ *
+ * It is memoized, because its chat re-renders on each keystroke of the draft.
  */
-export function MetabotMessagesPane({
+export const MetabotMessagesPane = memo(function MetabotMessagesPane({
   className,
   emptyState,
   ...messagesProps
@@ -80,4 +82,4 @@ export function MetabotMessagesPane({
       )}
     </Box>
   );
-}
+});

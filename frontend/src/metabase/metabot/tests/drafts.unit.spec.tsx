@@ -3,26 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { renderWithProviders, screen } from "__support__/ui";
 
 import { MetabotProvider, useMetabotPrompt } from "../context";
-import type { MetabotAgentId } from "../state";
 
-/** Shows and sets the draft of one agent. */
-function DraftProbe({
-  agentId,
-  label,
-}: {
-  agentId: MetabotAgentId;
-  label: string;
-}) {
-  const { prompt, setPrompt } = useMetabotPrompt(agentId);
-  return (
-    <>
-      <output data-testid={`${label}-draft`}>{prompt}</output>
-      <button
-        onClick={() => setPrompt(`${label} draft`)}
-      >{`Type in ${label}`}</button>
-    </>
-  );
-}
+import { DraftProbe } from "./utils";
 
 /** Tells whether two surfaces of omnibot get the same input ref, and doctor another one. */
 function InputRefProbe() {
