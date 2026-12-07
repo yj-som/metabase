@@ -358,7 +358,7 @@
 
 (mu/defn synced-action-items :- [:sequential ::actions.schema/action]
   "The Actions with `ids`, with their model and its Collection, and their own Collection, with ancestors, as remote
-  sync lists them; an HTTP action, which lives in the top-level actions folder, in no Collection."
+  sync lists them; an HTTP action, which lives in the top-level http-actions folder, in no Collection."
   [ids :- [:sequential pos-int?]]
   (let [root         (collection.root/hydrated-root-collection)
         actions-root (collection.root/hydrated-root-collection :data-actions)]

@@ -187,8 +187,8 @@
 (deftest generate-test
   (mt/with-premium-features #{:data-apps}
     (mt/with-model-cleanup [:model/Action]
-      (doseq [[file-name path] [["request_discount.yaml" "actions/requestdiscount.yaml"]
-                                ["file_bug_report.yaml" "actions/filebugreport.yaml"]]
+      (doseq [[file-name path] [["request_discount.yaml" "http-actions/requestdiscount.yaml"]
+                                ["file_bug_report.yaml" "http-actions/filebugreport.yaml"]]
               :let [text      (slurp (io/resource (str "http_actions/" file-name)))
                     entity    (serialization/parse-entity-yaml text)
                     generated (generate 200 text)]]

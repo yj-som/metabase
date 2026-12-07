@@ -14,11 +14,11 @@
 (set! *warn-on-reflection* true)
 
 (defn- load-file!
-  "Loads a dump holding `content` as the file `actions/requestdiscount.yaml`, whatever action it holds, with `opts` of
-  [[ee.serialization/load-metabase!]], returning its report."
+  "Loads a dump holding `content` as the file `http-actions/requestdiscount.yaml`, whatever action it holds, with
+  `opts` of [[ee.serialization/load-metabase!]], returning its report."
   [content & {:as opts}]
   (ts/with-random-dump-dir [dump-dir "serdesv2-"]
-    (let [file (io/file dump-dir "actions" "requestdiscount.yaml")]
+    (let [file (io/file dump-dir "http-actions" "requestdiscount.yaml")]
       (io/make-parents file)
       (spit file content)
       (ee.serialization/load-metabase! (ee.serialization/ingest-yaml dump-dir) (merge {:reindex? false} opts)))))

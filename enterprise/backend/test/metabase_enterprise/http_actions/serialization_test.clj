@@ -32,8 +32,8 @@
                     "nothing else")
         (is (= #{:name :description :entity_id :type k :serdes/meta} (set (keys exported))))
         (is (= (get entity k) (get exported k))))
-      (testing (str file-name ": an HTTP action is stored in the top-level actions folder, named after its name")
-        (is (= [[{:label "actions"} {:label (:name entity) :key eid}]]
+      (testing (str file-name ": an HTTP action is stored in the top-level http-actions folder, named after its name")
+        (is (= [[{:label "http-actions" :style :slug} {:label (:name entity) :key eid}]]
                (serialization/batch-storage-paths [exported])))))))
 
 (deftest creator-not-exported-test

@@ -10,7 +10,7 @@
 
 (def ^:private path
   "The path of the file of the HTTP action of [[actions-rest.tu/request-discount-yaml]]."
-  "actions/requestdiscount.yaml")
+  "http-actions/requestdiscount.yaml")
 
 (deftest remote-sync-change-list-test
   (remote-sync.tu/with-repository [url]
