@@ -3,9 +3,7 @@
   (:require
    [clojure.string :as str]
    [metabase.util.json :as json]
-   [ring.util.codec :as codec])
-  (:import
-   (java.net URLEncoder)))
+   [ring.util.codec :as codec]))
 
 (set! *warn-on-reflection* true)
 
@@ -16,8 +14,8 @@
   [value]
   (let [json-escaped (let [s (json/encode value)] (subs s 1 (dec (count s))))
         url-encoded  (codec/url-encode value)
-        ;; ring leaves `+` and `~` as they are, other encoders do not
-        strict       (URLEncoder/encode ^String value "UTF-8")]
+        ;; `url-encode` leaves `+` and `~` as they are, `form-encode` and other encoders do not
+        strict       (codec/form-encode value)]
     (distinct
      [value
       url-encoded

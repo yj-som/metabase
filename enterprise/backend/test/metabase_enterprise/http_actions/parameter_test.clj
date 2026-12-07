@@ -3,7 +3,8 @@
    [clojure.string :as str]
    [clojure.test :refer :all]
    [metabase-enterprise.http-actions.parameter :as parameter]
-   [metabase-enterprise.http-actions.test-util :refer [request-discount thrown]]))
+   [metabase-enterprise.http-actions.test-util :refer [request-discount thrown]]
+   [metabase.test :as mt]))
 
 (set! *warn-on-reflection* true)
 
@@ -61,3 +62,18 @@
                        {:slug "source" :type "string" :hidden true :required true}]]
       (is (=? {:status-code 400 :error-code "not-configured" :message #".*source.*"}
               (thrown #(request-values [parameter] {})))))))
+
+(deftest computed-parameters-test
+  (mt/with-premium-features #{:data-apps}
+    (testing "parameters map their types, and a hidden one is left out"
+      (is (= [{:id "flag" :slug "flag" :name "Flag" :type :boolean/= :target [:variable [:template-tag "flag"]]
+               :required false}
+              {:id "day" :slug "day" :name "Day" :type :date/single :target [:variable [:template-tag "day"]]
+               :required false}
+              {:id "at" :slug "at" :name "When" :type :date/single :target [:variable [:template-tag "at"]]
+               :required true}]
+             (parameter/computed-parameters
+              {:parameters [{:slug "flag" :type "boolean"}
+                            {:slug "day" :type "date"}
+                            {:slug "fixed" :type "string" :hidden true :default "x"}
+                            {:slug "at" :type "datetime" :name "When" :required true}]}))))))

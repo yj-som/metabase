@@ -112,14 +112,12 @@
   "The secrets that HTTP requests can use, without their values, followed by the names that items use and no secret
   has."
   []
-  (api/check-superuser)
   (list-rows secrets))
 
 (api.macros/defendpoint :get "/secret/:id" :- ::secret
   "The secret with `id`, without its value."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (api/check-superuser)
   (present secrets id))
 
 (api.macros/defendpoint :post "/secret" :- ::secret
@@ -130,7 +128,6 @@
             [:name          ::http-request.schema/name]
             [:value         ms/NonBlankString]
             [:allowed_hosts ::http-request.schema/allowed-hosts]]]
-  (api/check-superuser)
   (create-row! secrets body))
 
 (api.macros/defendpoint :put "/secret/:id" :- ::secret
@@ -143,27 +140,23 @@
             [:name          {:optional true} ::http-request.schema/name]
             [:value         {:optional true} [:maybe :string]]
             [:allowed_hosts {:optional true} ::http-request.schema/allowed-hosts]]]
-  (api/check-superuser)
   (update-row! secrets id (cond-> body (str/blank? (:value body)) (dissoc :value))))
 
 (api.macros/defendpoint :delete "/secret/:id" :- ::api/generic-204-no-content
   "Delete a secret. Items that use its name see it as not set."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (api/check-superuser)
   (delete-row! secrets id))
 
 (api.macros/defendpoint :get "/env" :- [:sequential [:or ::env ::not-set]]
   "The env values that HTTP requests can use, followed by the names that items use and no env value has."
   []
-  (api/check-superuser)
   (list-rows env-values))
 
 (api.macros/defendpoint :get "/env/:id" :- ::env
   "The env value with `id`."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (api/check-superuser)
   (present env-values id))
 
 (api.macros/defendpoint :post "/env" :- ::env
@@ -173,7 +166,6 @@
    body :- [:map {:closed true}
             [:name  ::http-request.schema/name]
             [:value :string]]]
-  (api/check-superuser)
   (create-row! env-values body))
 
 (api.macros/defendpoint :put "/env/:id" :- ::env
@@ -184,16 +176,14 @@
    body :- [:map {:closed true}
             [:name  {:optional true} ::http-request.schema/name]
             [:value {:optional true} :string]]]
-  (api/check-superuser)
   (update-row! env-values id body))
 
 (api.macros/defendpoint :delete "/env/:id" :- ::api/generic-204-no-content
   "Delete an env value. Items that use its name see it as not set."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (api/check-superuser)
   (delete-row! env-values id))
 
 (def routes
   "`/api/ee/http-request` routes."
-  (api.macros/ns-handler *ns* +auth))
+  (api.macros/ns-handler *ns* api/+check-superuser +auth))

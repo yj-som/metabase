@@ -28,8 +28,7 @@
            :headers      {}
            :body-bytes   nil
            :content-type nil
-           :secret-names #{}
-           :env-names    #{}}
+           :secret-names #{}}
           overrides)))
 
 (defn- body-string [{:keys [^bytes body-bytes]}]

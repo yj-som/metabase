@@ -139,6 +139,11 @@
   ([action status]
    (mt/user-http-request :crowberto :post status "action" action)))
 
+(defn saved!
+  "`action`, created as [[create!]] does, as the model selects it."
+  [action]
+  (actions/select-action :id (:id (create! action))))
+
 (def app-grant
   "The grant a data app gives."
   {:http-grant :data-app :data-app {:id 1 :slug "crm" :entity_id "app_entity_id_00000000"}})
@@ -207,5 +212,4 @@
     handler opts
     (fn [_base-url requests]
       (mt/with-model-cleanup [:model/Action]
-        (let [{:keys [id]} (create! action)]
-          (f (actions/select-action :id id) requests)))))))
+        (f (saved! action) requests))))))

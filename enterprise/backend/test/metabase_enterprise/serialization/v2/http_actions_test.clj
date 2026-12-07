@@ -23,11 +23,6 @@
       (spit file content)
       (ee.serialization/load-metabase! (ee.serialization/ingest-yaml dump-dir) (merge {:reindex? false} opts)))))
 
-(defn- thrown
-  "The error `thunk` throws, or nil."
-  [thunk]
-  (try (thunk) nil (catch Exception e e)))
-
 (defn- with-text-after
   "`content` with `text` added after `marker`, which it holds exactly once."
   [content marker text]
@@ -77,7 +72,7 @@
       (let [content (with-text-after @http-actions.tu/request-discount-yaml
                       "      X-Idempotency-Key: \"{{request.id}}\"\n" "      X-Count: 3\n")]
         (testing "an HTTP action file with a wrong value fails to load like any entity, naming the entity and the value"
-          (let [e (thrown #(load-file! content))]
+          (let [e (is (thrown? Exception (load-file! content)))]
             (is (serialization/load-error? e))
             (is (=? {:model :model/Action :id "2cfpNUk0Pb5sItOz4jVAg"} (ex-data e)))
             (is (str/includes? (u/strip-error e nil) "http_action.request.headers"))))
@@ -89,7 +84,7 @@
 (deftest query-key-import-test
   (mt/with-model-cleanup [:model/Action]
     (testing "a hand-edited HTTP action file holding a query fails, naming the entity"
-      (let [e (thrown #(load-file! (str/replace @http-actions.tu/request-discount-yaml
-                                                "serdes/meta:\n" "query: []\nserdes/meta:\n")))]
+      (let [e (is (thrown? Exception (load-file! (str/replace @http-actions.tu/request-discount-yaml
+                                                              "serdes/meta:\n" "query: []\nserdes/meta:\n"))))]
         (is (=? {:model :model/Action :id "2cfpNUk0Pb5sItOz4jVAg"} (ex-data e)))
         (is (str/includes? (u/strip-error e nil) "an HTTP action has neither query nor implicit"))))))
