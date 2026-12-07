@@ -38,6 +38,19 @@ function setup({
   );
 }
 
+async function openPathPicker(body: string) {
+  setup({
+    testRun: createMockActionTestResult({
+      response: { status: 200, headers: {}, body, truncated: false },
+    }),
+  });
+  await userEvent.click(
+    within(screen.getByRole("region", { name: "Result" })).getByRole("button", {
+      name: "Pick from the last test response",
+    }),
+  );
+}
+
 describe("HttpResponseEditor success statuses", () => {
   it("lists what the server refuses about one of the statuses under them", () => {
     setup({
@@ -77,24 +90,10 @@ describe("HttpResponseEditor result fields", () => {
 
 describe("HttpResponseEditor result path picker", () => {
   it("shows only the first 10 items of a list", async () => {
-    setup({
-      testRun: createMockActionTestResult({
-        response: {
-          status: 200,
-          headers: {},
-          body: JSON.stringify({
-            items: Array.from({ length: 50 }, (_, id) => ({ id })),
-          }),
-          truncated: false,
-        },
+    await openPathPicker(
+      JSON.stringify({
+        items: Array.from({ length: 50 }, (_, id) => ({ id })),
       }),
-    });
-
-    await userEvent.click(
-      within(screen.getByRole("region", { name: "Result" })).getByRole(
-        "button",
-        { name: "Pick from the last test response" },
-      ),
     );
 
     expect(
@@ -111,23 +110,7 @@ describe("HttpResponseEditor result path picker", () => {
 
   it("opens on a deeply nested response and keeps the editor on screen", async () => {
     const depth = 1000;
-    setup({
-      testRun: createMockActionTestResult({
-        response: {
-          status: 200,
-          headers: {},
-          body: "[".repeat(depth) + "1" + "]".repeat(depth),
-          truncated: false,
-        },
-      }),
-    });
-
-    await userEvent.click(
-      within(screen.getByRole("region", { name: "Result" })).getByRole(
-        "button",
-        { name: "Pick from the last test response" },
-      ),
-    );
+    await openPathPicker("[".repeat(depth) + "1" + "]".repeat(depth));
 
     expect(
       await screen.findByRole("button", { name: "[0]" }),
@@ -137,23 +120,7 @@ describe("HttpResponseEditor result path picker", () => {
 
   it("offers paths 20 levels deep, and shows what is deeper as a value", async () => {
     const depth = 25;
-    setup({
-      testRun: createMockActionTestResult({
-        response: {
-          status: 200,
-          headers: {},
-          body: "[".repeat(depth) + "1" + "]".repeat(depth),
-          truncated: false,
-        },
-      }),
-    });
-
-    await userEvent.click(
-      within(screen.getByRole("region", { name: "Result" })).getByRole(
-        "button",
-        { name: "Pick from the last test response" },
-      ),
-    );
+    await openPathPicker("[".repeat(depth) + "1" + "]".repeat(depth));
 
     expect(
       await screen.findByRole("button", { name: "[0]".repeat(20) }),
@@ -165,25 +132,11 @@ describe("HttpResponseEditor result path picker", () => {
   });
 
   it("shows only the first 100 fields of an object", async () => {
-    setup({
-      testRun: createMockActionTestResult({
-        response: {
-          status: 200,
-          headers: {},
-          body: JSON.stringify(
-            Object.fromEntries(
-              Array.from({ length: 150 }, (_, index) => [`f${index}`, index]),
-            ),
-          ),
-          truncated: false,
-        },
-      }),
-    });
-
-    await userEvent.click(
-      within(screen.getByRole("region", { name: "Result" })).getByRole(
-        "button",
-        { name: "Pick from the last test response" },
+    await openPathPicker(
+      JSON.stringify(
+        Object.fromEntries(
+          Array.from({ length: 150 }, (_, index) => [`f${index}`, index]),
+        ),
       ),
     );
 

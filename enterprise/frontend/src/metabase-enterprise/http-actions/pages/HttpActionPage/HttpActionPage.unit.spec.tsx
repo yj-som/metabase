@@ -735,24 +735,6 @@ describe("HttpActionPage", () => {
       expect(fetchMock.callHistory.calls("action-test")).toHaveLength(1);
     });
 
-    it("names the saved action in a test of it without unsaved changes", async () => {
-      setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/http-actions/1/test" });
-
-      await sendTest();
-      await waitFor(() =>
-        expect(fetchMock.callHistory.calls("action-test")).toHaveLength(1),
-      );
-
-      expect(
-        screen.queryByRole("button", { name: "Save" }),
-      ).not.toBeInTheDocument();
-      expect(getLastTestBody()).toMatchObject({
-        action_id: REQUEST_DISCOUNT.id,
-        action: { type: "http_action" },
-      });
-    });
-
     it("sends a new action that has no name yet", async () => {
       setupTestActionEndpoint(TEST_RUN);
       setup({ initialRoute: "/data-studio/http-actions/new" });
@@ -865,6 +847,10 @@ describe("HttpActionPage", () => {
 
       await sendTest();
       await screen.findByRole("region", { name: "Raw response" });
+      expect(getLastTestBody()).toMatchObject({
+        action_id: REQUEST_DISCOUNT.id,
+        action: { type: "http_action" },
+      });
       expect(
         screen.queryByText(STALE_RESPONSE_MESSAGE),
       ).not.toBeInTheDocument();
