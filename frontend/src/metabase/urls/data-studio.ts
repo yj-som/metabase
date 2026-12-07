@@ -134,6 +134,10 @@ export function dataStudioHttpActionVariables() {
   return `${dataStudioHttpActions()}/variables`;
 }
 
+export function dataStudioHttpActionIdentity() {
+  return `${dataStudioHttpActions()}/identity`;
+}
+
 export function dataStudioArchivedHttpActions() {
   return `${dataStudioHttpActions()}/archived`;
 }

@@ -11,6 +11,7 @@ export type {
 export {
   DEFAULT_TIMEOUT_MS,
   MAX_TIMEOUT_MS,
+  getDeclaredNames,
   getParameterItems,
   scanRequestPlaceholders,
   setMethod,

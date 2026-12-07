@@ -223,48 +223,99 @@ describe("HttpActionPage", () => {
       expect(header).toHaveValue("Key {{request.id}}");
     });
 
-    it("shows an undeclared secret that the save refused next to the secrets, until it is declared", async () => {
+    it("declares a secret of the instance that a header starts using, after those the action declares, with no Remove", async () => {
+      setup({
+        secrets: [
+          createMockHttpRequestSecret(),
+          createMockHttpRequestSecret({ id: 2, name: "other_token" }),
+        ],
+      });
+
+      const header = within(
+        await screen.findByRole("region", { name: "Headers" }),
+      ).getByLabelText("Header value");
+      await userEvent.clear(header);
+      // `{{` types one brace
+      await userEvent.type(header, "Bearer {{{{secrets.oth");
+      await userEvent.click(
+        await screen.findByRole("option", { name: "secrets.other_token" }),
+      );
+      expect(header).toHaveValue("Bearer {{secrets.other_token}}");
+
+      const secrets = screen.getByRole("region", { name: "Secrets" });
+      expect(
+        within(secrets).getByRole("listitem", { name: "other_token" }),
+      ).toBeInTheDocument();
+      expect(
+        within(secrets).queryByRole("button", { name: "Remove other_token" }),
+      ).not.toBeInTheDocument();
+      expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
+        name: REQUEST_DISCOUNT.name,
+        http_action: {
+          ...REQUEST_DISCOUNT.http_action,
+          secrets: ["crm_api_token", "other_token"],
+          request: {
+            ...REQUEST_DISCOUNT.http_action.request,
+            headers: { Authorization: "Bearer {{secrets.other_token}}" },
+          },
+        },
+      });
+    });
+
+    it("shows a declared secret the request doesn't use as not used, with a Remove that drops it from the save, and none for one it uses", async () => {
       setup({
         action: createMockHttpRequestAction({
           ...REQUEST_DISCOUNT,
           http_action: {
             ...REQUEST_DISCOUNT.http_action,
-            secrets: [],
+            secrets: ["crm_api_token", "old_token"],
           },
         }),
       });
-      fetchMock.modifyRoute(PUT_ROUTE, {
-        response: refusal({
-          "http_action.secrets":
-            "These placeholders aren't declared in secrets: {{secrets.crm_api_token}}.",
+
+      const secrets = await screen.findByRole("region", { name: "Secrets" });
+      const usedSecret = within(secrets).getByRole("listitem", {
+        name: "crm_api_token",
+      });
+      const unusedSecret = within(secrets).getByRole("listitem", {
+        name: "old_token",
+      });
+      expect(usedSecret).not.toHaveTextContent("Not used");
+      expect(
+        within(usedSecret).queryByRole("button", {
+          name: "Remove crm_api_token",
         }),
+      ).not.toBeInTheDocument();
+      expect(unusedSecret).toHaveTextContent("Not used");
+
+      await clickButton(unusedSecret, "Remove old_token");
+      expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
+        name: REQUEST_DISCOUNT.name,
+        http_action: REQUEST_DISCOUNT.http_action,
+      });
+    });
+
+    it("shows a refused save's error about a declared secret next to the secrets", async () => {
+      const message =
+        "must start with a letter and hold only letters, digits and underscores";
+      setup();
+      fetchMock.modifyRoute(PUT_ROUTE, {
+        response: refusal({ "http_action.secrets[1]": message }),
       });
 
       await replaceText(
-        await screen.findByLabelText("URL"),
-        "https://crm.acme.com/deals/{{params.deal_id}}",
+        within(
+          await screen.findByRole("region", { name: "Headers" }),
+        ).getByLabelText("Header value"),
+        "Bearer {{secrets.1token}}",
       );
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
-      const secrets = screen.getByRole("region", { name: "Secrets" });
       expect(
-        await within(secrets).findByText(
-          "These placeholders aren't declared in secrets: {{secrets.crm_api_token}}.",
-        ),
+        await within(
+          screen.getByRole("region", { name: "Secrets" }),
+        ).findByText(message),
       ).toBeInTheDocument();
-
-      await userEvent.type(
-        within(secrets).getByLabelText("Add a secret"),
-        "crm_api_token{enter}",
-      );
-      // until the resolve of the changed draft answers
-      await waitFor(() =>
-        expect(
-          within(secrets).queryByText(
-            "These placeholders aren't declared in secrets: {{secrets.crm_api_token}}.",
-          ),
-        ).not.toBeInTheDocument(),
-      );
     });
 
     it("shows a refused save's error about the name while the name is the one it sent, without blocking a save, until a cancel", async () => {
@@ -394,6 +445,28 @@ describe("HttpActionPage", () => {
       expect(
         screen.queryByRole("button", { name: "Save" }),
       ).not.toBeInTheDocument();
+    });
+
+    it("warns about sending the user's identity only while it's on", async () => {
+      const warning = /Any service that holds the JWT SSO secret/;
+      setup();
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      expect(screen.queryByText(warning)).not.toBeInTheDocument();
+      await userEvent.click(identity);
+      expect(screen.getByText(warning)).toBeInTheDocument();
+    });
+
+    it("says the timeout's default and maximum", async () => {
+      setup();
+
+      expect(
+        await screen.findByText(
+          "How long to wait for the response, in milliseconds: 10,000 by default, up to 30,000.",
+        ),
+      ).toBeInTheDocument();
     });
 
     it("isn't dirty once a switch is turned back", async () => {

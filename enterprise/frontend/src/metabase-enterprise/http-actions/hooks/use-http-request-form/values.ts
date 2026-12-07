@@ -189,6 +189,17 @@ export function getParameterItems(
   }));
 }
 
+/**
+ * The secrets or env values the action declares when it's saved: `declared`, then each of `usedNames`, the names its
+ * placeholders use, that it lacks.
+ */
+export function getDeclaredNames(
+  declared: readonly string[] | undefined,
+  usedNames: readonly string[],
+): string[] {
+  return _.union(declared ?? [], usedNames);
+}
+
 /** The definition a save, test and resolve of `values` send. Undefined while the JSON body doesn't parse. */
 export function buildDefinition(
   values: HttpRequestFormValues,
@@ -208,10 +219,15 @@ export function buildDefinition(
   const builtParameters = getParameterItems(values).map(({ parameter }) =>
     getParameterMeaning(parameter),
   );
+  const usedNames = scanRequestPlaceholders(request);
   const builtResponse = buildResponse(response);
   return {
     ...rest,
-    ...nonEmpty({ parameters: builtParameters, secrets, env }),
+    ...nonEmpty({
+      parameters: builtParameters,
+      secrets: getDeclaredNames(secrets, usedNames.secrets),
+      env: getDeclaredNames(env, usedNames.env),
+    }),
     request: buildRequest(request, body.body),
     ...(builtResponse !== undefined ? { response: builtResponse } : {}),
   };

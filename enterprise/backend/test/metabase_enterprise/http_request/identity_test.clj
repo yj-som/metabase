@@ -126,7 +126,7 @@
                 (is (= "acme" (:org (signed-claims))))))))))))
 
 (def ^:private no-origin-message
-  "No origin is allowed to receive the user's identity: add one to Origins that receive the identity, on the Secrets tab.")
+  "No origin is allowed to receive the user's identity: add one to Origins that receive the identity, on the Identity tab.")
 
 (def ^:private no-secret-message
   "Sending the user's identity requires the JWT SSO secret, which isn't set.")

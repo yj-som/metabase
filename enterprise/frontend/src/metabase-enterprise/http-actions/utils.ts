@@ -93,7 +93,7 @@ const OPTIONAL_BLOCK = /\[\[[\s\S]*?\]\]/g;
 const USER_FIELDS = ["id", "email", "first_name", "last_name", "groups"];
 
 /** Whether `name` can name an HTTP action, a secret or an env value: a letter, then letters, digits and underscores. */
-export function isIdentifier(name: string): boolean {
+function isIdentifier(name: string): boolean {
   return IDENTIFIER.test(name);
 }
 

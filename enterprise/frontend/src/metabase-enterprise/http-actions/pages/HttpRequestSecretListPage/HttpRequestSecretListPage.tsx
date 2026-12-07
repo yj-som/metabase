@@ -18,8 +18,6 @@ import {
   getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
 
-import { HttpRequestIdentityPanel } from "./HttpRequestIdentityPanel";
-
 export function HttpRequestSecretListPage() {
   const { data, isLoading, error } = useListHttpRequestSecretsQuery();
   const [deleteSecret] = useDeleteHttpRequestSecretMutation();
@@ -34,9 +32,7 @@ export function HttpRequestSecretListPage() {
       columns={columns}
       Modal={HttpRequestSecretModal}
       onDelete={(secret) => deleteSecret(secret.id).unwrap()}
-    >
-      <HttpRequestIdentityPanel />
-    </HttpRequestValueList>
+    />
   );
 }
 

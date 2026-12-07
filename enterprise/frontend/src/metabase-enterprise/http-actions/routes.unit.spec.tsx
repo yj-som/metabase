@@ -6,7 +6,7 @@ describe("data studio HTTP action routes", () => {
   it("resolves every page", async () => {
     const loaders = lazyLoaders(getDataStudioHttpActionRoutes(() => null));
 
-    expect(loaders).toHaveLength(7);
+    expect(loaders).toHaveLength(8);
 
     for (const load of loaders) {
       expect((await load()).Component).toBeDefined();

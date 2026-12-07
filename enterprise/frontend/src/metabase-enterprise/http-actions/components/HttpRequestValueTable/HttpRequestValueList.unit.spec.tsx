@@ -3,12 +3,7 @@ import fetchMock from "fetch-mock";
 
 import {
   getRouteRequestBodies,
-  getRouteRequests,
-  setupHttpActionsEndpoints,
   setupHttpRequestItemsEndpoints,
-  setupSettingsEndpoints,
-  setupStatefulSettingsEndpoints,
-  setupUpdateSettingEndpoint,
 } from "__support__/server-mocks";
 import { mockRemoteSyncSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -21,17 +16,10 @@ import {
 } from "__support__/ui";
 import { reinitialize } from "metabase/plugins";
 import { Route } from "metabase/router";
-import { useListHttpActionsQuery } from "metabase-enterprise/api";
-import type {
-  HttpRequestEnv,
-  HttpRequestSecret,
-  SettingDefinition,
-} from "metabase-types/api";
+import type { HttpRequestEnv, HttpRequestSecret } from "metabase-types/api";
 import {
   createMockHttpRequestEnv,
   createMockHttpRequestSecret,
-  createMockSettingDefinition,
-  createMockTokenFeatures,
   createMockUser,
   createMockUserInfo,
 } from "metabase-types/api/mocks";
@@ -92,75 +80,22 @@ const ERP_URL: HttpRequestEnv = {
 
 const SECRET_VALUE = "s3cr3t-value";
 
-type JwtSharedSecret = "none" | "stored" | "env";
-
-// /api/setting masks a stored secret and leaves out one set by an env var
-const JWT_SHARED_SECRET_DEFINITIONS: Record<
-  JwtSharedSecret,
-  SettingDefinition<"jwt-shared-secret">
-> = {
-  none: createMockSettingDefinition({ key: "jwt-shared-secret", value: null }),
-  stored: createMockSettingDefinition({
-    key: "jwt-shared-secret",
-    value: "**********ab",
-  }),
-  env: createMockSettingDefinition({
-    key: "jwt-shared-secret",
-    value: null,
-    is_env_setting: true,
-    env_name: "MB_JWT_SHARED_SECRET",
-  }),
-};
-
-const IDENTITY_ORIGINS_ENV_DEFINITION = createMockSettingDefinition({
-  key: "http-request-identity-allowed-origins",
-  is_env_setting: true,
-  env_name: "MB_HTTP_REQUEST_IDENTITY_ALLOWED_ORIGINS",
-});
-
-/** Keeps the HTTP action list loaded, as another page that shows it would. */
-function HttpActionList() {
-  useListHttpActionsQuery();
-  return null;
-}
-
 type SetupOpts = {
   page?: "secrets" | "variables";
   secrets?: HttpRequestSecret[];
   envs?: HttpRequestEnv[];
-  jwtSharedSecret?: JwtSharedSecret;
-  identityOrigins?: string[];
-  areIdentityOriginsFromEnv?: boolean;
   isRemoteSyncReadOnly?: boolean;
-  hasHttpActionList?: boolean;
 };
 
 function setup({
   page = "secrets",
   secrets = [CRM_API_TOKEN, SLACK_BOT_TOKEN],
   envs = [CRM_BASE_URL, SLACK_API_URL, SHARED_API_URL, ERP_URL],
-  jwtSharedSecret = "none",
-  identityOrigins = [],
-  areIdentityOriginsFromEnv = false,
   isRemoteSyncReadOnly = false,
-  hasHttpActionList = false,
 }: SetupOpts = {}) {
-  const settings = mockRemoteSyncSettings(isRemoteSyncReadOnly, {
-    // JWT login also needs the identity provider URI, which signing the identity doesn't
-    "jwt-configured": false,
-    "http-request-identity-allowed-origins": identityOrigins,
-    "token-features": createMockTokenFeatures({ sso_jwt: true }),
-  });
+  const settings = mockRemoteSyncSettings(isRemoteSyncReadOnly);
   setupHttpRequestItemsEndpoints("secret", secrets);
   setupHttpRequestItemsEndpoints("env", envs);
-  setupStatefulSettingsEndpoints(settings.values);
-  setupSettingsEndpoints([
-    JWT_SHARED_SECRET_DEFINITIONS[jwtSharedSecret],
-    ...(areIdentityOriginsFromEnv ? [IDENTITY_ORIGINS_ENV_DEFINITION] : []),
-  ]);
-  if (hasHttpActionList) {
-    setupHttpActionsEndpoints([]);
-  }
   const state = createMockState({
     currentUser: createMockUser({ is_superuser: true }),
     settings,
@@ -170,14 +105,11 @@ function setup({
     <Route
       path="/"
       element={
-        <>
-          {page === "secrets" ? (
-            <HttpRequestSecretListPage />
-          ) : (
-            <HttpRequestEnvListPage />
-          )}
-          {hasHttpActionList && <HttpActionList />}
-        </>
+        page === "secrets" ? (
+          <HttpRequestSecretListPage />
+        ) : (
+          <HttpRequestEnvListPage />
+        )
       }
     />,
     { withRouter: true, storeInitialState: state },
@@ -209,14 +141,6 @@ async function openNewSecret() {
 async function getLastRequestBody(name: string) {
   await waitFor(() => expect(fetchMock.callHistory.called(name)).toBe(true));
   return getRouteRequestBodies(name).at(-1);
-}
-
-async function findIdentityPanel() {
-  const panel = await screen.findByRole("region", { name: "Identity" });
-  const origins = within(panel).getByLabelText(
-    "Origins that receive the identity",
-  );
-  return { panel, origins };
 }
 
 const PAGES = [
@@ -534,7 +458,7 @@ describe("HttpRequestValueList", () => {
       );
     });
 
-    it("keeps secrets and identity editable under a read-only remote sync, since this instance sets them", async () => {
+    it("keeps secrets editable under a read-only remote sync, since this instance sets them", async () => {
       setup({ isRemoteSyncReadOnly: true });
 
       const row = await findRow("crm_api_token");
@@ -543,116 +467,18 @@ describe("HttpRequestValueList", () => {
       expect(
         within(row).getByRole("button", { name: "crm_api_token options" }),
       ).toBeEnabled();
-      const { origins } = await findIdentityPanel();
-      expect(origins).toBeEnabled();
-    });
-  });
-
-  describe("identity", () => {
-    it("says that the JWT SSO secret isn't set, links to its settings and warns whom to trust", async () => {
-      setup({ jwtSharedSecret: "none" });
-
-      const panel = await screen.findByRole("region", { name: "Identity" });
-      expect(
-        await within(panel).findByText(
-          "The JWT SSO secret isn't set, so no action can send the user's identity.",
-        ),
-      ).toBeInTheDocument();
-      expect(
-        within(panel).getByRole("link", { name: "JWT SSO settings" }),
-      ).toHaveAttribute("href", "/admin/settings/authentication/jwt");
-      expect(
-        within(panel).getByText(
-          /Any service that holds the JWT SSO secret can create Metabase logins for anyone, admins included./,
-        ),
-      ).toBeInTheDocument();
     });
 
-    it.each<JwtSharedSecret>(["stored", "env"])(
-      "says that a JWT SSO secret set as %s is set, which is all that signing the identity needs",
-      async (jwtSharedSecret) => {
-        setup({ jwtSharedSecret });
-
-        const panel = await screen.findByRole("region", { name: "Identity" });
-        expect(
-          await within(panel).findByText("The JWT SSO secret is set."),
-        ).toBeInTheDocument();
-      },
-    );
-
-    it.each([
-      { edit: (origins: HTMLElement) => userEvent.clear(origins), saved: [] },
-      {
-        edit: (origins: HTMLElement) =>
-          userEvent.type(origins, "{enter} https://api.acme.com {enter}"),
-        saved: ["https://crm.acme.com", "https://api.acme.com"],
-      },
-    ])(
-      "saves the origins allowed to receive the identity, one per line: $saved",
-      async ({ edit, saved }) => {
-        setup({ identityOrigins: ["https://crm.acme.com"] });
-
-        const { panel, origins } = await findIdentityPanel();
-        expect(origins).toHaveValue("https://crm.acme.com");
-        await edit(origins);
-        await clickButton(panel, "Save");
-
-        await waitFor(() =>
-          expect(getRouteRequests("update-setting")).toEqual([
-            {
-              pathname: "/api/setting/http-request-identity-allowed-origins",
-              body: { value: saved },
-            },
-          ]),
-        );
-      },
-    );
-
-    it("shows an origin the backend refuses on the origins field", async () => {
-      const message =
-        'Invalid origin: "crm.acme.com". Expected scheme://host[:port] with scheme http or https.';
+    it("doesn't show the identity setup, which has its own tab", async () => {
       setup();
-      setupUpdateSettingEndpoint({ status: 400, body: message });
 
-      const { panel, origins } = await findIdentityPanel();
-      await userEvent.type(origins, "crm.acme.com");
-      await clickButton(panel, "Save");
-
-      expect(await within(panel).findByText(message)).toBeInTheDocument();
-      expect(origins).toHaveAttribute("aria-invalid", "true");
-    });
-
-    it("shows origins that an environment variable sets, read-only and with no save", async () => {
-      setup({
-        identityOrigins: ["https://crm.acme.com"],
-        areIdentityOriginsFromEnv: true,
-      });
-
-      const { panel, origins } = await findIdentityPanel();
+      await findRow("crm_api_token");
       expect(
-        await within(panel).findByText(
-          /MB_HTTP_REQUEST_IDENTITY_ALLOWED_ORIGINS/,
-        ),
-      ).toBeInTheDocument();
-      expect(origins).toHaveValue("https://crm.acme.com");
-      expect(origins).toHaveAttribute("readonly");
-      expect(
-        within(panel).queryByRole("button", { name: "Save" }),
+        screen.queryByRole("region", { name: "Identity" }),
       ).not.toBeInTheDocument();
-    });
-
-    it("refetches the HTTP actions after the origins are saved, since their status depends on them", async () => {
-      setup({ hasHttpActionList: true });
-      const actionListCalls = () =>
-        fetchMock.callHistory.calls("path:/api/action");
-      // one request for each HTTP action type
-      await waitFor(() => expect(actionListCalls()).toHaveLength(2));
-
-      const { panel, origins } = await findIdentityPanel();
-      await userEvent.type(origins, "https://crm.acme.com");
-      await clickButton(panel, "Save");
-
-      await waitFor(() => expect(actionListCalls()).toHaveLength(4));
+      expect(
+        screen.queryByLabelText("Origins that receive the identity"),
+      ).not.toBeInTheDocument();
     });
   });
 

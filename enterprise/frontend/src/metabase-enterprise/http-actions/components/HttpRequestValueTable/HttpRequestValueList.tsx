@@ -1,9 +1,9 @@
-import { type ComponentType, type ReactNode, useMemo, useState } from "react";
+import { type ComponentType, useMemo, useState } from "react";
 import { t } from "ttag";
 
 import { PageContainer } from "metabase/common/data-studio/components/PageContainer";
 import { usePageTitle } from "metabase/hooks/use-page-title";
-import { Button, Icon, Stack, type TreeTableColumnDef } from "metabase/ui";
+import { Button, Icon, type TreeTableColumnDef } from "metabase/ui";
 
 import { ChangeConfirmModal } from "../ChangeConfirmModal";
 import { HttpActionsSectionHeader } from "../HttpActionsSectionHeader";
@@ -33,8 +33,6 @@ type HttpRequestValueListProps<Stored extends StoredHttpRequestValue> = {
     onClose: () => void;
   }>;
   onDelete: (stored: Stored) => Promise<unknown>;
-  /** Under the list. */
-  children?: ReactNode;
 };
 
 /**
@@ -50,7 +48,6 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
   columns,
   Modal,
   onDelete,
-  children,
 }: HttpRequestValueListProps<Stored>) {
   const copy = getHttpRequestValueCopy(kind);
   usePageTitle(copy.pageTitle);
@@ -65,25 +62,22 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
   return (
     <PageContainer data-testid={copy.testId} gap={0}>
       <HttpActionsSectionHeader />
-      <Stack gap="2.5rem">
-        <HttpListTable
-          rows={rows}
-          columns={allColumns}
-          isLoading={isLoading}
-          error={error}
-          emptyMessage={copy.emptyMessage}
-          notFoundMessage={copy.notFoundMessage}
-          toolbar={
-            <Button
-              leftSection={<Icon name="add" />}
-              onClick={() => setModal({ type: "create", name: "" })}
-            >
-              {copy.newLabel}
-            </Button>
-          }
-        />
-        {children}
-      </Stack>
+      <HttpListTable
+        rows={rows}
+        columns={allColumns}
+        isLoading={isLoading}
+        error={error}
+        emptyMessage={copy.emptyMessage}
+        notFoundMessage={copy.notFoundMessage}
+        toolbar={
+          <Button
+            leftSection={<Icon name="add" />}
+            onClick={() => setModal({ type: "create", name: "" })}
+          >
+            {copy.newLabel}
+          </Button>
+        }
+      />
       {modal?.type === "create" && (
         <Modal initialName={modal.name} onClose={closeModal} />
       )}

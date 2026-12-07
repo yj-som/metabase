@@ -106,4 +106,4 @@
       error (conj error)
       (and (premium-features/has-feature? :sso-jwt)
            (empty? (http-request.settings/http-request-identity-allowed-origins)))
-      (conj (tru "No origin is allowed to receive the user''s identity: add one to Origins that receive the identity, on the Secrets tab.")))))
+      (conj (tru "No origin is allowed to receive the user''s identity: add one to Origins that receive the identity, on the Identity tab.")))))

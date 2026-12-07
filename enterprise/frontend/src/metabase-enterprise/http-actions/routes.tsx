@@ -28,6 +28,7 @@ export function getDataStudioHttpActionRoutes(IsAdmin: ComponentType) {
       />
       <Route path="secrets" lazy={page("HttpRequestSecretListPage")} />
       <Route path="variables" lazy={page("HttpRequestEnvListPage")} />
+      <Route path="identity" lazy={page("HttpRequestIdentityPage")} />
       <Route path=":actionId/:tab?" lazy={httpActionPage} />
     </Route>
   );

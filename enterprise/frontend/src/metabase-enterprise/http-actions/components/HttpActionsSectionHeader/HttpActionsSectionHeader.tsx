@@ -5,10 +5,11 @@ import { DataStudioBreadcrumbs } from "metabase/common/data-studio/components/Da
 import { PaneHeader } from "metabase/common/data-studio/components/PaneHeader";
 import * as Urls from "metabase/urls";
 
-/** The header of the section's list pages, with a tab for the actions, the secrets and the variables. */
+/** The header of the section's list pages, with a tab for the actions, the secrets, the variables and the identity. */
 export function HttpActionsSectionHeader() {
   const secretsUrl = Urls.dataStudioHttpActionSecrets();
   const variablesUrl = Urls.dataStudioHttpActionVariables();
+  const identityUrl = Urls.dataStudioHttpActionIdentity();
   // by prefix, so that a URL with a trailing slash selects its tab too
   const isUnder = (url: string) => (pathname: string) =>
     pathname.startsWith(url);
@@ -27,7 +28,8 @@ export function HttpActionsSectionHeader() {
               icon: "bolt",
               isSelected: (pathname) =>
                 !isUnder(secretsUrl)(pathname) &&
-                !isUnder(variablesUrl)(pathname),
+                !isUnder(variablesUrl)(pathname) &&
+                !isUnder(identityUrl)(pathname),
             },
             {
               label: t`Secrets`,
@@ -40,6 +42,12 @@ export function HttpActionsSectionHeader() {
               to: variablesUrl,
               icon: "variable",
               isSelected: isUnder(variablesUrl),
+            },
+            {
+              label: t`Identity`,
+              to: identityUrl,
+              icon: "person",
+              isSelected: isUnder(identityUrl),
             },
           ]}
         />

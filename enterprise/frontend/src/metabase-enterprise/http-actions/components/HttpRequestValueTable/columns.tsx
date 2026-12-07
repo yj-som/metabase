@@ -37,22 +37,23 @@ export function getNameColumn<Stored>(
     cell: ({ row }) => {
       const { name, caseClashName } = row.original;
       return (
-        <Stack gap="xs" py="sm" miw={0}>
-          <Ellipsified>{name}</Ellipsified>
+        <Stack gap={0} miw={0}>
+          <Ellipsified lh="1rem">{name}</Ellipsified>
           {kind === "env" && (
             <Text size="sm" c="text-secondary">
               {t`Use it as {{env.${name}}}`}
             </Text>
           )}
           {caseClashName !== undefined && (
+            // one line, since rows have a fixed height; the tooltip shows the whole message
             <Group gap="xs" wrap="nowrap">
-              <FixedSizeIcon name="warning" c="feedback-warning" />
-              <Text size="sm" c="text-secondary">
+              <FixedSizeIcon name="warning" c="feedback-warning" size={12} />
+              <Ellipsified fz="sm" lh="sm" c="text-secondary">
                 {getHttpRequestValueCopy(kind).getCaseClashMessage(
                   name,
                   caseClashName,
                 )}
-              </Text>
+              </Ellipsified>
             </Group>
           )}
         </Stack>
