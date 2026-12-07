@@ -386,10 +386,10 @@
 
 (mu/defn dependency-action-items :- :map
   "The query of the Actions the dependencies lists hold for `opts`, as `entity_id`, `name` and `location`: those of a
-  model in the collections the user reads, and those without one in the data actions collections the user reads but
-  HTTP actions, which no collection holds, without those in personal collections unless
-  `:include-personal-collections?`, located by their collection or the root they sit in."
-  [{:keys [include-archived include-personal-collections?] :as opts}
+  model in the collections the user reads, and those without one in the data actions collections the user reads, HTTP
+  actions only for a superuser, without those in personal collections unless `:include-personal-collections?`,
+  located by their collection or the root they sit in."
+  [{:keys [include-archived include-personal-collections? is-superuser?] :as opts}
    :- :metabase.dependencies.items/items-opts]
   (let [location [:coalesce
                   :collection.name
@@ -409,19 +409,20 @@
                          (collections.listing/visible-in-collections-clause :action opts include-archived nil)]
                         [:and
                          [:= :action.model_id nil]
-                         [:not-in :action.type actions.schema/http-type-names]
+                         (when-not is-superuser?
+                           [:not-in :action.type actions.schema/http-type-names])
                          (collections.listing/visible-in-collections-clause :action opts include-archived :data-actions)]]
                        (collections.listing/archived-clause :action include-archived)
                        (when-not include-personal-collections?
                          (collections.listing/outside-personal-collections-clause :action :collection))])}))
 
 (mu/defn collection-action-items :- [:maybe :map]
-  "The query of the actions without a model in `collection`, HTTP actions left out as no collection holds them, that
-  the collection items listing of `opts` holds, nil when `collection` is not in the namespace of data actions or data
-  apps or `opts` restrict the items to those created by a user, which actions do not record, and none of them when
-  `opts` restrict the items to the pinned ones, which no action is."
-  [collection                                       :- :map
-   {:keys [archived? pinned-state created-by-id]} :- :map]
+  "The query of the actions without a model in `collection` that the collection items listing of `opts` holds, HTTP
+  actions only with `:http-types?`, nil when `collection` is not in the namespace of data actions or data apps or
+  `opts` restrict the items to those created by a user, which actions do not record, and none of them when `opts`
+  restrict the items to the pinned ones, which no action is."
+  [collection                                                   :- :map
+   {:keys [archived? pinned-state created-by-id http-types?]} :- :map]
   (when (and (contains? #{collection/data-actions-ns collection/data-apps-ns} (some-> (:namespace collection) keyword))
              (nil? created-by-id))
     {:select [:action.id :action.collection_id :action.name :action.description :action.entity_id
@@ -431,5 +432,6 @@
               (collections.listing/poison-when-pinned-clause pinned-state)
               [:= :action.collection_id (:id collection)]
               [:= :action.model_id nil]
-              [:not-in :action.type actions.schema/http-type-names]
+              (when-not http-types?
+                [:not-in :action.type actions.schema/http-type-names])
               [:= :action.archived (boolean archived?)]]}))

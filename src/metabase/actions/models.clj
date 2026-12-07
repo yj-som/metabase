@@ -1218,8 +1218,14 @@
    :dependency-columns  #{:model_id :type}
    :written-with-parts? true})
 
+(defn- collection-action-items
+  "The query of the actions without a model in `collection` that the collection items listing of `opts` holds:
+  HTTP actions only for a superuser, the only user who can open them."
+  [collection opts]
+  (actions.db/collection-action-items collection (assoc opts :http-types? (boolean api/*is-superuser?*))))
+
 (defmethod collection-items/spec :model/Action [_model]
-  {"action" {:items   actions.db/collection-action-items
+  {"action" {:items   collection-action-items
              :hydrate actions.collection-items/hydrate}})
 
 (defmethod eid-translation/spec :model/Action [_model]
