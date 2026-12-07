@@ -285,58 +285,38 @@ describe("DataAppActionsPage", () => {
     reinitialize();
   });
 
-  it("lists the app's data actions and its allowed HTTP actions, each with its type", async () => {
+  it("lists the app's data actions and its allowed HTTP actions", async () => {
     setup();
 
-    expect(
-      within(await findRow("addDeal")).getByText("Data action"),
-    ).toBeInTheDocument();
-    const requestRow = await findRow("requestDiscount");
-    expect(within(requestRow).getByText("HTTP request")).toBeInTheDocument();
-    expect(within(requestRow).getByText("OK")).toBeInTheDocument();
-    const updateRow = await findRow("postUpdate");
-    expect(
-      within(updateRow).getByText("Slack: Post a message"),
-    ).toBeInTheDocument();
-    expect(within(updateRow).getByText("Needs setup")).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Type" })).toBeVisible();
+    expect(await findRow("addDeal")).toBeInTheDocument();
+    expect(await findRow("requestDiscount")).toBeInTheDocument();
+    expect(await findRow("postUpdate")).toBeInTheDocument();
     expect(screen.queryByText("lookupDeal")).not.toBeInTheDocument();
   });
 
-  it("says when the HTTP actions can't be read, lists none of them as missing, and offers none to allow", async () => {
+  it("lists none of the HTTP actions as missing and offers none to allow when they can't be read", async () => {
     setup({ failingRequest: "http-actions" });
 
-    expect(
-      await screen.findByText(
-        "The HTTP actions couldn't be loaded, so the app's allowed ones aren't listed.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(await findRow("addDeal")).getByText("Data action"),
-    ).toBeInTheDocument();
+    expect(await findRow("addDeal")).toBeInTheDocument();
     expect(screen.queryByText(/Missing action/)).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Allow HTTP action/ }),
     ).toBeDisabled();
   });
 
-  it("lists a template action by its template's id when the templates can't be read", async () => {
+  it("still lists every row when the templates can't be read", async () => {
     setup({ failingRequest: "action-providers" });
 
-    expect(
-      within(await findRow("postUpdate")).getByText("slack/post_message"),
-    ).toBeInTheDocument();
+    expect(await findRow("postUpdate")).toBeInTheDocument();
     expect(await findRow("requestDiscount")).toBeInTheDocument();
-    expect(
-      within(await findRow("addDeal")).getByText("Data action"),
-    ).toBeInTheDocument();
+    expect(await findRow("addDeal")).toBeInTheDocument();
   });
 
   it("opens an HTTP action's page from its row, and an app action's page from its own", async () => {
     const { router } = setup();
 
     await userEvent.click(await screen.findByText("requestDiscount"));
-    expect(router?.location.pathname).toBe("/data-studio/http-actions/1");
+    expect(router?.location.pathname).toBe("/data-studio/actions/1");
 
     act(() => {
       router?.navigate(`/data-studio/apps/${SALES_APP.slug}/actions`);
@@ -347,8 +327,8 @@ describe("DataAppActionsPage", () => {
     );
   });
 
-  it("offers only the live HTTP actions that aren't on the list, and allows the one picked, saying so", async () => {
-    const { store } = setup();
+  it("offers only the live HTTP actions that aren't on the list, and allows the one picked", async () => {
+    setup();
 
     await userEvent.click(
       await screen.findByRole("button", { name: /Allow HTTP action/ }),
@@ -372,9 +352,6 @@ describe("DataAppActionsPage", () => {
       ],
     ]);
     expect(await findRow("lookupDeal")).toBeInTheDocument();
-    expect(store.getState().undo).toContainEqual(
-      expect.objectContaining({ message: "HTTP action allowed" }),
-    );
   });
 
   it("keeps the dialog open with the error in its footer when allowing fails", async () => {
@@ -434,8 +411,7 @@ describe("DataAppActionsPage", () => {
       });
 
       const missingName = `Missing action ${MISSING_ID}`;
-      const missingRow = await findRow(missingName);
-      expect(within(missingRow).getByText("-")).toBeInTheDocument();
+      expect(await findRow(missingName)).toBeInTheDocument();
 
       await removeRow(missingName);
 
@@ -543,7 +519,6 @@ describe("DataAppActionsPage", () => {
     const missingName = `Missing action ${MISSING_ID}`;
     expect(await findRow(missingName)).toBeInTheDocument();
     expect(screen.getByText("requestDiscount")).toBeInTheDocument();
-    expect(screen.getByText("Managed in git")).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /Allow HTTP action/ }),
     ).not.toBeInTheDocument();

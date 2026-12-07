@@ -126,7 +126,6 @@ export function mockDataAppActionNoAccess<
         status: 403,
         data: {
           message: "You don't have access to this action.",
-          errors: {},
           "error-code": "no-access",
         },
       }),

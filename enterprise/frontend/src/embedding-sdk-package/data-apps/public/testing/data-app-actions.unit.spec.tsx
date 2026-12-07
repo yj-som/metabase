@@ -88,9 +88,12 @@ function DiscountButton({ parameters }: { parameters: { deal_id: number } }) {
       </button>
       {result && <p>Discount {result.status}</p>}
       {error && (
-        <p>
-          {error.status} {error.data.errorCode}
-        </p>
+        <>
+          <p>
+            {error.status} {error.data.errorCode}
+          </p>
+          <FieldErrors errors={error.data.errors} />
+        </>
       )}
     </div>
   );
@@ -354,6 +357,7 @@ describe("mockDataAppActionNoAccess", () => {
     await userEvent.click(screen.getByRole("button", { name: "Request" }));
 
     expect(await screen.findByText("403 no-access")).toBeInTheDocument();
+    expect(screen.getByText("No field errors")).toBeInTheDocument();
     expect(requestDiscount.calls()).toEqual([{ parameters: { deal_id: 7 } }]);
   });
 

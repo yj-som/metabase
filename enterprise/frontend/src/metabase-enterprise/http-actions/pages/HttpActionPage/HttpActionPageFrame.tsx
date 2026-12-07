@@ -4,6 +4,7 @@ import { match } from "ts-pattern";
 import { jt, t } from "ttag";
 
 import { getErrorMessage } from "metabase/api/utils";
+import { isRootCollection } from "metabase/common/collections/utils";
 import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
 import { Link } from "metabase/common/components/Link";
 import {
@@ -18,12 +19,11 @@ import {
   PaneHeaderActions,
   PaneHeaderInput,
 } from "metabase/common/data-studio/components/PaneHeader";
+import { useCollectionPath } from "metabase/common/data-studio/hooks/use-collection-path/useCollectionPath";
 import { useMetadataToasts } from "metabase/common/hooks";
 import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
-import {
-  EntityList,
-  EntityListItem,
-} from "metabase/data-studio/common/components/EntityList";
+import { MoveActionModal } from "metabase/data-studio/actions/components/ActionHeader/ActionMoreMenu/MoveActionModal";
+import { EntityList } from "metabase/data-studio/common/components/EntityList";
 import { usePageTitle } from "metabase/hooks/use-page-title";
 import { useSelector } from "metabase/redux";
 import { type Location, Navigate, useNavigate } from "metabase/router";
@@ -43,7 +43,7 @@ import {
   useCreateHttpActionMutation,
   useUpdateHttpActionMutation,
 } from "metabase-enterprise/api";
-import type { DataApp, HttpAction } from "metabase-types/api";
+import type { CollectionId, DataApp, HttpAction } from "metabase-types/api";
 
 import { ChangeConfirmModal } from "../../components/ChangeConfirmModal";
 import {
@@ -58,9 +58,14 @@ import {
   getErrorMessages,
   getSaveErrors,
 } from "../../components/HttpActionForm";
+import { HttpActionUsageItem } from "../../components/HttpActionUsageItem";
 import { ManagedInGitBanner } from "../../components/ManagedInGitBanner";
-import { HTTP_ACTION_NAME_MAX_LENGTH } from "../../utils";
+import {
+  HTTP_ACTION_ICON_NAMES,
+  HTTP_ACTION_NAME_MAX_LENGTH,
+} from "../../utils";
 
+import { SaveHttpActionModal } from "./SaveHttpActionModal";
 import {
   type HttpActionPageTab,
   getHttpActionPageTab,
@@ -106,6 +111,9 @@ export function HttpActionPageFrame<
   children,
 }: HttpActionPageFrameProps<V, T>) {
   usePageTitle(action?.name ?? t`New HTTP action`);
+  const type =
+    action?.type ??
+    (newTemplateRef === undefined ? "http_action" : "http_action_provider");
   const isRemoteSyncReadOnly = useSelector(getIsCurrentWorktreeReadOnly);
   const { values, setFieldValue } = useFormikContext<V>();
   const setName = (name: string) => setFieldValue("name", name);
@@ -118,6 +126,14 @@ export function HttpActionPageFrame<
   const isLeavingRef = useRef(false);
   const [archiveChange, setArchiveChange] = useState<HttpActionArchiveChange>();
   const [isConfirmingCacheOff, setIsConfirmingCacheOff] = useState(false);
+  const [isMoving, setIsMoving] = useState(false);
+  const [isPickingFolder, setIsPickingFolder] = useState(false);
+  const { path, isLoadingPath } = useCollectionPath({
+    collectionId: action?.collection_id ?? null,
+    namespace: "data-actions",
+  });
+  const folderPath =
+    path?.filter((collection) => !isRootCollection(collection)) ?? [];
   const actionId = action?.id;
   const isArchived = action?.archived ?? false;
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
@@ -155,36 +171,60 @@ export function HttpActionPageFrame<
     );
   }
 
-  const handleSave = async () => {
+  const handleSaveError = (error: unknown) => {
+    const saveErrors = getSaveErrors(error);
+    onSaveRefused(values, saveErrors);
+    sendErrorToast(
+      Object.keys(saveErrors).length > 0
+        ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
+        : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
+    );
+  };
+
+  const handleCreate = async (collectionId: CollectionId | null) => {
     if (draft === undefined) {
       return;
     }
     try {
-      if (action === undefined) {
-        const savedAction = await createHttpAction({
-          name: values.name,
-          ...draft,
-        }).unwrap();
-        sendSuccessToast(t`HTTP action created`);
-        leave(getHttpActionPageTabUrl(savedAction.id, tab));
-      } else {
-        const { type: _type, ...definition } = draft;
-        const savedAction = await updateHttpAction({
-          id: action.id,
-          name: values.name,
-          ...definition,
-        }).unwrap();
-        onSaved(values, savedAction);
-        sendSuccessToast(t`HTTP action updated`);
-      }
+      const savedAction = await createHttpAction({
+        name: values.name,
+        collection_id: collectionId,
+        ...draft,
+      }).unwrap();
+      sendSuccessToast(t`HTTP action created`);
+      leave(getHttpActionPageTabUrl(savedAction.id, tab));
     } catch (error) {
-      const saveErrors = getSaveErrors(error);
-      onSaveRefused(values, saveErrors);
-      sendErrorToast(
-        Object.keys(saveErrors).length > 0
-          ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
-          : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
-      );
+      // the page marks what the server refused, which the dialog would cover
+      setIsPickingFolder(false);
+      handleSaveError(error);
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (draft === undefined || action === undefined) {
+      return;
+    }
+    try {
+      const { type: _type, ...definition } = draft;
+      const savedAction = await updateHttpAction({
+        id: action.id,
+        name: values.name,
+        ...definition,
+      }).unwrap();
+      onSaved(values, savedAction);
+      sendSuccessToast(t`HTTP action updated`);
+    } catch (error) {
+      handleSaveError(error);
+    }
+  };
+
+  const handleSave = () => {
+    if (action === undefined) {
+      setIsPickingFolder(true);
+    } else if (isTurningCacheOff && apps.length > 0) {
+      setIsConfirmingCacheOff(true);
+    } else {
+      handleUpdate();
     }
   };
 
@@ -220,7 +260,7 @@ export function HttpActionPageFrame<
               <ErrorList messages={getErrorMessages(errors, "name")} />
             </Stack>
           }
-          icon="globe"
+          icon={HTTP_ACTION_ICON_NAMES[type]}
           menu={
             action !== undefined &&
             !readOnly && (
@@ -229,6 +269,12 @@ export function HttpActionPageFrame<
                   <MoreMenuButton aria-label={t`Action options`} />
                 </Menu.Target>
                 <Menu.Dropdown>
+                  <Menu.Item
+                    leftSection={<Icon name="move" />}
+                    onClick={() => setIsMoving(true)}
+                  >
+                    {t`Move`}
+                  </Menu.Item>
                   <Menu.Item
                     leftSection={<Icon name={archiveLabel.icon} />}
                     onClick={() => setArchiveChange("archive")}
@@ -248,22 +294,30 @@ export function HttpActionPageFrame<
                 isDirty={isDirty || action === undefined}
                 isSaving={isCreating || isUpdating}
                 alwaysVisible={action === undefined}
-                onSave={
-                  isTurningCacheOff && apps.length > 0
-                    ? () => setIsConfirmingCacheOff(true)
-                    : handleSave
-                }
+                onSave={handleSave}
                 onCancel={() =>
                   action === undefined
-                    ? navigate(Urls.dataStudioHttpActions())
+                    ? navigate(Urls.dataStudioActions())
                     : cancel()
                 }
               />
             )
           }
           breadcrumbs={
-            <DataStudioBreadcrumbs>
-              <Link to={Urls.dataStudioHttpActions()}>{t`HTTP actions`}</Link>
+            <DataStudioBreadcrumbs loading={isLoadingPath}>
+              <Link to={Urls.dataStudioActions()}>{t`Data actions`}</Link>
+              {folderPath.map((collection, index) => (
+                <Link
+                  key={collection.id}
+                  to={Urls.dataStudioActions({
+                    expandedIds: folderPath
+                      .slice(0, index + 1)
+                      .map(({ id }) => id),
+                  })}
+                >
+                  {collection.name}
+                </Link>
+              ))}
               {action?.name ?? t`New HTTP action`}
             </DataStudioBreadcrumbs>
           }
@@ -308,13 +362,14 @@ export function HttpActionPageFrame<
                   title: t`No data apps list this action`,
                   message: t`The data apps that list the action in their allowed actions can run it. Any app's dev preview can run it too, with an admin's API key.`,
                 }}
-                renderItem={(app) => (
-                  <EntityListItem
-                    name={app.name}
-                    icon="app"
-                    href={Urls.dataStudioDataApp(app.slug)}
-                  />
-                )}
+                renderItem={(app) =>
+                  action === undefined ? null : (
+                    <HttpActionUsageItem
+                      app={app}
+                      actionEntityId={action.entity_id}
+                    />
+                  )
+                }
               />
             </Box>
           ) : (
@@ -330,8 +385,8 @@ export function HttpActionPageFrame<
           hasUnsavedChanges={isDirty}
           onSuccess={() =>
             match(archiveChange)
-              .with("archive", () => leave(Urls.dataStudioHttpActions()))
-              .with("delete", () => leave(Urls.dataStudioArchivedHttpActions()))
+              .with("archive", () => leave(Urls.dataStudioActions()))
+              .with("delete", () => leave(Urls.dataStudioArchivedActions()))
               .with("restore", () => undefined)
               .exhaustive()
           }
@@ -349,9 +404,18 @@ export function HttpActionPageFrame<
           }
           message={t`To keep it nearly fresh, set 1 second instead.`}
           confirmButtonText={t`Turn off and save`}
-          onConfirm={handleSave}
+          onConfirm={handleUpdate}
           onClose={() => setIsConfirmingCacheOff(false)}
         />
+      )}
+      {action === undefined && isPickingFolder && (
+        <SaveHttpActionModal
+          onSave={handleCreate}
+          onClose={() => setIsPickingFolder(false)}
+        />
+      )}
+      {action !== undefined && isMoving && (
+        <MoveActionModal action={action} onClose={() => setIsMoving(false)} />
       )}
       <LeaveRouteConfirmModal
         isEnabled={isDirty}
