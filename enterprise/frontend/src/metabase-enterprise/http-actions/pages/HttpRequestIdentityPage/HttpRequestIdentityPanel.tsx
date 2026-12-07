@@ -5,22 +5,23 @@ import { getErrorMessage } from "metabase/api/utils";
 import { LeaveRouteConfirmModal } from "metabase/common/components/LeaveConfirmModal";
 import { Link } from "metabase/common/components/Link";
 import { SetByEnvVar } from "metabase/common/components/SetByEnvVar";
+import { PaneHeaderActions } from "metabase/common/data-studio/components/PaneHeader";
 import { useHasTokenFeature, useMetadataToasts } from "metabase/common/hooks";
 import {
   Form,
   FormErrorMessage,
   FormProvider,
-  FormSubmitButton,
   FormTextarea,
 } from "metabase/forms";
 import { useDispatch } from "metabase/redux";
 import { useAdminSetting } from "metabase/settings";
 import { isSettingSetFromEnvVar } from "metabase/settings-components";
-import { Button, Group, Stack, Text } from "metabase/ui";
+import { Group, Stack, Text } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import { EnterpriseApi, listTag } from "metabase-enterprise/api";
 
 import { FormSection } from "../../components/HttpActionForm";
+import { HttpActionsSectionHeader } from "../../components/HttpActionsSectionHeader";
 import { IdentityTrustAlert } from "../../components/IdentityTrustAlert";
 import { SHORT_INPUT_WIDTH, parseOrigins } from "../../utils";
 
@@ -31,7 +32,7 @@ type IdentityValues = {
 
 /**
  * The setup of the user's identity that actions can send: JWT SSO, whose secret signs it, and the origins that may
- * receive it.
+ * receive it, under the section's header, which holds the form's Cancel and Save as an action's page does.
  */
 export function HttpRequestIdentityPanel() {
   const hasJwtFeature = useHasTokenFeature("sso_jwt");
@@ -73,32 +74,44 @@ export function HttpRequestIdentityPanel() {
   };
 
   return (
-    <FormSection
-      label={t`Identity`}
-      description={t`An action that sends the user's identity signs it with the JWT SSO secret, and only sends it to the origins below.`}
+    <FormProvider
+      initialValues={initialValues}
+      enableReinitialize
+      onSubmit={handleSubmit}
     >
-      <Group gap="md">
-        {!isLoading && (
-          <Text>
-            {isSharedSecretSet
-              ? t`The JWT SSO secret is set.`
-              : t`The JWT SSO secret isn't set, so no action can send the user's identity.`}
-          </Text>
-        )}
-        {hasJwtFeature && (
-          <Link to={Urls.jwtAuthenticationSettings()} variant="brand">
-            {t`JWT SSO settings`}
-          </Link>
-        )}
-      </Group>
-      {isSharedSecretSet && <IdentityTrustAlert />}
-      <FormProvider
-        initialValues={initialValues}
-        enableReinitialize
-        onSubmit={handleSubmit}
-      >
-        {({ dirty, isSubmitting, resetForm }) => (
-          <Form>
+      {({ dirty, isSubmitting, resetForm, submitForm }) => (
+        <Form>
+          <HttpActionsSectionHeader
+            actions={
+              !isOriginsSetFromEnv && (
+                <PaneHeaderActions
+                  isDirty={dirty}
+                  isSaving={isSubmitting}
+                  onSave={submitForm}
+                  onCancel={() => resetForm()}
+                />
+              )
+            }
+          />
+          <FormSection
+            label={t`Identity`}
+            description={t`An action that sends the user's identity signs it with the JWT SSO secret, and only sends it to the origins below.`}
+          >
+            <Group gap="md">
+              {!isLoading && (
+                <Text>
+                  {isSharedSecretSet
+                    ? t`The JWT SSO secret is set.`
+                    : t`The JWT SSO secret isn't set, so no action can send the user's identity.`}
+                </Text>
+              )}
+              {hasJwtFeature && (
+                <Link to={Urls.jwtAuthenticationSettings()} variant="brand">
+                  {t`JWT SSO settings`}
+                </Link>
+              )}
+            </Group>
+            {isSharedSecretSet && <IdentityTrustAlert />}
             <Stack gap="md" align="flex-start">
               <FormTextarea
                 name="origins"
@@ -111,23 +124,13 @@ export function HttpRequestIdentityPanel() {
               {isOriginsSetFromEnv ? (
                 <SetByEnvVar varName={originsDetails.env_name} />
               ) : (
-                <Group gap="md">
-                  <Button disabled={!dirty} onClick={() => resetForm()}>
-                    {t`Cancel`}
-                  </Button>
-                  <FormSubmitButton
-                    label={t`Save`}
-                    variant="filled"
-                    disabled={!dirty}
-                  />
-                  <FormErrorMessage />
-                </Group>
+                <FormErrorMessage />
               )}
             </Stack>
-            <LeaveRouteConfirmModal isEnabled={dirty && !isSubmitting} />
-          </Form>
-        )}
-      </FormProvider>
-    </FormSection>
+          </FormSection>
+          <LeaveRouteConfirmModal isEnabled={dirty && !isSubmitting} />
+        </Form>
+      )}
+    </FormProvider>
   );
 }

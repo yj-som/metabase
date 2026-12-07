@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { t } from "ttag";
 
 import { PillTabNavigation } from "metabase/common/components/PillTabNavigation";
@@ -5,8 +6,15 @@ import { DataStudioBreadcrumbs } from "metabase/common/data-studio/components/Da
 import { PaneHeader } from "metabase/common/data-studio/components/PaneHeader";
 import * as Urls from "metabase/urls";
 
+type HttpActionsSectionHeaderProps = {
+  /** At the right, such as the Cancel and Save of the page's form. */
+  actions?: ReactNode;
+};
+
 /** The header of the section's list pages, with a tab for the actions, the secrets, the variables and the identity. */
-export function HttpActionsSectionHeader() {
+export function HttpActionsSectionHeader({
+  actions,
+}: HttpActionsSectionHeaderProps) {
   const secretsUrl = Urls.dataStudioHttpActionSecrets();
   const variablesUrl = Urls.dataStudioHttpActionVariables();
   const identityUrl = Urls.dataStudioHttpActionIdentity();
@@ -52,7 +60,9 @@ export function HttpActionsSectionHeader() {
           ]}
         />
       }
+      actions={actions}
       mb="lg"
+      data-testid="http-actions-section-header"
     />
   );
 }

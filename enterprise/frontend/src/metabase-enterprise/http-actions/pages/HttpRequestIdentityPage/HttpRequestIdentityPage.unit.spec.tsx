@@ -121,6 +121,10 @@ async function findIdentityPanel() {
   return { panel, origins };
 }
 
+function getPageHeader() {
+  return screen.getByTestId("http-actions-section-header");
+}
+
 describe("HttpRequestIdentityPage", () => {
   afterEach(() => {
     reinitialize();
@@ -187,10 +191,10 @@ describe("HttpRequestIdentityPage", () => {
     async ({ edit, saved }) => {
       setup({ identityOrigins: ["https://crm.acme.com"] });
 
-      const { panel, origins } = await findIdentityPanel();
+      const { origins } = await findIdentityPanel();
       expect(origins).toHaveValue("https://crm.acme.com");
       await edit(origins);
-      await clickButton(panel, "Save");
+      await clickButton(getPageHeader(), "Save");
 
       await waitFor(() =>
         expect(getRouteRequests("update-setting")).toEqual([
@@ -200,26 +204,34 @@ describe("HttpRequestIdentityPage", () => {
           },
         ]),
       );
+      await waitFor(() =>
+        expect(
+          within(getPageHeader()).queryByRole("button", { name: "Save" }),
+        ).not.toBeInTheDocument(),
+      );
     },
   );
 
-  it("offers Cancel and Save below the origins once they change, and Cancel puts back the saved origins", async () => {
+  it("offers Cancel and Save in the page header once the origins change, as an action's page does, and Cancel puts back the saved origins", async () => {
     setup({ identityOrigins: ["https://crm.acme.com"] });
 
     const { panel, origins } = await findIdentityPanel();
-    const cancel = within(panel).getByRole("button", { name: "Cancel" });
-    const save = within(panel).getByRole("button", { name: "Save" });
-    expect(cancel).toBeDisabled();
-    expect(save).toBeDisabled();
+    const header = getPageHeader();
+    expect(
+      within(header).queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
 
     await userEvent.type(origins, "{enter}https://api.acme.com");
-    expect(cancel).toBeEnabled();
-    expect(save).toBeEnabled();
+    expect(within(header).getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(
+      within(panel).queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
 
-    await userEvent.click(cancel);
+    await clickButton(header, "Cancel");
     expect(origins).toHaveValue("https://crm.acme.com");
-    expect(cancel).toBeDisabled();
-    expect(save).toBeDisabled();
+    expect(
+      within(header).queryByRole("button", { name: "Cancel" }),
+    ).not.toBeInTheDocument();
     expect(getRouteRequests("update-setting")).toEqual([]);
   });
 
@@ -243,7 +255,7 @@ describe("HttpRequestIdentityPage", () => {
 
     const { panel, origins } = await findIdentityPanel();
     await userEvent.type(origins, "crm.acme.com");
-    await clickButton(panel, "Save");
+    await clickButton(getPageHeader(), "Save");
 
     expect(await within(panel).findByText(message)).toBeInTheDocument();
     expect(origins).toHaveAttribute("aria-invalid", "true");
@@ -264,7 +276,7 @@ describe("HttpRequestIdentityPage", () => {
     expect(origins).toHaveValue("https://crm.acme.com");
     expect(origins).toHaveAttribute("readonly");
     expect(
-      within(panel).queryByRole("button", { name: "Save" }),
+      screen.queryByRole("button", { name: "Save" }),
     ).not.toBeInTheDocument();
   });
 
@@ -275,9 +287,9 @@ describe("HttpRequestIdentityPage", () => {
     // one request for each HTTP action type
     await waitFor(() => expect(actionListCalls()).toHaveLength(2));
 
-    const { panel, origins } = await findIdentityPanel();
+    const { origins } = await findIdentityPanel();
     await userEvent.type(origins, "https://crm.acme.com");
-    await clickButton(panel, "Save");
+    await clickButton(getPageHeader(), "Save");
 
     await waitFor(() => expect(actionListCalls()).toHaveLength(4));
   });
