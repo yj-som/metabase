@@ -1,6 +1,6 @@
 (ns metabase-enterprise.http-request.send
   "Sending a rendered request to a 3rd-party service: within the network policy, with each secret only to its
-  origins, under a total deadline, and reading at most 1 MB of the response."
+  origins, under a total deadline, and reading at most 2 MB of the response."
   (:require
    [clj-http.client :as http]
    [clj-http.conn-mgr :as conn-mgr]
@@ -23,7 +23,7 @@
 
 (set! *warn-on-reflection* true)
 
-(def ^:private max-response-bytes 1048576)
+(def ^:private max-response-bytes 2097152)
 
 (def ^:private identity-header-name "X-Metabase-Identity")
 

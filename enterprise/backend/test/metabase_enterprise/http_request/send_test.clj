@@ -254,24 +254,24 @@
      (is (= ["/redirect"] (map :uri @requests))))))
 
 (deftest cap-test
-  (let [cap 1048576]
+  (let [cap 2097152]
     (do-with-reachable-server!
      (fn [{:keys [uri]}]
        (case uri
-         "/2mb"     {:status 200 :body (java.io.ByteArrayInputStream. (byte-array (* 2 cap) (byte 120)))}
-         "/1mb"     {:status 200 :body (java.io.ByteArrayInputStream. (byte-array cap (byte 120)))}
+         "/4mb"     {:status 200 :body (java.io.ByteArrayInputStream. (byte-array (* 2 cap) (byte 120)))}
+         "/2mb"     {:status 200 :body (java.io.ByteArrayInputStream. (byte-array cap (byte 120)))}
          ;; a declared length, as closing the stream of a length-delimited body reads the rest of it
          "/endless" {:status  200
                      :headers {"Content-Length" (str (* 100 1024 1024 1024))}
                      :body    (streamed-body (byte-array 65536 (byte 120)) 0)}
          "/empty"   {:status 204}))
      (fn [url _]
-       (testing "a 2 MB body is cut at 1 MB"
-         (let [{:keys [^bytes body-bytes] :as response} (send/send! (request (str url "/2mb")) {:timeout-ms 5000})]
+       (testing "a 4 MB body is cut at 2 MB"
+         (let [{:keys [^bytes body-bytes] :as response} (send/send! (request (str url "/4mb")) {:timeout-ms 5000})]
            (is (true? (:truncated? response)))
            (is (= cap (alength body-bytes)))))
-       (testing "a body of exactly 1 MB is whole"
-         (let [{:keys [^bytes body-bytes] :as response} (send/send! (request (str url "/1mb")) {:timeout-ms 5000})]
+       (testing "a body of exactly 2 MB is whole"
+         (let [{:keys [^bytes body-bytes] :as response} (send/send! (request (str url "/2mb")) {:timeout-ms 5000})]
            (is (false? (:truncated? response)))
            (is (= cap (alength body-bytes)))))
        (testing "the rest of an endless body is never read, so it ends well within the deadline"
