@@ -35,14 +35,20 @@
 ;; Slug must not collide with the literal `repo-status`/`generate` sub-routes.
 (def ^:private slug-regex #"(?!repo-status$|generate$)[^/]+")
 
+(def ^:private bundle-cache-control
+  ;; `no-cache` so the browser may cache but must revalidate via the content-hash ETag, which we answer with a 304.
+  ;; `private` as the response names the HTTP actions its viewer runs, which no shared cache may give another.
+  "private, no-cache")
+
 (def ^:private bundle-response-headers
-  ;; `no-cache` so the browser may cache but must revalidate via
-  ;; the content-hash ETag — we answer If-None-Match with 304 below.
   {"Content-Type"                 "application/javascript"
    "X-Content-Type-Options"       "nosniff"
    "Cross-Origin-Resource-Policy" "same-origin"
    "Referrer-Policy"              "no-referrer"
-   "Cache-Control"                "no-cache"})
+   "Cache-Control"                bundle-cache-control})
+
+(def ^:private runnable-actions-header
+  "X-Metabase-Data-App-Runnable-Actions")
 
 ;;; ------------------------------------------------ Helpers ------------------------------------------------
 
@@ -183,25 +189,6 @@
                     {:status-code 409, :error-code "data-app-outdated"})))
   app)
 
-(defn- check-allowed-actions-live
-  "Refuse an app whose allowed actions name an action it can't run with a 409 `data-app-action-missing`, rather than let
-  it open and fail later. Superusers get the entity ids, also as `:missing-action-ids`; others are told to ask an
-  admin. Applied where [[check-not-outdated]] is: superusers still read the metadata, which lists the ids."
-  [app]
-  (when-let [missing (not-empty (:missing_actions (t2/hydrate app :missing_actions)))]
-    (throw (if api/*is-superuser?*
-             (ex-info (tru (str "This app lists actions that don''t exist, were archived, or aren''t HTTP actions: {0}. "
-                                "Remove them from its allowed actions, in Data Studio or its data_app.yaml, or restore "
-                                "them.")
-                           (str/join ", " missing))
-                      {:status-code        409
-                       :error-code         "data-app-action-missing"
-                       :missing-action-ids missing
-                       :response/keys      #{:missing-action-ids}})
-             (ex-info (tru "This app uses an action that no longer exists. Ask an admin to fix it.")
-                      {:status-code 409, :error-code "data-app-action-missing"}))))
-  app)
-
 (api.macros/defendpoint :get "/" :- [:sequential [:or DataAppResponse PublicDataAppResponse]]
   "List the data apps the user can read. Disabled and outdated apps are listed only to superusers, who see them
   badged."
@@ -328,15 +315,16 @@
 ;; marker. The bundle is fetched from inside that iframe, where it does.
 (api.macros/defendpoint :get ["/:slug" :slug slug-regex] :- [:or DataAppResponse PublicDataAppResponse]
   "Fetch metadata for a single data app by its slug, disabled ones to superusers only. Other users get a 409 for an
-  outdated app or one whose allowed actions name an action it can't run; superusers read it, flagged."
+  outdated app; superusers read it, flagged."
   [{:keys [slug]} :- [:map {:closed true} [:slug ms/NonBlankString]]]
   (let [app (data-apps.checks/live-app-by-slug slug)]
-    (data-app-response (cond-> app (not api/*is-superuser?*) (-> check-not-outdated check-allowed-actions-live)))))
+    (data-app-response (cond-> app (not api/*is-superuser?*) check-not-outdated))))
 
 (api.macros/defendpoint :get ["/:slug/bundle" :slug slug-regex] :- :any
-  "Serve the cached JS bundle and its CSP for a single data app by slug, disabled ones to superusers only.
-   Honors `If-None-Match` against the content-hash ETag with a 304. An outdated app, or one whose allowed actions name
-   an action it can't run, gets a 409 instead, even with a matching ETag."
+  "Serve the cached JS bundle and its CSP for a single data app by slug, disabled ones to superusers only, with the
+   entity ids of the HTTP actions the user runs through it.
+   Honors `If-None-Match` against the content-hash ETag with a 304, which carries those ids too. An outdated app gets
+   a 409 instead, even with a matching ETag."
   {:scope api-scope/data-app}
   [{:keys [slug]} :- [:map {:closed true} [:slug ms/NonBlankString]]
    _query-params
@@ -345,15 +333,19 @@
    respond
    raise]
   (try
-    (let [row  (-> (data-apps.checks/live-app-by-slug slug) check-not-outdated check-allowed-actions-live)
-          hash (:bundle_hash row)
-          etag (some->> hash (format "\"%s\""))]
+    (let [row      (-> (data-apps.checks/live-app-by-slug slug) check-not-outdated)
+          hash     (:bundle_hash row)
+          etag     (some->> hash (format "\"%s\""))
+          runnable (json/encode (data-apps.checks/runnable-http-action-entity-ids row))]
       (cond
         (and hash (contains? (if-none-match-hashes (get-in request [:headers "if-none-match"])) hash))
         ;; 304 carries only the cacheable headers (Cache-Control) + ETag — never
         ;; Content-Type or a body, per RFC 9110 §15.4.5. `:body` must be present, even nil:
-        ;; without it the endpoint wrapper sends this map as the JSON body of a 200.
-        (respond {:status 304, :headers {"Cache-Control" "no-cache", "ETag" etag}, :body nil})
+        ;; without it the endpoint wrapper sends this map as the JSON body of a 200. The runnable actions go too, as
+        ;; they change with grants while the bundle doesn't.
+        (respond {:status  304
+                  :headers {"Cache-Control" bundle-cache-control, "ETag" etag, runnable-actions-header runnable}
+                  :body    nil})
 
         :else
         (let [^bytes bundle (data-apps.db/data-app-bundle (:id row))]
@@ -363,7 +355,9 @@
                                    (assoc "X-Metabase-Data-App-Allowed-Hosts"
                                           (json/encode (:allowed_hosts row))
                                           "X-Metabase-Data-App-Content-Security-Policy"
-                                          (mw.security/embedded-data-app-content-security-policy (:allowed_hosts row)))
+                                          (mw.security/embedded-data-app-content-security-policy (:allowed_hosts row))
+                                          runnable-actions-header
+                                          runnable)
                                    (cond-> etag (assoc "ETag" etag)))
                       :body    (ByteArrayInputStream. bundle)})
             (respond {:status  404

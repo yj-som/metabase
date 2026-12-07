@@ -1,7 +1,7 @@
 (ns metabase-enterprise.data-apps.http-action-grant-test
   "The data-app grant, which confines an HTTP action to the data apps that list it, the dev-preview grant, which lets a
-  dev preview run any HTTP action with an admin's API key, and the open check, which keeps an app whose list names a
-  missing action from opening."
+  dev preview run any HTTP action with an admin's API key, and the bundle's list of the HTTP actions a viewer runs
+  through the app."
   (:require
    [clojure.string :as str]
    [clojure.test :refer :all]
@@ -456,10 +456,26 @@
           (is (= {"slug" preview-slug}
                  (get (json/decode (:body (last @requests))) "app")))))))))
 
-(def ^:private viewer-message
-  "This app uses an action that no longer exists. Ask an admin to fix it.")
+(def ^:private runnable-header
+  "The bundle's header that names the HTTP actions the viewer runs through the app."
+  "X-Metabase-Data-App-Runnable-Actions")
 
-(deftest open-check-test
+(defn- bundle-response
+  "The full response, expecting `status`, to `user`'s request for `app`'s bundle, conditional on `etag` when given."
+  ([user status app]
+   (bundle-response user status app nil))
+  ([user status app etag]
+   (mt/user-http-request-full-response
+    user :get status (data-apps.tu/app-url app "bundle")
+    {:request-options {:headers (cond-> {"x-metabase-client" "data-app"}
+                                  etag (assoc "if-none-match" etag))}})))
+
+(defn- runnable
+  "The entity ids the runnable header of `response` names."
+  [response]
+  (json/decode (get-in response [:headers runnable-header])))
+
+(deftest missing-action-opens-test
   (mt/test-helpers-set-global-values!
     (mt/with-premium-features #{:data-apps}
       (let [gone (u/generate-nano-id)]
@@ -480,30 +496,84 @@
             (group-access/add-groups! app [group-id])
             (let [missing  (vec (sort [(:entity_id archived) implicit gone]))
                   metadata (data-apps.tu/app-url app)
-                  bundle   (data-apps.tu/app-url app "bundle")
-                  matching {:request-options {:headers {"if-none-match" (format "\"%s\"" (:bundle_hash app))}}}]
-              (testing "a viewer can't open an app that lists a missing, archived or non-HTTP action"
-                (doseq [url [metadata bundle], options [{:request-options {}} matching]]
-                  (let [body (mt/user-http-request :rasta :get 409 url options)]
-                    (is (= {:error-code "data-app-action-missing" :message viewer-message} body) url))))
-              (testing "an admin reads the app's metadata, with the missing actions, to fix it"
+                  etag     (format "\"%s\"" (:bundle_hash app))]
+              (testing "a viewer opens an app that lists a missing, archived or non-HTTP action"
+                (is (=? {:slug (:slug app)} (mt/user-http-request :rasta :get 200 metadata)))
+                (is (str/includes? (:body (bundle-response :rasta 200 app)) "BUNDLE"))
+                (bundle-response :rasta 304 app etag))
+              (testing "and so does an admin, who reads the missing actions in the app's metadata to fix them"
                 (is (=? {:slug (:slug app) :missing_actions missing}
                         (mt/user-http-request :crowberto :get 200 metadata)))
                 (is (=? [{:slug (:slug app) :missing_actions missing}]
-                        (filter (comp #{(:slug app)} :slug) (mt/user-http-request :crowberto :get 200 "ee/apps")))))
-              (testing "but no admin gets the bundle, even with an ETag that matches: the error names the ids"
-                (doseq [options [{:request-options {}} matching]]
-                  (let [{:keys [message] :as body} (mt/user-http-request :crowberto :get 409 bundle options)]
-                    (is (=? {:error-code "data-app-action-missing" :missing-action-ids missing} body))
-                    (is (every? #(str/includes? message %) missing)))))
-              (testing "restoring the archived action takes it off the missing list"
+                        (filter (comp #{(:slug app)} :slug) (mt/user-http-request :crowberto :get 200 "ee/apps"))))
+                (is (str/includes? (:body (bundle-response :crowberto 200 app)) "BUNDLE")))
+              (testing "the runnable list names no missing action, and the live one only for a user who reads its folder"
+                (is (= [live] (runnable (bundle-response :crowberto 200 app))))
+                (is (= [] (runnable (bundle-response :rasta 200 app))))
+                (perms/grant-collection-read-permissions! group-id (assoc collection/root-collection
+                                                                          :namespace "data-actions"))
+                (is (= [live] (runnable (bundle-response :rasta 200 app)))))
+              (testing "restoring the archived action takes it off the missing list, and puts it on the runnable one"
                 (t2/update! :model/Action :id (:id archived) {:archived false})
                 (is (=? {:missing_actions (vec (sort [implicit gone]))}
-                        (mt/user-http-request :crowberto :get 200 metadata))))
-              (testing "once the list names only live HTTP actions, the app opens"
-                (mt/user-http-request :crowberto :put 200 (data-apps.tu/app-url app "allowed-actions")
-                                      {:entity_ids [live]})
-                (is (=? {:slug (:slug app)} (mt/user-http-request :rasta :get 200 metadata)))
-                (is (=? {:missing_actions []} (mt/user-http-request :crowberto :get 200 metadata)))
-                (is (str/includes? (str (mt/user-http-request :rasta :get 200 bundle)) "BUNDLE"))
-                (mt/user-http-request :rasta :get 304 bundle matching)))))))))
+                        (mt/user-http-request :crowberto :get 200 metadata)))
+                (is (= (sort [live (:entity_id archived)]) (runnable (bundle-response :rasta 200 app))))))))))))
+
+(defn- do-with-bundle-app!
+  "Call `f` with an app with a bundle that lists the HTTP actions `:a`, in a Data actions folder that Rasta's and
+  Lucky's groups for the app read, `:b`, in a folder that no group reads, and `:archived`, in the first folder, by
+  entity id, with the id of `:b`'s `:folder-b` and of Rasta's group, `:rasta-group`."
+  [f]
+  (mt/test-helpers-set-global-values!
+    (mt/with-premium-features #{:data-apps}
+      (mt/with-temp [:model/Collection                 {folder-a :id}    {:namespace "data-actions"}
+                     :model/Collection                 {folder-b :id}    {:namespace "data-actions"}
+                     :model/Collection                 {coll-id :id}     {:namespace :data-apps}
+                     :model/DataApp                    app               {:bundle                 (.getBytes "BUNDLE" "UTF-8")
+                                                                          :resource_collection_id coll-id}
+                     :model/Action                     {a :entity_id}    {:type          :http_action
+                                                                          :name          (str "a" (mt/random-name))
+                                                                          :collection_id folder-a}
+                     :model/Action                     {b :entity_id}    {:type          :http_action
+                                                                          :name          (str "b" (mt/random-name))
+                                                                          :collection_id folder-b}
+                     :model/Action                     {archived :entity_id} {:type          :http_action
+                                                                              :name          (str "c" (mt/random-name))
+                                                                              :collection_id folder-a
+                                                                              :archived      true}
+                     :model/PermissionsGroup           {rasta-group :id} {}
+                     :model/PermissionsGroup           {lucky-group :id} {}
+                     :model/PermissionsGroupMembership _                 {:group_id rasta-group
+                                                                          :user_id  (mt/user->id :rasta)}
+                     :model/PermissionsGroupMembership _                 {:group_id lucky-group
+                                                                          :user_id  (mt/user->id :lucky)}]
+        (t2/insert! :model/DataAppAllowedAction (for [entity-id [a b archived]]
+                                                  {:data_app_id (:id app) :action_entity_id entity-id}))
+        (group-access/add-groups! app [rasta-group lucky-group])
+        (doseq [group-id [rasta-group lucky-group]]
+          (perms/grant-collection-read-permissions! group-id folder-a))
+        (f app {:a a :b b :archived archived :folder-b folder-b :rasta-group rasta-group})))))
+
+(deftest bundle-runnable-actions-header-test
+  (do-with-bundle-app!
+   (fn [app {:keys [a b]}]
+     (testing "the bundle names the live listed HTTP actions the viewer can run: those whose folder they read"
+       (let [response (bundle-response :rasta 200 app)]
+         (is (= [a] (runnable response)))
+         (testing "and is kept by the browser alone, which revalidates it each time"
+           (is (= "private, no-cache" (get-in response [:headers "Cache-Control"]))))))
+     (testing "an admin runs every live one, in entity id order; the archived one is in neither list"
+       (is (= (sort [a b]) (runnable (bundle-response :crowberto 200 app))))))))
+
+(deftest bundle-runnable-actions-revalidation-test
+  (do-with-bundle-app!
+   (fn [app {:keys [a b folder-b rasta-group]}]
+     (let [etag (get-in (bundle-response :rasta 200 app) [:headers "ETag"])]
+       (is (some? etag))
+       (perms/grant-collection-read-permissions! rasta-group folder-b)
+       (testing "a revalidation after a grant changes gets a 304 with the viewer's list as it is now"
+         (let [response (bundle-response :rasta 304 app etag)]
+           (is (= (sort [a b]) (runnable response)))
+           (is (= "private, no-cache" (get-in response [:headers "Cache-Control"])))))
+       (testing "another viewer who revalidates with the same ETag gets their own list"
+         (is (= [a] (runnable (bundle-response :lucky 304 app etag)))))))))

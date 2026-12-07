@@ -710,7 +710,10 @@
             (let [response (mt/user-http-request-full-response :crowberto :get 200 url options)]
               (is (str/includes? (:body response) "DEMOBUNDLE"))
               (is (= (security/embedded-data-app-content-security-policy ["https://api.example.com"])
-                     (get-in response [:headers policy-header])))))
+                     (get-in response [:headers policy-header])))
+              (testing "which the browser alone keeps, with the HTTP actions the viewer runs, none here"
+                (is (= "private, no-cache" (get-in response [:headers "Cache-Control"])))
+                (is (= "[]" (get-in response [:headers "X-Metabase-Data-App-Runnable-Actions"]))))))
           (testing "changing allowed hosts updates CSP header"
             (t2/update! :model/DataApp :id (:id app) {:allowed_hosts ["https://other.example.com"]})
             (let [response (mt/user-http-request-full-response :crowberto :get 200 url options)]
@@ -724,7 +727,9 @@
                             (assoc-in options [:request-options :headers "if-none-match"] etag))]
               (is (some? etag))
               (is (= etag (get-in response [:headers "ETag"])))
-              (is (empty? (:body response)))))
+              (is (empty? (:body response)))
+              (is (= "private, no-cache" (get-in response [:headers "Cache-Control"])))
+              (is (= "[]" (get-in response [:headers "X-Metabase-Data-App-Runnable-Actions"])))))
           (testing "authorization failures and missing apps do not return a CSP header"
             (doseq [[user path status] [[:rasta url 403]
                                         [:crowberto "ee/apps/missing/bundle" 404]]]
