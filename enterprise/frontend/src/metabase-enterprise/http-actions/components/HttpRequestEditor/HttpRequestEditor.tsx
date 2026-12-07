@@ -152,7 +152,7 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
       />
       <FormSection
         label={t`Timeout`}
-        description={t`How long to wait for the response, in milliseconds, up to 30,000.`}
+        description={t`How long to wait for the response, in milliseconds: 10,000 by default, up to 30,000.`}
       >
         <NumberField
           name={`${REQUEST_KEY}.timeout_ms`}
@@ -172,13 +172,12 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
           // eslint-disable-next-line metabase/no-literal-metabase-strings -- HTTP header name
           description={t`Adds an X-Metabase-Identity header: a token that says who the user is, signed with the JWT SSO secret, which the service checks with the same secret.`}
         />
-        <IdentityTrustAlert />
+        {request.sign_identity && <IdentityTrustAlert />}
       </FormSection>
       <DeclaredNamesSection
         name="http_action.secrets"
         label={t`Secrets`}
         description={t`The secrets the request uses, as {{secrets.name}}. Their values are set on this instance, on the Secrets tab.`}
-        addLabel={t`Add a secret`}
         emptyMessage={t`No secrets`}
         usedNames={usedNames.secrets}
         setNames={getSetNames(secretList)}
@@ -187,7 +186,6 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
         name="http_action.env"
         label={t`Variables`}
         description={t`The variables the request uses, as {{env.name}}. Their values are set on this instance, on the Variables tab.`}
-        addLabel={t`Add a variable`}
         emptyMessage={t`No variables`}
         usedNames={usedNames.env}
         setNames={getSetNames(envList)}

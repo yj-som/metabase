@@ -25,6 +25,8 @@ import {
 } from "./utils";
 
 const ACTIONS_COLUMN_WIDTH = 120;
+// fits a longer label that a page gives the Set value button, such as "Override default value", in wider fonts too
+const WIDE_ACTIONS_COLUMN_WIDTH = 176;
 
 export type HttpRequestValueModalState<Stored> =
   | { type: "create"; name: string }
@@ -42,22 +44,23 @@ export function getNameColumn<Stored>(
     cell: ({ row }) => {
       const { name, caseClashName } = row.original;
       return (
-        <Stack gap="xs" py="sm" miw={0}>
-          <Ellipsified>{name}</Ellipsified>
+        <Stack gap={0} miw={0}>
+          <Ellipsified lh="1rem">{name}</Ellipsified>
           {kind === "env" && (
             <Text size="sm" c="text-secondary">
               {t`Use it as {{env.${name}}}`}
             </Text>
           )}
           {caseClashName !== undefined && (
+            // one line, since rows have a fixed height; the tooltip shows the whole message
             <Group gap="xs" wrap="nowrap">
-              <FixedSizeIcon name="warning" c="feedback-warning" />
-              <Text size="sm" c="text-secondary">
+              <FixedSizeIcon name="warning" c="feedback-warning" size={12} />
+              <Ellipsified fz="sm" lh="sm" c="text-secondary">
                 {getHttpRequestValueCopy(kind).getCaseClashMessage(
                   name,
                   caseClashName,
                 )}
-              </Text>
+              </Ellipsified>
             </Group>
           )}
         </Stack>
@@ -126,6 +129,7 @@ function UsedByActions({ kind, row }: UsedByActionsProps) {
 
 export function getActionsColumn<Stored>(
   onOpenModal: (modal: HttpRequestValueModalState<Stored>) => void,
+  getSetValueLabel?: (name: string) => string | undefined,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
   return getRowMenuColumn(
     ({ stored }) =>
@@ -146,7 +150,10 @@ export function getActionsColumn<Stored>(
         </>
       ),
     {
-      width: ACTIONS_COLUMN_WIDTH,
+      width:
+        getSetValueLabel === undefined
+          ? ACTIONS_COLUMN_WIDTH
+          : WIDE_ACTIONS_COLUMN_WIDTH,
       // names are unique ignoring case, so one that clashes with a stored name can't be created
       renderWithoutMenu: ({ name, caseClashName }) =>
         caseClashName === undefined ? (
@@ -155,7 +162,7 @@ export function getActionsColumn<Stored>(
             ml="auto"
             onClick={() => onOpenModal({ type: "create", name })}
           >
-            {t`Set value`}
+            {getSetValueLabel?.(name) ?? t`Set value`}
           </Button>
         ) : null,
     },

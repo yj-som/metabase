@@ -582,9 +582,6 @@ describe("HttpRequestValueList", () => {
         within(defaultRow).getByText("Default: slack.com/api"),
       ).toBeInTheDocument();
       expect(within(defaultRow).queryByText("Not set")).not.toBeInTheDocument();
-      expect(
-        within(defaultRow).getByRole("button", { name: "Set value" }),
-      ).toBeInTheDocument();
 
       // an action that uses it has no default to fall back to
       const partialRow = await findRow("shared_api_url");
@@ -594,6 +591,27 @@ describe("HttpRequestValueList", () => {
       expect(
         within(await findRow("erp_url")).getAllByText("Not set"),
       ).toHaveLength(1);
+    });
+
+    it("offers Override default value in place of Set value for a variable whose default is in use", async () => {
+      setup({ page: "variables" });
+
+      const unsetRow = await findRow("erp_url");
+      expect(
+        within(unsetRow).getByRole("button", { name: "Set value" }),
+      ).toBeInTheDocument();
+
+      const defaultRow = await findRow("slack_api_url");
+      expect(
+        within(defaultRow).queryByRole("button", { name: "Set value" }),
+      ).not.toBeInTheDocument();
+      await clickButton(defaultRow, "Override default value");
+      const dialog = await screen.findByRole("dialog", {
+        name: "Create variable",
+      });
+      expect(within(dialog).getByLabelText("Name")).toHaveValue(
+        "slack_api_url",
+      );
     });
   });
 });
