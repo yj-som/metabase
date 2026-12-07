@@ -30,7 +30,7 @@
 
 (defn mask
   "Replace every form of each of `secret-values` in the strings of `x`, which may be a string or nested maps and
-  vectors, with `***`. Blank secrets are skipped."
+  vectors, map keys included, with `***`. Blank secrets are skipped."
   [x secret-values]
   (let [needles (->> secret-values
                      (remove str/blank?)
@@ -64,7 +64,7 @@
         walk (fn walk [v]
                (cond
                  (string? v)     (mask-string v)
-                 (map? v)        (update-vals v walk)
+                 (map? v)        (into (empty v) (map (fn [[k x]] [(walk k) (walk x)])) v)
                  (sequential? v) (mapv walk v)
                  :else           v))]
     (if (seq needles) (walk x) x)))

@@ -16,6 +16,8 @@
 (deftest ^:parallel mask-walk-test
   (is (= {:a ["*** x" {:b "***"}] :n 1}
          (mask/mask {:a ["s3 x" {:b "s3"}] :n 1} ["s3"])))
+  (testing "map keys too"
+    (is (= {"***" {"x ***" 1}} (mask/mask {"s3" {"x s3" 1}} ["s3"]))))
   (testing "blank secrets are skipped"
     (is (= "abc" (mask/mask "abc" ["" "  " nil])))))
 

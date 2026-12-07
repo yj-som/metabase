@@ -41,15 +41,17 @@
                              :headers {:Authorization     "Bearer ***"
                                        :X-Idempotency-Key string?
                                        :Content-Type      "application/json"}
-                             :body    string?}
-                  :response {:status    201
-                             :headers   {:Content-Type #"application/json.*" :X-Echo "***"}
-                             :body      string?
-                             :truncated false}
+                             :body         {:discount 10 :priority "normal" :source "metabase"
+                                            :requested_by {:id (mt/user->id :crowberto) :email "crowberto@metabase.com"}}
+                             :content_type "application/json"}
+                  :response {:status       201
+                             :headers      {:Content-Type #"application/json.*" :X-Echo "***"}
+                             :body         {:id "req-1" :status "approved" :token "***"}
+                             :content_type "application/json"
+                             :truncated    false}
                   :result   {:request_id "req-1" :status "approved"}}
                  run))
          (is (not (contains? run :error)))
-         (is (= {"id" "req-1" "status" "approved" "token" "***"} (json/decode (get-in run [:response :body]))))
          (testing "the upstream got the real secret"
            (is (= "Bearer token-123" (get-in (last @requests) [:headers "authorization"]))))
          (testing "nothing is saved"
@@ -65,8 +67,77 @@
                   :response {:status 422}
                   :error    {:message "Too large for ***" :error-code "upstream-rejected"}}
                  run))
-         (is (not (str/includes? (get-in run [:response :body]) "token-123")))
+         (is (not (str/includes? (json/encode (:response run)) "token-123")))
          (is (not (contains? run :result))))))))
+
+(deftest test-response-body-test
+  (testing "a whole body of a JSON media type comes as JSON; any other comes as text, with its media type"
+    (doseq [[case-name response expected]
+            [["JSON"
+              (actions-rest.tu/json-response 201 {:n 12})
+              {:body {:n 12} :content_type "application/json"}]
+             ["JSON null"
+              {:status 201 :headers {"Content-Type" "application/json"} :body "null"}
+              {:body nil :content_type "application/json"}]
+             ["a +json media type, with parameters"
+              {:status 201 :headers {"Content-Type" "Application/Problem+JSON; charset=utf-8"} :body "{\"title\":\"t\"}"}
+              {:body {:title "t"} :content_type "application/json"}]
+             ["HTML"
+              {:status 201 :headers {"Content-Type" "text/html; charset=utf-8"} :body "<p>Hi</p>"}
+              {:body "<p>Hi</p>" :content_type "text/html"}]
+             ["JSON text under another media type"
+              {:status 201 :headers {"Content-Type" "text/plain"} :body "{\"n\":12}"}
+              {:body "{\"n\":12}" :content_type "text/plain"}]
+             ["JSON that doesn't parse"
+              {:status 201 :headers {"Content-Type" "application/json"} :body "{\"n\":"}
+              {:body "{\"n\":" :content_type "text/plain"}]
+             ["JSON with more after it"
+              {:status 201 :headers {"Content-Type" "application/json"} :body "{\"n\":1} {\"n\":2}"}
+              {:body "{\"n\":1} {\"n\":2}" :content_type "text/plain"}]
+             ["a secret in a key that escapes it"
+              {:status 201 :headers {"Content-Type" "application/json"} :body "{\"\\u0074oken-123\":1}"}
+              {:body {:*** 1} :content_type "application/json"}]
+             ["no media type"
+              {:status 201 :body "ok"}
+              {:body "ok" :content_type nil}]]]
+      (testing case-name
+        (actions-rest.tu/do-with-http-setup!
+         (constantly response) {}
+         (fn [_base-url _requests]
+           (is (= expected (select-keys (:response (test-run :crowberto 200 {:action (draft) :parameters params}))
+                                        [:body :content_type])))))))))
+
+(deftest test-cut-or-masked-json-body-test
+  (testing "JSON cut at the cap, as text"
+    (actions-rest.tu/do-with-http-setup!
+     (constantly (actions-rest.tu/json-response 201 {:s (apply str (repeat (* 3 1024 1024) "a"))})) {}
+     (fn [_base-url _requests]
+       (let [{:keys [body] :as response} (:response (test-run :crowberto 200 {:action (draft) :parameters params}))]
+         (is (=? {:content_type "text/plain" :truncated true} response))
+         (is (str/starts-with? body "{\"s\":\"aaa"))))))
+  (testing "a secret in a number, which masking leaves as text"
+    (actions-rest.tu/do-with-http-setup!
+     (constantly (actions-rest.tu/json-response 201 {:n 12345})) {:secret-value "12345"}
+     (fn [_base-url _requests]
+       (is (= {:body "{\"n\":***}" :content_type "text/plain"}
+              (select-keys (:response (test-run :crowberto 200 {:action (draft) :parameters params}))
+                           [:body :content_type])))))))
+
+(deftest test-request-body-test
+  (testing "a request without a body has no media type, and a text body its own"
+    (actions-rest.tu/do-with-http-setup!
+     (constantly (actions-rest.tu/json-response 201 {})) {}
+     (fn [_base-url _requests]
+       (doseq [[case-name body expected] [["no body" nil {:body nil :content_type nil}]
+                                          ["a text body" {:type "text" :content "Hi"}
+                                           {:body "Hi" :content_type "text/plain"}]]]
+         (testing case-name
+           (is (= expected
+                  (select-keys (:request (test-run :crowberto 200
+                                                   {:action     (update-in (draft) [:http_action :request]
+                                                                           #(if body (assoc % :body body) (dissoc % :body)))
+                                                    :parameters params}))
+                               [:body :content_type])))))))))
 
 (deftest test-before-the-request-test
   (testing "what stops the request from being built is an error of the endpoint, and nothing is sent"
