@@ -157,14 +157,16 @@
     [:and [:in (column :type) actions.schema/http-type-names] [:= (column :archived) false]]))
 
 (def ^:private unarchived-http-action-columns
-  [:model/Action :id :entity_id :name :type :http_action :http_action_provider])
+  [:model/Action :id :entity_id :name :type :collection_id :http_action :http_action_provider])
 
 (mu/defn unarchived-http-actions :- [:sequential [:map
                                                   [:id        ::lib.schema.id/action]
                                                   [:entity_id ms/NanoIdString]
-                                                  [:name      :string]
-                                                  [:type      :keyword]]]
-  "The id, entity id, name, type and definitions of each unarchived HTTP action, or of those that `entity-ids` name."
+                                                  [:name          :string]
+                                                  [:type          :keyword]
+                                                  [:collection_id [:maybe ms/PositiveInt]]]]
+  "The id, entity id, name, type, Collection id and definitions of each unarchived HTTP action, or of those that
+  `entity-ids` name."
   ([]
    (t2/select unarchived-http-action-columns {:where (unarchived-http-action-clause nil)}))
   ([entity-ids :- [:sequential ms/NanoIdString]]

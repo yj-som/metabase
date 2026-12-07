@@ -16,7 +16,9 @@
    [metabase.lib.core :as lib]
    [metabase.lib.schema.id :as lib.schema.id]
    [metabase.premium-features.core :refer [defenterprise defenterprise-schema]]
-   [metabase.util.i18n :refer [tru]]))
+   [metabase.util.i18n :refer [tru]]
+   [metabase.util.malli :as mu]
+   [metabase.util.malli.schema :as ms]))
 
 (set! *warn-on-reflection* true)
 
@@ -162,6 +164,11 @@
   [message]
   (ex-info message {:status-code 403 :error-code "not-allowed"}))
 
+(defn- no-access
+  "A 403 `no-access` with `message`."
+  [message]
+  (ex-info message {:status-code 403 :error-code "no-access"}))
+
 (defn- action-missing
   "A 404 `action-missing` with `message`."
   [message]
@@ -182,7 +189,8 @@
   `action` it names by `action-id`: `{:http-grant :data-app :data-app app}` when the app, as [[request-data-app]] checks
   it, lists the action, or `{:http-grant :dev-preview :data-app {:slug slug}}` when [[preview-runs-http-actions?]], as
   the app a preview builds needn't exist. A request that token scopes alone confine, an OAuth, agent or MCP token's, is
-  no app's. Otherwise throws a 403 `not-allowed`, or a 404 `action-missing` for an action it may run but isn't live."
+  no app's. Otherwise throws a 403 `not-allowed`, a 404 `action-missing` for an action it may run but isn't live, or,
+  for an app's request, a 403 `no-access` when the user can't read the action's Collection."
   :feature :data-apps
   [request action action-id]
   (let [app              (when (:data-app-scoped? request)
@@ -198,7 +206,21 @@
                                  (:slug app) (str action-entity-id))))))
     (when (or (:archived action) (not (actions/http-type? action)))
       (throw (action-missing (tru "The action {0} no longer exists." action-entity-id))))
+    (when (and (not (preview? app)) (empty? (actions/actions-in-readable-collections [action])))
+      (throw (no-access (tru "You don''t have access to this action."))))
     {:http-grant (if (preview? app) :dev-preview :data-app) :data-app app}))
+
+(mu/defn runnable-http-action-entity-ids :- [:sequential :string]
+  "The sorted entity ids of the live HTTP actions that `app` lists and whose Collection the current user reads: those
+  they run through the app."
+  [app :- [:map [:id ms/PositiveInt]]]
+  (if-let [listed (seq (map :action_entity_id (data-apps.db/allowed-actions-by-data-app-ids [(:id app)])))]
+    (->> (actions/unarchived-http-actions (vec listed))
+         actions/actions-in-readable-collections
+         (map :entity_id)
+         sort
+         vec)
+    []))
 
 (defenterprise-schema check-listed-action-live :- :nil
   "Throws a 404 `action-missing` when `request`'s `data-app` lists the action with entity id `action-id` and no live

@@ -15,6 +15,7 @@
    [metabase.lib-be.core :as lib-be]
    [metabase.lib.core :as lib]
    [metabase.lib.metadata :as lib.metadata]
+   [metabase.permissions.core :as perms]
    [metabase.serialization.core :as serialization]
    [metabase.test :as mt]
    [metabase.util :as u]
@@ -50,7 +51,8 @@
   {:request-options {:headers (app-headers slug)}})
 
 (defn do-with-app-listing!
-  "Call `f` with a data app that lists `actions`, which Rasta can open and Lucky can't."
+  "Call `f` with a data app that lists `actions`, which Rasta can open and Lucky can't. Rasta's group for it reads
+  the Data actions root, so Rasta runs the listed actions there."
   [actions f]
   (mt/with-temp [:model/Collection                 {coll :id}     {:namespace :data-apps}
                  :model/DataApp                    app            {:resource_collection_id coll}
@@ -59,6 +61,7 @@
     (t2/insert! :model/DataAppAllowedAction (for [{:keys [entity_id]} actions]
                                               {:data_app_id (:id app) :action_entity_id entity_id}))
     (group-access/add-groups! app [group-id])
+    (perms/grant-collection-read-permissions! group-id (assoc collection/root-collection :namespace "data-actions"))
     (f app)))
 
 (defn do-with-listed-action!

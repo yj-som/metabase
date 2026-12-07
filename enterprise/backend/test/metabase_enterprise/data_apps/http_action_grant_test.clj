@@ -11,6 +11,7 @@
    [metabase-enterprise.http-actions.core :as http-actions]
    [metabase-enterprise.http-actions.test-util :as actions-rest.tu :refer [thrown]]
    [metabase.analytics.snowplow-test :as snowplow-test]
+   [metabase.collections.models.collection :as collection]
    [metabase.data-apps.core :as data-apps]
    [metabase.oauth-server.test-util :as oauth-server.tu]
    [metabase.permissions.core :as perms]
@@ -54,6 +55,80 @@
                     :data-app   {:id (:id crm) :slug (:slug crm) :entity_id (:entity_id crm)}}
                    (data-apps/http-action-grant {:data-app-scoped? true :headers (app-headers (:slug crm))}
                                                 action id)))))))))
+
+(defn- do-with-folder-action!
+  "Call `f` with an HTTP action whose upstream answers [[actions-rest.tu/approved]] in a new Data actions folder that no
+  group has a grant on, the atom of the requests the upstream got, a data app that lists it, which Rasta can open and
+  Lucky can't, and the folder's id."
+  [f]
+  (mt/with-temp [:model/Collection {folder-id :id} {:namespace "data-actions"}]
+    (actions-rest.tu/do-with-http-action!
+     (assoc (actions-rest.tu/request-discount) :collection_id folder-id) actions-rest.tu/approved
+     (fn [action requests]
+       (data-apps.tu/do-with-app-listing! [action] (fn [app] (f action requests app folder-id)))))))
+
+(defn- app-group-id
+  "The id of the group, other than Administrators, that can open `app`."
+  [app]
+  (first (disj (perms/collection-read-access-group-ids (:resource_collection_id app)) (:id (perms/admin-group)))))
+
+(deftest granted-folder-run-test
+  (do-with-folder-action!
+   (fn [action requests app folder-id]
+     (testing "an admin runs an action in a folder that no group can read"
+       (is (= approved-result (execute :crowberto 200 (:id action) (as-app (:slug app))))))
+     (testing "a viewer runs it once one of their groups reads the folder"
+       (perms/grant-collection-read-permissions! (app-group-id app) folder-id)
+       (is (= approved-result (execute :rasta 200 (:id action) (as-app (:slug app)))))
+       (is (= approved-result (execute :rasta 200 (:entity_id action) (as-app (:slug app))))))
+     (is (= 3 (count @requests)))))
+  (do-with-folder-action!
+   (fn [action _requests app folder-id]
+     (testing "a viewer runs an action whose folder only All Users reads"
+       (perms/grant-collection-read-permissions! (perms/all-users-group) folder-id)
+       (try
+         (is (= approved-result (execute :rasta 200 (:id action) (as-app (:slug app)))))
+         (finally
+           (perms/revoke-collection-permissions! (perms/all-users-group) folder-id)))))))
+
+(deftest root-action-test
+  (do-with-listed-action!
+   (fn [action _requests {:keys [crm sales]}]
+     (testing "a viewer whose group reads the Data actions root runs an action there"
+       (is (= approved-result (execute :rasta 200 (:id action) (as-app (:slug crm))))))
+     (testing "a viewer who reads only the default root can't"
+       (doseq [app [crm sales]]
+         (perms/revoke-collection-permissions! (app-group-id app)
+                                               (assoc collection/root-collection :namespace "data-actions")))
+       (is (contains? (perms/collection-read-access-group-ids nil) (:id (perms/all-users-group))))
+       (is (=? {:error-code "no-access"} (execute :rasta 403 (:id action) (as-app (:slug crm)))))))))
+
+(deftest tenant-viewer-run-test
+  (mt/with-temporary-setting-values [use-tenants true]
+    (do-with-folder-action!
+     (fn [action _requests app folder-id]
+       (mt/with-additional-premium-features #{:tenants}
+         (mt/with-temp [:model/Tenant                     tenant         {:name (mt/random-name)}
+                        :model/User                       {user-id :id}  {:tenant_id (:id tenant)}
+                        :model/PermissionsGroup           {group-id :id} {:is_tenant_group true}
+                        :model/PermissionsGroupMembership _              {:group_id group-id :user_id user-id}]
+           (group-access/add-groups! app [group-id])
+           (testing "a tenant viewer whose tenant group can't read the action's folder can't run it"
+             (is (=? {:error-code "no-access"} (execute user-id 403 (:id action) (as-app (:slug app))))))
+           (testing "and runs it once the group reads the folder"
+             (perms/grant-collection-read-permissions! group-id folder-id)
+             (is (= approved-result (execute user-id 200 (:id action) (as-app (:slug app))))))))))))
+
+(deftest archived-with-folder-test
+  (do-with-folder-action!
+   (fn [action requests app folder-id]
+     (mt/user-http-request :crowberto :put 200 (str "collection/" folder-id) {:archived true})
+     (is (=? {:archived true :archived_directly false} (t2/select-one :model/Action :id (:id action))))
+     (testing "an action archived with its folder is missing, whether the viewer can read the folder or not"
+       (is (=? {:error-code "action-missing"} (execute :rasta 404 (:id action) (as-app (:slug app)))))
+       (perms/grant-collection-read-permissions! (app-group-id app) folder-id)
+       (is (=? {:error-code "action-missing"} (execute :rasta 404 (:id action) (as-app (:slug app))))))
+     (is (empty? @requests)))))
 
 (deftest viewer-header-line-break-error-test
   (actions-rest.tu/do-with-http-action!
@@ -169,7 +244,7 @@
     header), `:none`, or `[:preview slug-of]` (a dev preview of the app not on the instance, `:sales` or `:crm`)
   - `id`: the action's `:id` or `:entity-id`; `:gone`, which names no action; `:listed-gone`, which `crm` lists and
     names no action; or the `:implicit-id` or `:implicit-entity-id` of an implicit action that `crm` lists
-  - `expected`: `:not-allowed`, or with the message it matches; `:no-perms`; `:not-found`; `:missing` (the action of
+  - `expected`: `:not-allowed`, or with the message it matches; `:no-access`; `:no-perms`; `:not-found`; `:missing` (the action of
     the entity id is listed or previewed but not live); `:unknown` (a preview's entity id names no action); or
     `:ad-hoc-only` (a preview runs no saved action of another type)"
   (let [not-listed [:not-allowed #".*isn't among the app's allowed actions.*"]]
@@ -219,7 +294,13 @@
                  :admin-key [:preview] :entity-id :missing]
                 ["but by id it is refused, as a live one would be" :admin-key [:preview] :id :not-allowed]
                 ["and finds an entity id that names no action missing too" :admin-key [:preview] :gone :unknown]]
-     :disabled [["an app that lists the action but is disabled is not found" :rasta :crm :id :not-found]]}))
+     :disabled [["an app that lists the action but is disabled is not found" :rasta :crm :id :not-found]]
+     :folder   [["a viewer of an app that lists the action, whose groups can't read its folder, can't run it"
+                 :rasta :crm :id :no-access]
+                ["by entity id neither" :rasta :crm :entity-id :no-access]
+                ["an app that doesn't list it is refused as before, learning nothing of its folder"
+                 :rasta :sales :id :not-allowed]
+                ["a viewer who can't open the app gets a 403 as before" :lucky :crm :id :no-perms]]}))
 
 (defn- refused-body
   "The body of the response, expecting `status`, to the request of a row of [[refusals]] with `auth`, `headers` and the
@@ -253,11 +334,13 @@
                                                          :table_id  (mt/id :categories)}
                           :model/DataAppAllowedAction _ {:data_app_id (:id crm) :action_entity_id implicit}
                           :model/DataAppAllowedAction _ {:data_app_id (:id crm) :action_entity_id listed-gone}
-                          :model/PermissionsGroup     {group-id :id} {}]
+                          :model/PermissionsGroup     {group-id :id} {}
+                          :model/Collection           {folder-id :id} {:namespace "data-actions"}]
              (group-access/add-groups! sales [group-id])
              (case state
                :archived (mt/user-http-request :crowberto :put 200 (str "action/" (:id action)) {:archived true})
                :disabled (mt/user-http-request :crowberto :put 200 (data-apps.tu/app-url crm) {:enabled false})
+               :folder   (mt/user-http-request :crowberto :put 200 (str "action/" (:id action)) {:collection_id folder-id})
                nil)
              (do-with-admin-api-key!
               (fn [admin-key _]
@@ -276,10 +359,11 @@
                              :let [id             (ids id-kind)
                                    entity-id      (if (#{:id :entity-id} id-kind) (:entity_id action) id)
                                    [kind message] (if (vector? expected) expected [expected])
-                                   status         ({:not-allowed 403 :no-perms 403 :ad-hoc-only 400} kind 404)]]
+                                   status         ({:not-allowed 403 :no-access 403 :no-perms 403 :ad-hoc-only 400} kind 404)]]
                        (testing what
                          (is (=? (case kind
                                    :not-allowed {:error-code "not-allowed" :message (or message some?)}
+                                   :no-access   {:error-code "no-access" :message "You don't have access to this action."}
                                    :no-perms    "You don't have permissions to do that."
                                    :not-found   "Not found."
                                    :missing     {:error-code "action-missing"

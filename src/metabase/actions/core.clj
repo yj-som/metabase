@@ -70,6 +70,7 @@
   query-with-parameter-values
   remap-parameter-keys]
  [metabase.actions.models
+  actions-in-readable-collections
   adhoc-action
   check-action-databases-enabled
   check-implicit-action-table-pk
