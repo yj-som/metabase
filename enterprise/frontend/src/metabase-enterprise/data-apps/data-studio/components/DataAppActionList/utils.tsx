@@ -2,6 +2,7 @@ import { t } from "ttag";
 
 import {
   Ellipsified,
+  EntityNameCell,
   FixedSizeIcon,
   Menu,
   type TreeTableColumnDef,
@@ -9,13 +10,13 @@ import {
 import * as Urls from "metabase/urls";
 import {
   HttpActionStatusBadge,
-  getNameColumn,
   getTypeAndRequestLabels,
 } from "metabase-enterprise/http-actions/components/HttpActionTable";
 import {
   getRowMenuColumn,
   getStatusColumn,
 } from "metabase-enterprise/http-actions/components/HttpListTable";
+import { HTTP_ACTION_ICON_NAMES } from "metabase-enterprise/http-actions/utils";
 import type {
   ActionProvider,
   BaseEntityId,
@@ -24,6 +25,7 @@ import type {
   HttpAction,
   HttpActionStatus,
 } from "metabase-types/api";
+import type { IconName } from "metabase-types/api/icon";
 
 /**
  * A row of a data app's Actions tab: an action in the app's collection, which the app may run without listing it, an
@@ -32,6 +34,7 @@ import type {
 type DataAppActionRow = {
   id: string;
   name: string;
+  icon: IconName;
   /** `null` for an id that names no action. */
   typeLabel: string | null;
   /** The page the row opens, none for an id that names no action. */
@@ -59,6 +62,7 @@ export function getRows({
     (item): DataAppActionRow => ({
       id: `collection-action:${item.id}`,
       name: item.name,
+      icon: "bolt",
       typeLabel: t`Data action`,
       url: Urls.dataStudioDataAppAction(app.slug, item.id),
     }),
@@ -79,6 +83,7 @@ export function getRows({
       return {
         id: `missing-action:${entityId}`,
         name: t`Missing action ${entityId}`,
+        icon: "warning",
         typeLabel: null,
         entityId,
       };
@@ -86,6 +91,7 @@ export function getRows({
     return {
       id: `http-action:${entityId}`,
       name: action.name,
+      icon: HTTP_ACTION_ICON_NAMES[action.type],
       typeLabel: getTypeAndRequestLabels(action, providers).typeLabel,
       url: Urls.dataStudioAction(action.id),
       status: action.status,
@@ -108,7 +114,15 @@ export function getColumns({
   isChangePending,
 }: GetColumnsOpts): TreeTableColumnDef<DataAppActionRow>[] {
   const columns: TreeTableColumnDef<DataAppActionRow>[] = [
-    getNameColumn(),
+    {
+      id: "name",
+      accessorKey: "name",
+      header: t`Name`,
+      minWidth: 160,
+      cell: ({ row }) => (
+        <EntityNameCell icon={row.original.icon} name={row.original.name} />
+      ),
+    },
     {
       id: "type",
       accessorKey: "typeLabel",
