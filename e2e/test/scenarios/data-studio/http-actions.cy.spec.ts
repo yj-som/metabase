@@ -70,7 +70,7 @@ describe("scenarios > data studio > HTTP actions", () => {
     cy.findByTestId("library-page")
       .findByRole("button", { name: /New/ })
       .click();
-    pickMenuItem(/HTTP request/);
+    pickMenuItem(/Blank request/);
     cy.findByTestId("http-action-header")
       .findByPlaceholderText("Name")
       .type(TAG_DEAL_NAME)
