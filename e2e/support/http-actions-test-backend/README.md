@@ -20,7 +20,7 @@ Metabase needs:
 - For `sign_identity`: JWT SSO with the same shared secret, and `http://127.0.0.1:4600` in
   `http-request-identity-allowed-origins`.
 
-`actions/` holds HTTP actions that call it:
+`http-actions/` holds HTTP actions that call it:
 - `request_discount.yaml`: the signed identity, an idempotency key per submission, and the CRM's own refusal over 50
 - `get_deal.yaml`, `list_deal_activity.yaml`: cached reads, for an app's `useActionQuery` and `useActionInfiniteQuery`
 - `post_deal_update.yaml`: the built-in `slack/post_message` template, pointed at the echo endpoint by `slack_echo_url`
