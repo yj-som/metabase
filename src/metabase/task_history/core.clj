@@ -11,6 +11,7 @@
  [metabase.task-history.models.task-history
   failed-for-database
   for-database
+  notification-sends
   sync-summaries-for-databases
   with-task-history]
  [metabase.task-history.models.task-run
