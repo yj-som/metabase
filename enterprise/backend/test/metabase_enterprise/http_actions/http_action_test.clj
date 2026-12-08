@@ -543,11 +543,11 @@
                                 :id token-id :type "http-action-secret")
           (is (= #{} (unreferenced :rasta))))))))
 
-(deftest users-of-a-written-secret-or-env-value-test
-  (testing "GET /graph/dependents and /graph of a secret or env value compute what a write left pending of the HTTP
+(deftest users-of-a-written-secret-or-variable-test
+  (testing "GET /graph/dependents and /graph of a secret or variable compute what a write left pending of the HTTP
            actions first, on a node whose scheduler runs too, so they read its users right after the write"
     (mt/with-premium-features #{:data-apps :dependencies}
-      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv :model/Dependency :model/DependencyStatus]
+      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable :model/Dependency :model/DependencyStatus]
         (tu/do-with-unstarted-temp-scheduler!
          (fn []
            (mt/with-dynamic-fn-redefs [task/scheduler-disabled? (constantly false)]
@@ -587,10 +587,10 @@
                  (rename! token-id "crm_api_token")
                  (is (= {:action 1} (counts "http-action-secret" token-id)))
                  (is (= #{["action" action-id]} (users "http-action-secret" token-id))))
-               (testing "an env value created after the action that names it"
-                 (let [url-id (create! "env" {:name "crm_base_url" :value "https://crm.example.com"})]
-                   (is (= {:action 1} (counts "http-action-env" url-id)))
-                   (is (= #{["action" action-id]} (users "http-action-env" url-id)))))))))))))
+               (testing "a variable created after the action that names it"
+                 (let [url-id (create! "variable" {:name "crm_base_url" :value "https://crm.example.com"})]
+                   (is (= {:action 1} (counts "http-action-variable" url-id)))
+                   (is (= #{["action" action-id]} (users "http-action-variable" url-id)))))))))))))
 
 (deftest archived-actions-are-not-dependents-test
   (mt/with-premium-features #{:data-apps :dependencies}

@@ -499,19 +499,19 @@
                          [:to_entity_id ::deps.dependency-types/entity-id]]]]])
 
 (mu/defn- compute-pending-dependencies! :- :nil
-  "Compute the dependencies awaiting computation on a node whose scheduler is disabled, and, for a secret or env value,
-  those of the HTTP actions on any node: the lists of secrets and env values read their users right after a write."
+  "Compute the dependencies awaiting computation on a node whose scheduler is disabled, and, for a secret or variable,
+  those of the HTTP actions on any node: the page of a secret or variable reads its users right after a write."
   [entity-type :- ::deps.dependency-types/dependency-types]
   (task.dependency/drain-unless-scheduled!)
-  (when (#{:http-action-secret :http-action-env} entity-type)
+  (when (#{:http-action-secret :http-action-variable} entity-type)
     (task.dependency/compute-pending-http-actions!)))
 
 (api.macros/defendpoint :get "/graph" :- ::graph-response
   "This endpoint takes an :id and a supported entity :type, and returns a graph of all its upstream dependencies.
   The graph is represented by a list of :nodes and a list of :edges. Each node has an :id, :type, :data (which
   depends on the node type), and a map of :dependent_counts per entity type. Each edge is a :model/Dependency. On a
-  node whose scheduler is disabled, the dependencies awaiting computation are computed first, and for a secret or env
-  value, those of the HTTP actions on any node."
+  node whose scheduler is disabled, the dependencies awaiting computation are computed first, and for a secret or
+  variable, those of the HTTP actions on any node."
   [_route-params
    {:keys [id type]} :- [:map {:closed true}
                          [:id {:optional true} ms/PositiveInt]
@@ -629,7 +629,7 @@
    - `sort-direction`: Sort direction - asc or desc (default: asc)
 
    On a node whose scheduler is disabled, the dependencies awaiting computation are computed first, and for a secret
-   or env value, those of the HTTP actions on any node."
+   or variable, those of the HTTP actions on any node."
   [_route-params
    {:keys [id type dependent-types dependent-card-types broken
            query include-personal-collections sort-column sort-direction]
