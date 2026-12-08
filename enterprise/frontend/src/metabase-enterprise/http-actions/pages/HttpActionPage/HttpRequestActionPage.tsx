@@ -82,7 +82,7 @@ function HttpRequestActionForm({
       form={form}
       banners={
         unplacedErrorMessages.length > 0 && (
-          <Alert color="error" icon={<Icon name="warning" />}>
+          <Alert color="error" icon={<Icon name="warning" />} flex="none">
             <ErrorList messages={unplacedErrorMessages} />
           </Alert>
         )

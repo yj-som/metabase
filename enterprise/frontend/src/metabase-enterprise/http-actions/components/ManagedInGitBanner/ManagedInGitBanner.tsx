@@ -8,6 +8,7 @@ export function ManagedInGitBanner() {
       variant="light"
       icon={<Icon name="info" />}
       title={t`Managed in git`}
+      flex="none"
     >
       {t`Remote sync is read-only, so HTTP actions can only be changed in the repository.`}
     </Alert>

@@ -199,6 +199,7 @@ function HttpProviderActionBrokenBanner({
       color="error"
       icon={<Icon name="warning" />}
       title={t`This action is broken`}
+      flex="none"
     >
       <Stack gap="xs">
         {isTemplateUnknown ? (

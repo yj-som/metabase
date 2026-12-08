@@ -322,6 +322,7 @@ export function HttpActionPageFrame<
             color="warning"
             icon={<Icon name="archive" />}
             title={t`This HTTP action is archived`}
+            flex="none"
           >
             <Stack gap="sm">
               <Text>{t`Apps can't run it until it's restored.`}</Text>

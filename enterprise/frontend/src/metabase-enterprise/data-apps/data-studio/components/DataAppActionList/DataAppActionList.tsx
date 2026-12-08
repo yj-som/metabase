@@ -103,7 +103,7 @@ export function DataAppActionList({ app }: DataAppActionListProps) {
           <>
             {isRemoteSyncReadOnly && <ManagedInGitBanner />}
             {httpActionsQuery.isError && (
-              <Alert color="error" icon={<Icon name="warning" />}>
+              <Alert color="error" icon={<Icon name="warning" />} flex="none">
                 {t`The HTTP actions couldn't be loaded, so the app's allowed ones aren't listed.`}
               </Alert>
             )}
