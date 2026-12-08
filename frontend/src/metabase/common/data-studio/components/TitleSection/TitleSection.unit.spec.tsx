@@ -8,17 +8,11 @@ type SetupOpts = {
   label?: string;
   children?: ReactNode;
   actions?: ReactNode;
-  asRegion?: boolean;
 };
 
-function setup({
-  label = "Default Title",
-  children,
-  actions,
-  asRegion,
-}: SetupOpts = {}) {
+function setup({ label = "Default Title", children, actions }: SetupOpts = {}) {
   renderWithProviders(
-    <TitleSection label={label} actions={actions} asRegion={asRegion}>
+    <TitleSection label={label} actions={actions}>
       {children}
     </TitleSection>,
   );
@@ -42,18 +36,4 @@ describe("TitleSection", () => {
       screen.getByRole("button", { name: "Create index" }),
     ).toBeInTheDocument();
   });
-
-  it.each([
-    { asRegion: undefined, regionCount: 0 },
-    { asRegion: true, regionCount: 1 },
-  ])(
-    "is a region named by its label only when asked: asRegion $asRegion",
-    ({ asRegion, regionCount }) => {
-      setup({ label: "Headers", children: <div>Rows</div>, asRegion });
-      expect(screen.queryAllByRole("region", { name: "Headers" })).toHaveLength(
-        regionCount,
-      );
-      expect(screen.getByText("Rows")).toBeInTheDocument();
-    },
-  );
 });

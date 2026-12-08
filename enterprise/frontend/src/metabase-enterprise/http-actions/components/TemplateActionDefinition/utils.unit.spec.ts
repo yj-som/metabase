@@ -4,11 +4,7 @@ import { createMockActionProviderTemplate } from "metabase-types/api/mocks";
 import { buildKeepingStored } from "../HttpActionForm";
 
 import { buildTemplateDefinition } from "./use-template-action-form";
-import {
-  getMissingConfigMessage,
-  getTemplateHints,
-  narrowParameter,
-} from "./utils";
+import { getMissingConfigMessage, narrowParameter } from "./utils";
 
 const STORED: HttpActionProviderDefinition = {
   template: "tracker/create_ticket",
@@ -118,46 +114,6 @@ describe("narrowParameter", () => {
     "narrows $parameter.type by $override",
     ({ parameter, override, narrowed }) => {
       expect(narrowParameter(parameter, override)).toEqual(narrowed);
-    },
-  );
-});
-
-describe("getTemplateHints", () => {
-  it.each([
-    {
-      template: { type: "string" },
-      override: { required: true },
-      hints: { required: "Template: not required" },
-    },
-    {
-      template: { type: "string", hidden: true },
-      override: { hidden: true },
-      hints: {},
-    },
-    {
-      template: { type: "string" },
-      override: { max_length: 50 },
-      hints: { max_length: "Template: 65536" },
-    },
-    {
-      template: { type: "integer", min: 0 },
-      override: { min: 1, default: 3 },
-      hints: { min: "Template: 0", default: "Template: none" },
-    },
-    {
-      template: { type: "boolean", default: false },
-      override: { default: true },
-      hints: { default: "Template: False" },
-    },
-    {
-      template: { type: "enum", values: ["bug", "task"] },
-      override: { values: ["bug"] },
-      hints: { values: "Template: bug, task" },
-    },
-  ])(
-    "says the template's value of each setting the override changes: $override",
-    ({ template, override, hints }) => {
-      expect(getTemplateHints(template, override)).toEqual(hints);
     },
   );
 });

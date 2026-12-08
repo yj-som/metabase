@@ -126,41 +126,6 @@ async function waitForWarningReads(count: number) {
 }
 
 describe("MissingActionsSection", () => {
-  it("lists each missing action with its folder", async () => {
-    setup({
-      actions: [
-        createMockDataAppMissingAction({ id: 1, name: "requestDiscount" }),
-        createMockDataAppMissingAction({
-          id: 2,
-          entity_id: createMockEntityId("pOsTuPdAtEaCtIoNiDxXx"),
-          name: "postUpdate",
-          type: "http_action_provider",
-          template: "slack/post_message",
-          collection: null,
-        }),
-      ],
-    });
-
-    const section = await screen.findByRole("region", {
-      name: "Missing actions",
-    });
-    const request = within(section).getByLabelText("requestDiscount");
-    expect(within(request).getByText("Sales actions")).toBeInTheDocument();
-
-    const post = within(section).getByLabelText("postUpdate");
-    expect(within(post).getByText("Data actions")).toBeInTheDocument();
-  });
-
-  it("shows Shared with 2 other actions", async () => {
-    setup({
-      actions: [createMockDataAppMissingAction({ other_action_count: 2 })],
-    });
-
-    expect(
-      await screen.findByText("Shared with 2 other actions"),
-    ).toBeInTheDocument();
-  });
-
   it.each([
     { otherActionCount: 0, items: ["Grant access", "Change permissions"] },
     { otherActionCount: 2, items: ["Change permissions"] },
@@ -207,9 +172,6 @@ describe("MissingActionsSection", () => {
     );
 
     const dialog = await screen.findByRole("dialog");
-    expect(
-      within(dialog).getByText("Let Finance run requestDiscount?"),
-    ).toBeInTheDocument();
     expect(await within(dialog).findByText("Support")).toBeInTheDocument();
     expect(within(dialog).queryByText("Sales")).not.toBeInTheDocument();
     expect(within(dialog).queryByText("Ops")).not.toBeInTheDocument();

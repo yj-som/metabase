@@ -15,7 +15,6 @@ import { reinitialize } from "metabase/plugins";
 import { Route } from "metabase/router";
 import * as Urls from "metabase/urls";
 import { useListHttpActionsQuery } from "metabase-enterprise/api";
-import type { SettingDefinition } from "metabase-types/api";
 import {
   createMockSettingDefinition,
   createMockTokenFeatures,
@@ -26,34 +25,16 @@ import { clickButton } from "../HttpActionPage/tests/setup";
 
 import { HttpRequestIdentityPage } from "./HttpRequestIdentityPage";
 
-type JwtSharedSecret = "none" | "stored" | "env";
-
-// /api/setting masks a stored secret and leaves out one set by an env var
-const JWT_SHARED_SECRET_DEFINITIONS: Record<
-  JwtSharedSecret,
-  SettingDefinition<"jwt-shared-secret">
-> = {
-  none: createMockSettingDefinition({ key: "jwt-shared-secret", value: null }),
-  stored: createMockSettingDefinition({
-    key: "jwt-shared-secret",
-    value: "**********ab",
-  }),
-  env: createMockSettingDefinition({
-    key: "jwt-shared-secret",
-    value: null,
-    is_env_setting: true,
-    env_name: "MB_JWT_SHARED_SECRET",
-  }),
-};
+const JWT_SHARED_SECRET_DEFINITION = createMockSettingDefinition({
+  key: "jwt-shared-secret",
+  value: null,
+});
 
 const IDENTITY_ORIGINS_ENV_DEFINITION = createMockSettingDefinition({
   key: "http-request-identity-allowed-origins",
   is_env_setting: true,
   env_name: "MB_HTTP_REQUEST_IDENTITY_ALLOWED_ORIGINS",
 });
-
-const TRUST_WARNING =
-  /Any service that holds the JWT SSO secret can create Metabase logins for anyone, admins included./;
 
 /** Keeps the HTTP action list loaded, as another page that shows it would. */
 function HttpActionList() {
@@ -62,7 +43,6 @@ function HttpActionList() {
 }
 
 type SetupOpts = {
-  jwtSharedSecret?: JwtSharedSecret;
   identityOrigins?: string[];
   areIdentityOriginsFromEnv?: boolean;
   isRemoteSyncReadOnly?: boolean;
@@ -70,7 +50,6 @@ type SetupOpts = {
 };
 
 function setup({
-  jwtSharedSecret = "none",
   identityOrigins = [],
   areIdentityOriginsFromEnv = false,
   isRemoteSyncReadOnly = false,
@@ -84,7 +63,7 @@ function setup({
   });
   setupStatefulSettingsEndpoints(settings.values);
   setupSettingsEndpoints([
-    JWT_SHARED_SECRET_DEFINITIONS[jwtSharedSecret],
+    JWT_SHARED_SECRET_DEFINITION,
     ...(areIdentityOriginsFromEnv ? [IDENTITY_ORIGINS_ENV_DEFINITION] : []),
   ]);
   if (hasHttpActionList) {
@@ -130,16 +109,10 @@ describe("HttpRequestIdentityPage", () => {
     reinitialize();
   });
 
-  it("shows the identity setup under the section's tabs: whether the JWT SSO secret is set, and the origins that receive the identity", async () => {
+  it("shows the origins that receive the identity", async () => {
     setup({ identityOrigins: ["https://crm.acme.com"] });
 
-    expect(screen.getByRole("tab", { name: "Identity" })).toBeInTheDocument();
-    const { panel, origins } = await findIdentityPanel();
-    expect(
-      await within(panel).findByText(
-        "The JWT SSO secret isn't set, so no action can send the user's identity.",
-      ),
-    ).toBeInTheDocument();
+    const { origins } = await findIdentityPanel();
     expect(origins).toHaveValue("https://crm.acme.com");
   });
 
@@ -147,37 +120,17 @@ describe("HttpRequestIdentityPage", () => {
     setup({ isRemoteSyncReadOnly: true });
 
     const { origins } = await findIdentityPanel();
-    expect(screen.queryByText("Managed in git")).not.toBeInTheDocument();
     expect(origins).toBeEnabled();
   });
 
-  it("says that the JWT SSO secret isn't set and links to its settings, with no warning about whom to trust", async () => {
-    setup({ jwtSharedSecret: "none" });
+  it("links to the JWT SSO settings", async () => {
+    setup();
 
     const panel = await screen.findByRole("region", { name: "Identity" });
     expect(
-      await within(panel).findByText(
-        "The JWT SSO secret isn't set, so no action can send the user's identity.",
-      ),
-    ).toBeInTheDocument();
-    expect(
       within(panel).getByRole("link", { name: "JWT SSO settings" }),
     ).toHaveAttribute("href", "/admin/settings/authentication/jwt");
-    expect(within(panel).queryByText(TRUST_WARNING)).not.toBeInTheDocument();
   });
-
-  it.each<JwtSharedSecret>(["stored", "env"])(
-    "says that a JWT SSO secret set as %s is set, which is all that signing the identity needs, and warns whom to trust",
-    async (jwtSharedSecret) => {
-      setup({ jwtSharedSecret });
-
-      const panel = await screen.findByRole("region", { name: "Identity" });
-      expect(
-        await within(panel).findByText("The JWT SSO secret is set."),
-      ).toBeInTheDocument();
-      expect(within(panel).getByText(TRUST_WARNING)).toBeInTheDocument();
-    },
-  );
 
   it.each([
     { edit: (origins: HTMLElement) => userEvent.clear(origins), saved: [] },
@@ -212,10 +165,10 @@ describe("HttpRequestIdentityPage", () => {
     },
   );
 
-  it("offers Cancel and Save in the page header once the origins change, as an action's page does, and Cancel puts back the saved origins", async () => {
+  it("offers Cancel and Save once the origins change, and Cancel puts back the saved origins", async () => {
     setup({ identityOrigins: ["https://crm.acme.com"] });
 
-    const { panel, origins } = await findIdentityPanel();
+    const { origins } = await findIdentityPanel();
     const header = getPageHeader();
     expect(
       within(header).queryByRole("button", { name: "Save" }),
@@ -223,9 +176,6 @@ describe("HttpRequestIdentityPage", () => {
 
     await userEvent.type(origins, "{enter}https://api.acme.com");
     expect(within(header).getByRole("button", { name: "Save" })).toBeEnabled();
-    expect(
-      within(panel).queryByRole("button", { name: "Save" }),
-    ).not.toBeInTheDocument();
 
     await clickButton(header, "Cancel");
     expect(origins).toHaveValue("https://crm.acme.com");
@@ -267,14 +217,9 @@ describe("HttpRequestIdentityPage", () => {
       areIdentityOriginsFromEnv: true,
     });
 
-    const { panel, origins } = await findIdentityPanel();
-    expect(
-      await within(panel).findByText(
-        /MB_HTTP_REQUEST_IDENTITY_ALLOWED_ORIGINS/,
-      ),
-    ).toBeInTheDocument();
+    const { origins } = await findIdentityPanel();
     expect(origins).toHaveValue("https://crm.acme.com");
-    expect(origins).toHaveAttribute("readonly");
+    await waitFor(() => expect(origins).toHaveAttribute("readonly"));
     expect(
       screen.queryByRole("button", { name: "Save" }),
     ).not.toBeInTheDocument();

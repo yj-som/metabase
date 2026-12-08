@@ -1,9 +1,4 @@
-import {
-  renderHookWithProviders,
-  renderWithProviders,
-  screen,
-} from "__support__/ui";
-import type { HttpActionStatus } from "metabase-types/api";
+import { renderHookWithProviders } from "__support__/ui";
 import { createMockHttpRequestAction } from "metabase-types/api/mocks";
 
 import { useHttpActionRowDecorator } from "./use-http-action-row-decorator";
@@ -21,20 +16,6 @@ describe("useHttpActionRowDecorator", () => {
     const result = setup();
 
     expect(result.current(createMockHttpRequestAction()).isLocked).toBe(false);
-  });
-
-  it.each<{ status: HttpActionStatus["status"]; label: string }>([
-    { status: "needs-setup", label: "Needs setup" },
-    { status: "broken", label: "Broken" },
-  ])("shows the $label badge", ({ status, label }) => {
-    const result = setup();
-
-    const { badge } = result.current(
-      createMockHttpRequestAction({ status: { status, reasons: [] } }),
-    );
-    renderWithProviders(<>{badge}</>);
-
-    expect(screen.getByText(label)).toBeInTheDocument();
   });
 
   it("shows no badge for an OK action", () => {

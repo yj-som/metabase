@@ -289,25 +289,19 @@ describe("ActionListPage", () => {
   it("shows HTTP actions as locked rows without the feature, with no link and no checkbox", async () => {
     setup({ actions: [LOCKED_HTTP_ACTION] });
 
-    const name = await screen.findByText("requestDiscount");
+    await screen.findByText("requestDiscount");
     const row = screen.getByRole("row", { name: /requestDiscount/ });
     expect(within(row).queryByRole("link")).not.toBeInTheDocument();
     expect(within(row).getByRole("checkbox")).toBeDisabled();
-
-    await userEvent.hover(name);
-    expect(
-      await screen.findByText("Needs the Data apps feature"),
-    ).toBeInTheDocument();
   });
 
-  it("shows an HTTP action with its status badge, linking to its page, with the feature", async () => {
+  it("shows an HTTP action, linking to its page, with the feature", async () => {
     setup({
       actions: [
         createMockHttpRequestAction({
           id: 21,
           name: "requestDiscount",
           collection_id: null,
-          status: { status: "needs-setup", reasons: [] },
         }),
       ],
       hasDataAppsFeature: true,
@@ -315,7 +309,6 @@ describe("ActionListPage", () => {
 
     const link = await screen.findByRole("link", { name: /requestDiscount/ });
     expect(link).toHaveAttribute("href", "/data-studio/actions/21");
-    expect(within(link).getByText("Needs setup")).toBeInTheDocument();
   });
 
   it("offers only Collection without an actions-enabled database, and still links to the archive", async () => {

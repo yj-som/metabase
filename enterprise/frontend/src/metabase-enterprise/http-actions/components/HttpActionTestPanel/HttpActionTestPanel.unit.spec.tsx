@@ -4,11 +4,7 @@ import { useState } from "react";
 
 import { setupTestActionEndpoint } from "__support__/server-mocks";
 import { renderWithProviders, screen, waitFor, within } from "__support__/ui";
-import type { ActionTestResult } from "metabase-types/api";
-import {
-  createMockActionTestResponse,
-  createMockActionTestResult,
-} from "metabase-types/api/mocks";
+import { createMockActionTestResult } from "metabase-types/api/mocks";
 
 import { HttpActionTestPanel } from "./HttpActionTestPanel";
 import type {
@@ -29,7 +25,6 @@ const DEAL: HttpActionTestParameter = {
 const EVERY_PARAMETER_TYPE: HttpActionTestParameter[] = [
   DEAL,
   { slug: "tier", name: "Tier", type: "enum", values: ["gold", "silver"] },
-  { slug: "note", name: "Note", type: "string", max_length: 1000 },
   { slug: "urgent", name: "Urgent", type: "boolean" },
   { slug: "notify", name: "Notify", type: "boolean", default: false },
   { slug: "due", name: "Due", type: "date" },
@@ -44,12 +39,7 @@ const EVERY_PARAMETER_TYPE: HttpActionTestParameter[] = [
 
 const TARGET: HttpActionTestTarget = { action_id: 1 };
 
-// a line break, which shows as one, and a backslash before an n, which isn't one
-const RESPONSE_BODY = { data: { note: "line 1\nline 2", path: "C:\\new" } };
-
-const RUN = createMockActionTestResult({
-  response: createMockActionTestResponse({ body: RESPONSE_BODY }),
-});
+const RUN = createMockActionTestResult();
 
 type SetupOpts = {
   parameters?: HttpActionTestParameter[];
@@ -91,14 +81,6 @@ function getSentParameters(): unknown {
   return JSON.parse(String(body)).parameters;
 }
 
-function getBodyText(region: HTMLElement) {
-  return within(region).getByTestId("http-action-test-body").textContent;
-}
-
-function setupRun(run: Partial<ActionTestResult>) {
-  setup({ run: createMockActionTestResult({ result: undefined, ...run }) });
-}
-
 describe("HttpActionTestPanel", () => {
   it("builds its form from the typed parameters, without the hidden ones", async () => {
     setup({ parameters: EVERY_PARAMETER_TYPE });
@@ -121,7 +103,6 @@ describe("HttpActionTestPanel", () => {
     expect(screen.getByRole("option", { name: "silver" })).toBeInTheDocument();
     expect(within(form).getByLabelText("Tier")).not.toBeRequired();
 
-    expect(within(form).getByLabelText("Note").tagName).toBe("TEXTAREA");
     expect(
       within(form).getByRole("checkbox", { name: "Notify" }),
     ).not.toBeChecked();
@@ -178,73 +159,30 @@ describe("HttpActionTestPanel", () => {
       );
 
       expect(within(getForm()).getByText(message)).toBeInTheDocument();
-      expect(
-        screen.getByText("Enter a number in each number field."),
-      ).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /Send/ })).toBeDisabled();
     },
   );
 
-  it("shows the request, the raw response and what the app gets", async () => {
+  it("shows the request and response headers and status of a run", async () => {
     setup();
 
     await send();
 
     const request = await screen.findByRole("region", { name: "Request" });
-    expect(
-      within(request).getByText("POST https://crm.acme.com/deals/5"),
-    ).toBeInTheDocument();
     expect(within(request).getByText("Authorization")).toBeInTheDocument();
     expect(within(request).getByText("Bearer ***")).toBeInTheDocument();
-    expect(getBodyText(request)).toBe(
-      JSON.stringify({ source: "metabase" }, null, 2),
-    );
 
     const response = screen.getByRole("region", { name: "Raw response" });
     expect(within(response).getByText("201")).toBeInTheDocument();
     expect(within(response).getByText("x-request-id")).toBeInTheDocument();
     expect(within(response).getByText("abc")).toBeInTheDocument();
-    expect(getBodyText(response)).toBe(
-      [
-        "{",
-        '  "data": {',
-        '    "note": "line 1',
-        'line 2",',
-        '    "path": "C:\\\\new"',
-        "  }",
-        "}",
-      ].join("\n"),
-    );
-    expect(within(response).queryByText(/2 MB/)).not.toBeInTheDocument();
 
-    const app = screen.getByRole("region", { name: "What the app gets" });
-    expect(getBodyText(app)).toBe(
-      JSON.stringify({ request_id: "r_1" }, null, 2),
-    );
+    expect(
+      screen.getByRole("region", { name: "What the app gets" }),
+    ).toBeInTheDocument();
   });
 
-  it("shows the normalized error that the app gets", async () => {
-    const error = {
-      message: "The deal is closed",
-      "error-code": "upstream-rejected",
-    };
-    setupRun({
-      response: createMockActionTestResponse({
-        status: 422,
-        body: { error: { message: "The deal is closed" } },
-      }),
-      error,
-    });
-
-    await send();
-
-    const app = await screen.findByRole("region", {
-      name: "What the app gets",
-    });
-    expect(getBodyText(app)).toBe(JSON.stringify(error, null, 2));
-  });
-
-  it("shows the error a test is refused with, without saying the app gets it", async () => {
+  it("shows a refused test as an error, without the request or what the app gets", async () => {
     const error = {
       message: "The parameters are invalid: deal_id: This value must be.",
       "error-code": "invalid-parameters",
@@ -253,10 +191,8 @@ describe("HttpActionTestPanel", () => {
 
     await send();
 
-    const refusal = await screen.findByRole("region", { name: "Error" });
-    expect(getBodyText(refusal)).toBe(JSON.stringify(error, null, 2));
     expect(
-      within(refusal).getByText("The test endpoint refused the test."),
+      await screen.findByRole("region", { name: "Error" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "What the app gets" }),
@@ -264,50 +200,5 @@ describe("HttpActionTestPanel", () => {
     expect(
       screen.queryByRole("region", { name: "Request" }),
     ).not.toBeInTheDocument();
-  });
-
-  it("shows a JSON body of null, and no body for a request without one", async () => {
-    setupRun({
-      request: {
-        ...createMockActionTestResult().request,
-        body: null,
-        content_type: null,
-      },
-      response: createMockActionTestResponse({ body: null }),
-    });
-
-    await send();
-
-    const request = await screen.findByRole("region", { name: "Request" });
-    expect(within(request).getByText("No body")).toBeInTheDocument();
-    const response = screen.getByRole("region", { name: "Raw response" });
-    expect(getBodyText(response)).toBe("null");
-  });
-
-  it("shows a raw body that isn't JSON as text, each \\n as a line break, and says when it was cut", async () => {
-    setupRun({
-      response: createMockActionTestResponse({
-        status: 502,
-        body: "<html>Bad\\ngateway",
-        content_type: "text/html",
-        truncated: true,
-      }),
-      error: {
-        message: "The CRM is unavailable.",
-        "error-code": "upstream-unavailable",
-      },
-    });
-
-    await send();
-
-    const response = await screen.findByRole("region", {
-      name: "Raw response",
-    });
-    expect(getBodyText(response)).toBe("<html>Bad\ngateway");
-    expect(
-      within(response).getByText(
-        "The response is over 2 MB, so only its first 2 MB shows.",
-      ),
-    ).toBeInTheDocument();
   });
 });

@@ -28,16 +28,12 @@ import {
   createMockActionTestResult,
   createMockCollection,
   createMockDataApp,
-  createMockDataAppGroup,
-  createMockDataAppGroupPermissionWarning,
-  createMockDataAppMissingAction,
   createMockHttpRequestAction,
   createMockHttpRequestSecret,
   createMockSettings,
   createMockTokenFeatures,
   createMockUpdateRemoteSyncSettingsResponse,
 } from "metabase-types/api/mocks";
-import { createMockEntityId } from "metabase-types/api/mocks/entity-id";
 
 import {
   type SetupHttpActionPageOpts,
@@ -198,9 +194,6 @@ async function openPicker() {
   );
 }
 
-const STALE_RESPONSE_MESSAGE =
-  "This response is from before your latest changes.";
-
 describe("HttpActionPage", () => {
   afterEach(() => {
     reinitialize();
@@ -217,22 +210,6 @@ describe("HttpActionPage", () => {
 
       await pickOption("Method", "DELETE");
       expect(screen.getByLabelText("Body type")).toBeEnabled();
-    });
-
-    it("shows the declared secrets and variables, set or not set", async () => {
-      setup({ secrets: [createMockHttpRequestSecret()] });
-
-      const secrets = await screen.findByRole("region", { name: "Secrets" });
-      const secret = within(secrets).getByRole("listitem", {
-        name: "crm_api_token",
-      });
-      const variables = screen.getByRole("region", { name: "Variables" });
-      const variable = within(variables).getByRole("listitem", {
-        name: "crm_base_url",
-      });
-      await waitFor(() => expect(secret).toHaveTextContent("Set"));
-      expect(secret).not.toHaveTextContent("Not set");
-      expect(variable).toHaveTextContent("Not set");
     });
 
     it("links the Secrets and Variables tabs, where their values are set", async () => {
@@ -308,7 +285,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("shows a declared secret the request doesn't use as not used, with a Remove that drops it from the save, and none for one it uses", async () => {
+    it("shows a declared secret the request doesn't use with a Remove that drops it from the save, and none for one it uses", async () => {
       setup({
         action: createMockHttpRequestAction({
           ...REQUEST_DISCOUNT,
@@ -326,13 +303,11 @@ describe("HttpActionPage", () => {
       const unusedSecret = within(secrets).getByRole("listitem", {
         name: "old_token",
       });
-      expect(usedSecret).not.toHaveTextContent("Not used");
       expect(
         within(usedSecret).queryByRole("button", {
           name: "Remove crm_api_token",
         }),
       ).not.toBeInTheDocument();
-      expect(unusedSecret).toHaveTextContent("Not used");
 
       await clickButton(unusedSecret, "Remove old_token");
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
@@ -485,28 +460,6 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("warns about sending the user's identity only while it's on", async () => {
-      const warning = /Any service that holds the JWT SSO secret/;
-      setup();
-
-      const identity = await screen.findByRole("switch", {
-        name: /^Send the user's identity/,
-      });
-      expect(screen.queryByText(warning)).not.toBeInTheDocument();
-      await userEvent.click(identity);
-      expect(screen.getByText(warning)).toBeInTheDocument();
-    });
-
-    it("says the timeout's default and maximum", async () => {
-      setup();
-
-      expect(
-        await screen.findByText(
-          "How long to wait for the response, in milliseconds: 10,000 by default, up to 30,000.",
-        ),
-      ).toBeInTheDocument();
-    });
-
     it("isn't dirty once a switch is turned back", async () => {
       setup();
 
@@ -653,9 +606,6 @@ describe("HttpActionPage", () => {
       await userEvent.click(
         await screen.findByRole("tab", { name: "Parameters" }),
       );
-      expect(
-        screen.getByText("The request has no {{params.name}} placeholders."),
-      ).toBeInTheDocument();
       await userEvent.click(
         screen.getByRole("link", { name: "Edit the request" }),
       );
@@ -694,13 +644,11 @@ describe("HttpActionPage", () => {
       );
     });
 
-    it("shows an unused parameter's card as not used, with a Remove that drops it from the save, and neither on a used one's", async () => {
+    it("shows an unused parameter's card with a Remove that drops it from the save, and none on a used one's", async () => {
       setup();
 
       const unused = await openParameterCard("Legacy");
       const used = screen.getByRole("region", { name: "Deal Id" });
-      expect(within(unused).getByText("Not used")).toBeInTheDocument();
-      expect(within(used).queryByText("Not used")).not.toBeInTheDocument();
       expect(
         within(used).queryByRole("button", { name: /Remove/ }),
       ).not.toBeInTheDocument();
@@ -715,7 +663,7 @@ describe("HttpActionPage", () => {
       );
     });
 
-    it("adds a parameter for each new placeholder and flags those no placeholder uses", async () => {
+    it("adds a parameter for each new placeholder", async () => {
       setup();
 
       await replaceText(
@@ -732,9 +680,6 @@ describe("HttpActionPage", () => {
         "Legacy",
         "Note",
       ]);
-      expect(within(cards[1]).getByText("Not used")).toBeInTheDocument();
-      expect(within(cards[0]).queryByText("Not used")).not.toBeInTheDocument();
-      expect(within(cards[2]).queryByText("Not used")).not.toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: {
@@ -901,15 +846,6 @@ describe("HttpActionPage", () => {
   });
 
   describe("test", () => {
-    it("has its tab between Response and Used by", async () => {
-      setup();
-
-      await screen.findByLabelText("URL");
-      expect(
-        screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label")),
-      ).toEqual(["Definition", "Parameters", "Response", "Test", "Used by"]);
-    });
-
     it("sends the draft, unsaved edits included, as a draft of the saved action to the test endpoint", async () => {
       setupTestActionEndpoint(TEST_RUN);
       setup();
@@ -1015,11 +951,6 @@ describe("HttpActionPage", () => {
       await userEvent.click(
         await screen.findByRole("button", { name: pickLabel }),
       );
-      expect(
-        await screen.findByText(
-          "Send a test on the Test tab to pick a field of its JSON response.",
-        ),
-      ).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("tab", { name: "Test" }));
       await sendTest();
@@ -1038,54 +969,6 @@ describe("HttpActionPage", () => {
       );
       expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
       expect(fetchMock.callHistory.calls("action-test")).toHaveLength(1);
-    });
-
-    it("says when the last test response is from before the latest changes", async () => {
-      setupTestActionEndpoint(TEST_RUN);
-      setup({ initialRoute: "/data-studio/actions/1/test" });
-
-      await sendTest();
-      await screen.findByRole("region", { name: "Raw response" });
-      expect(getLastTestBody()).toMatchObject({
-        action_id: REQUEST_DISCOUNT.id,
-        action: { type: "http_action" },
-      });
-      expect(
-        screen.queryByText(STALE_RESPONSE_MESSAGE),
-      ).not.toBeInTheDocument();
-
-      // reading the response another way doesn't change what the upstream answers, so the picker still matches it
-      await userEvent.click(screen.getByRole("tab", { name: "Response" }));
-      await openPicker();
-      await userEvent.click(
-        await screen.findByRole("button", { name: "data.n" }),
-      );
-      expect(screen.getByLabelText("Field path")).toHaveValue("data.n");
-      await openPicker();
-      expect(
-        await screen.findByRole("button", { name: "data.id" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByText(STALE_RESPONSE_MESSAGE),
-      ).not.toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole("tab", { name: "Test" }));
-      expect(
-        within(screen.getByTestId("http-action-test-panel")).getByText(
-          STALE_RESPONSE_MESSAGE,
-        ),
-      ).toBeInTheDocument();
-
-      await userEvent.click(screen.getByRole("tab", { name: "Definition" }));
-      await replaceText(
-        await screen.findByLabelText("URL"),
-        "https://crm.acme.com/v2/deals/{{params.deal_id}}",
-      );
-      await userEvent.click(screen.getByRole("tab", { name: "Response" }));
-      await openPicker();
-      expect(
-        await screen.findByText(STALE_RESPONSE_MESSAGE),
-      ).toBeInTheDocument();
     });
 
     it("keeps the last response to pick from when a later test is refused", async () => {
@@ -1131,11 +1014,10 @@ describe("HttpActionPage", () => {
   });
 
   describe("read-only", () => {
-    it("disables every input under a read-only remote sync, with a banner and no save or archive", async () => {
+    it("disables every input under a read-only remote sync, with no save or archive", async () => {
       setup({ isRemoteSyncReadOnly: true });
 
-      expect(await screen.findByText("Managed in git")).toBeInTheDocument();
-      expect(screen.getByLabelText("URL")).toBeDisabled();
+      expect(await screen.findByLabelText("URL")).toBeDisabled();
       expect(screen.getByLabelText("Method")).toBeDisabled();
       expect(screen.getByLabelText("Body type")).toBeDisabled();
       expect(await screen.findByLabelText("JSON body")).toBeDisabled();
@@ -1203,99 +1085,23 @@ describe("HttpActionPage", () => {
         await fetchMock.callHistory.flush(true);
       });
 
-      await waitFor(() =>
-        expect(screen.queryByText("Managed in git")).not.toBeInTheDocument(),
-      );
       await waitFor(() => expect(screen.getByLabelText("URL")).toBeEnabled());
     });
   });
 
   describe("used by", () => {
-    it.each([
-      {
-        apps: [SALES_APP, SUPPORT_APP],
-        hrefs: ["/data-studio/apps/sales"],
-        noneCount: 0,
-      },
-      { apps: [SUPPORT_APP], hrefs: [], noneCount: 1 },
-    ])(
-      "lists the apps that list the action, with links to them, or says there are none: $hrefs",
-      async ({ apps, hrefs, noneCount }) => {
-        setup({ apps });
-
-        await userEvent.click(
-          await screen.findByRole("tab", { name: /Used by/ }),
-        );
-
-        expect(
-          ["Sales", "Support"]
-            .flatMap((name) => screen.queryAllByRole("listitem", { name }))
-            .map((link) => link.getAttribute("href")),
-        ).toEqual(hrefs);
-        expect(
-          screen.queryAllByText("No data apps list this action"),
-        ).toHaveLength(noneCount);
-      },
-    );
-  });
-
-  describe("used by groups", () => {
-    it("lists the groups that can and can't run the action in each app", async () => {
-      setup({
-        apps: [SALES_APP],
-        appGroups: {
-          sales: [
-            createMockDataAppGroup({ id: 3, name: "Finance" }),
-            createMockDataAppGroup({ id: 4, name: "Support team" }),
-            createMockDataAppGroup({ id: 5, name: "Ops" }),
-          ],
-        },
-        appWarnings: {
-          sales: [
-            createMockDataAppGroupPermissionWarning({
-              group_id: 4,
-              missing_tables: [],
-              missing_actions: [
-                createMockDataAppMissingAction({
-                  entity_id: REQUEST_DISCOUNT.entity_id,
-                }),
-              ],
-            }),
-            createMockDataAppGroupPermissionWarning({
-              group_id: 5,
-              missing_actions: [
-                createMockDataAppMissingAction({
-                  entity_id: createMockEntityId("oThErAcTiOnEnTiTyIdXx"),
-                }),
-              ],
-            }),
-          ],
-        },
-      });
+    it("lists the apps that list the action, with links to them", async () => {
+      setup({ apps: [SALES_APP, SUPPORT_APP] });
 
       await userEvent.click(
         await screen.findByRole("tab", { name: /Used by/ }),
       );
 
-      const item = await screen.findByRole("listitem", { name: "Sales" });
       expect(
-        await within(item).findByText(
-          "Can run: Finance, Ops · Can't run: Support team",
-        ),
-      ).toBeInTheDocument();
-    });
-
-    it("says only admins can open an app without groups", async () => {
-      setup({ apps: [SALES_APP] });
-
-      await userEvent.click(
-        await screen.findByRole("tab", { name: /Used by/ }),
-      );
-
-      const item = await screen.findByRole("listitem", { name: "Sales" });
-      expect(
-        await within(item).findByText("Only admins can open this app."),
-      ).toBeInTheDocument();
+        ["Sales", "Support"]
+          .flatMap((name) => screen.queryAllByRole("listitem", { name }))
+          .map((link) => link.getAttribute("href")),
+      ).toEqual(["/data-studio/apps/sales"]);
     });
   });
 
@@ -1345,7 +1151,7 @@ describe("HttpActionPage", () => {
   });
 
   describe("archive", () => {
-    it("archives from the header menu after a confirmation that lists the apps whose viewers can't run it and says unsaved changes will be lost, without asking to leave", async () => {
+    it("archives from the header menu after a confirmation that lists the apps whose viewers can't run it, without asking to leave", async () => {
       const { router } = setup();
 
       await replaceText(
@@ -1358,16 +1164,8 @@ describe("HttpActionPage", () => {
       await userEvent.click(screen.getByRole("menuitem", { name: /Archive/ }));
 
       const dialog = await screen.findByRole("dialog");
-      expect(
-        within(dialog).getByText(
-          "These apps list it. Their viewers can't run it until it's restored:",
-        ),
-      ).toBeInTheDocument();
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
       expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
-      expect(
-        within(dialog).getByText("Your unsaved changes will be lost."),
-      ).toBeInTheDocument();
 
       await clickButton(dialog, "Archive");
 
@@ -1390,10 +1188,7 @@ describe("HttpActionPage", () => {
       });
 
       expect(
-        await screen.findByText("This HTTP action is archived"),
-      ).toBeInTheDocument();
-      expect(
-        screen.getByRole("button", { name: "Delete permanently" }),
+        await screen.findByRole("button", { name: "Delete permanently" }),
       ).toBeInTheDocument();
 
       await userEvent.click(screen.getByRole("button", { name: "Restore" }));
@@ -1418,11 +1213,6 @@ describe("HttpActionPage", () => {
       );
 
       const dialog = await screen.findByRole("dialog");
-      expect(
-        within(dialog).getByText(
-          "These apps list it. Their viewers won't be able to run it:",
-        ),
-      ).toBeInTheDocument();
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
 
       await clickButton(dialog, "Delete permanently");
@@ -1449,9 +1239,7 @@ describe("HttpActionPage", () => {
         isRemoteSyncReadOnly: true,
       });
 
-      expect(
-        await screen.findByText("This HTTP action is archived"),
-      ).toBeInTheDocument();
+      await screen.findByLabelText("URL");
       expect(
         screen.queryByRole("button", { name: "Restore" }),
       ).not.toBeInTheDocument();

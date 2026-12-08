@@ -1,7 +1,6 @@
 import { msgid, ngettext, t } from "ttag";
 
 import {
-  Button,
   Ellipsified,
   FixedSizeIcon,
   Group,
@@ -18,8 +17,6 @@ import {
   type HttpRequestValueRow,
   getHttpRequestValueCopy,
 } from "./utils";
-
-const ACTIONS_COLUMN_WIDTH = 120;
 
 export type HttpRequestValueModalState<Stored> =
   | { type: "create"; name: string }
@@ -80,9 +77,9 @@ export function getUsedByColumn<Stored>(): TreeTableColumnDef<
 export function getActionsColumn<Stored>(
   onOpenModal: (modal: HttpRequestValueModalState<Stored>) => void,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return getRowMenuColumn(
-    ({ stored }) =>
-      stored === undefined ? undefined : (
+  return getRowMenuColumn(({ name, stored, caseClashName }) => {
+    if (stored !== undefined) {
+      return (
         <>
           <Menu.Item
             leftSection={<FixedSizeIcon name="pencil" />}
@@ -97,20 +94,16 @@ export function getActionsColumn<Stored>(
             {t`Delete`}
           </Menu.Item>
         </>
-      ),
-    {
-      width: ACTIONS_COLUMN_WIDTH,
-      // names are unique ignoring case, so one that clashes with a stored name can't be created
-      renderWithoutMenu: ({ name, caseClashName }) =>
-        caseClashName === undefined ? (
-          <Button
-            size="compact-sm"
-            ml="auto"
-            onClick={() => onOpenModal({ type: "create", name })}
-          >
-            {t`Set value`}
-          </Button>
-        ) : null,
-    },
-  );
+      );
+    }
+    // names are unique ignoring case, so one that clashes with a stored name can't be created
+    return caseClashName === undefined ? (
+      <Menu.Item
+        leftSection={<FixedSizeIcon name="add" />}
+        onClick={() => onOpenModal({ type: "create", name })}
+      >
+        {t`Set value`}
+      </Menu.Item>
+    ) : undefined;
+  });
 }

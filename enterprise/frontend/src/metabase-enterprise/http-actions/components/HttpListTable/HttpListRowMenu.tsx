@@ -29,29 +29,20 @@ function HttpListRowMenu({ name, children }: HttpListRowMenuProps) {
   );
 }
 
-type RowMenuColumnOpts<TData> = {
-  width?: number;
-  /** What a row without a menu shows in its place. */
-  renderWithoutMenu?: (row: TData) => ReactNode;
-};
-
 /**
  * The column of each row's menu, at the end of the row, with the items `renderItems` gives. A row it gives `undefined`
- * has no menu, and shows what `renderWithoutMenu` gives, if anything.
+ * has no menu.
  */
 export function getRowMenuColumn<TData extends TreeNodeData & { name: string }>(
   renderItems: (row: TData) => ReactNode,
-  { width = 48, renderWithoutMenu }: RowMenuColumnOpts<TData> = {},
 ): TreeTableColumnDef<TData> {
   return {
     id: "menu",
     header: "",
-    width,
+    width: 48,
     cell: ({ row }) => {
       const items = renderItems(row.original);
-      return items === undefined ? (
-        renderWithoutMenu?.(row.original)
-      ) : (
+      return items === undefined ? null : (
         <HttpListRowMenu name={row.original.name}>{items}</HttpListRowMenu>
       );
     },

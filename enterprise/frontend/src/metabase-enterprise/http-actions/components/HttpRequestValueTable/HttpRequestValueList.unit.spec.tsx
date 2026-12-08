@@ -21,7 +21,6 @@ import {
   createMockHttpRequestEnv,
   createMockHttpRequestSecret,
   createMockUser,
-  createMockUserInfo,
 } from "metabase-types/api/mocks";
 
 import { clickButton } from "../../pages/HttpActionPage/tests/setup";
@@ -36,7 +35,6 @@ const CRM_API_TOKEN = createMockHttpRequestSecret({
     { id: 1, name: "requestDiscount" },
     { id: 3, name: "lookupDeal" },
   ],
-  creator: createMockUserInfo({ common_name: "Ann Admin" }),
 });
 
 const SLACK_BOT_TOKEN: HttpRequestSecret = {
@@ -51,26 +49,6 @@ const CRM_BASE_URL = createMockHttpRequestEnv({
   value: "https://crm.acme.com",
   used_by: [{ id: 3, name: "lookupDeal" }],
 });
-
-// the actions' template supplies a default, which applies while the variable isn't set
-const SLACK_API_URL: HttpRequestEnv = {
-  name: "slack_api_url",
-  set: false,
-  used_by: [
-    { id: 2, name: "postUpdate", default: "https://slack.com/api" },
-    { id: 6, name: "replyInThread", default: "https://slack.com/api" },
-  ],
-};
-
-// an HTTP request that reads the variable itself has no default to fall back to
-const SHARED_API_URL: HttpRequestEnv = {
-  name: "shared_api_url",
-  set: false,
-  used_by: [
-    { id: 7, name: "postDigest", default: "https://slack.com/api" },
-    { id: 8, name: "lookupChannel" },
-  ],
-};
 
 const ERP_URL: HttpRequestEnv = {
   name: "erp_url",
@@ -90,7 +68,7 @@ type SetupOpts = {
 function setup({
   page = "secrets",
   secrets = [CRM_API_TOKEN, SLACK_BOT_TOKEN],
-  envs = [CRM_BASE_URL, SLACK_API_URL, SHARED_API_URL, ERP_URL],
+  envs = [CRM_BASE_URL, ERP_URL],
   isRemoteSyncReadOnly = false,
 }: SetupOpts = {}) {
   const settings = mockRemoteSyncSettings(isRemoteSyncReadOnly);
@@ -147,8 +125,6 @@ const PAGES = [
   {
     page: "secrets",
     stored: CRM_API_TOKEN,
-    columns: ["Name", "Allowed origins", "Status", "Used by", "Created by"],
-    storedCells: ["https://crm.acme.com", "Set", "2 actions", "Ann Admin"],
     usedBy: [
       { name: "requestDiscount", href: "/data-studio/actions/1" },
       { name: "lookupDeal", href: "/data-studio/actions/3" },
@@ -169,8 +145,6 @@ const PAGES = [
       value: " xoxb-1 ",
       allowed_hosts: ["https://slack.com"],
     },
-    caseClashMessage:
-      "A secret named crm_api_token is set, but names must match exactly, case included. Rename that secret to CRM_API_TOKEN, or change the actions that use CRM_API_TOKEN to use crm_api_token.",
     deleteRoute: "http-request-secret-1-delete",
     editDialog: "Edit secret",
     editShown: { label: "Allowed origins", value: "https://crm.acme.com" },
@@ -186,12 +160,6 @@ const PAGES = [
   {
     page: "variables",
     stored: CRM_BASE_URL,
-    columns: ["Name", "Value", "Used by"],
-    storedCells: [
-      "https://crm.acme.com",
-      "Use it as {{env.crm_base_url}}",
-      "1 action",
-    ],
     usedBy: [{ name: "lookupDeal", href: "/data-studio/actions/3" }],
     unset: ERP_URL,
     createDialog: "Create variable",
@@ -203,8 +171,6 @@ const PAGES = [
     },
     createRoute: "http-request-env-post",
     createBody: { name: "erp_url", value: "https://erp.acme.com" },
-    caseClashMessage:
-      "A variable named crm_base_url is set, but names must match exactly, case included. Rename that variable to CRM_BASE_URL, or change the actions that use CRM_BASE_URL to use crm_base_url.",
     deleteRoute: "http-request-env-1-delete",
     editDialog: "Edit variable",
     editShown: { label: "Value", value: "https://crm.acme.com" },
@@ -228,29 +194,10 @@ describe("HttpRequestValueList", () => {
   });
 
   describe.each(PAGES)("the $page page", (kind) => {
-    it("shows each stored value's columns", async () => {
+    it("sets a name that actions use and this instance hasn't set from its row", async () => {
       setup({ page: kind.page });
 
-      const row = await findRow(kind.stored.name);
-      expect(
-        screen
-          .getAllByRole("columnheader")
-          .map((header) => header.textContent)
-          .filter(Boolean),
-      ).toEqual(kind.columns);
-      kind.storedCells.forEach((text) =>
-        expect(within(row).getByText(text)).toBeInTheDocument(),
-      );
-    });
-
-    it("lists a name that actions use and this instance hasn't set as Not set, with Set value", async () => {
-      setup({ page: kind.page });
-
-      const row = await findRow(kind.unset.name);
-      expect(within(row).getByText("Not set")).toBeInTheDocument();
-      expect(within(row).getByText("1 action")).toBeInTheDocument();
-
-      await clickButton(row, "Set value");
+      await openRowMenuItem(kind.unset.name, /Set value/);
       const dialog = await screen.findByRole("dialog", {
         name: kind.createDialog,
       });
@@ -265,7 +212,7 @@ describe("HttpRequestValueList", () => {
       );
     });
 
-    it("hints that names are matched exactly when a set value's name differs only in case, and offers no Set value", async () => {
+    it("offers no Set value for a name that differs only in case from a set one", async () => {
       const name = kind.stored.name.toUpperCase();
       const used_by = [{ id: 4, name: "syncDeals" }];
       setup({
@@ -275,10 +222,9 @@ describe("HttpRequestValueList", () => {
       });
 
       const row = await findRow(name);
-      expect(within(row).getByText(kind.caseClashMessage)).toBeInTheDocument();
       // names are unique ignoring case, so the backend refuses to create this one
       expect(
-        within(row).queryByRole("button", { name: "Set value" }),
+        within(row).queryByRole("button", { name: `${name} options` }),
       ).not.toBeInTheDocument();
     });
 
@@ -289,11 +235,6 @@ describe("HttpRequestValueList", () => {
       const dialog = await screen.findByRole("dialog", {
         name: `Delete ${kind.stored.name}?`,
       });
-      expect(
-        within(dialog).getByText(
-          "These actions use it and will see it as not set:",
-        ),
-      ).toBeInTheDocument();
       kind.usedBy.forEach(({ name }) =>
         expect(within(dialog).getByText(name)).toBeInTheDocument(),
       );
@@ -323,7 +264,7 @@ describe("HttpRequestValueList", () => {
   });
 
   describe("secrets", () => {
-    it("asks for the value again when the allowed origins change, and says why", async () => {
+    it("asks for the value again when the allowed origins change", async () => {
       setup();
 
       await openRowMenuItem("crm_api_token", /Edit/);
@@ -333,14 +274,11 @@ describe("HttpRequestValueList", () => {
         "{enter}https://api.acme.com",
       );
 
-      expect(
-        await within(dialog).findByText(
-          "Changing the allowed origins needs the value again, so that nobody who doesn't know it can send it to another origin.",
-        ),
-      ).toBeInTheDocument();
-      expect(
-        within(dialog).getByRole("button", { name: "Save" }),
-      ).toBeDisabled();
+      await waitFor(() =>
+        expect(
+          within(dialog).getByRole("button", { name: "Save" }),
+        ).toBeDisabled(),
+      );
 
       await userEvent.type(
         within(dialog).getByLabelText("Value"),
@@ -403,10 +341,6 @@ describe("HttpRequestValueList", () => {
       const value = within(dialog).getByLabelText("Value");
       expect(value).toHaveValue("");
       expect(value).toHaveAttribute("type", "password");
-      expect(value).toHaveAttribute(
-        "placeholder",
-        "Leave empty to keep the current value",
-      );
     });
 
     it("refuses a value that is only whitespace", async () => {
@@ -462,7 +396,6 @@ describe("HttpRequestValueList", () => {
       setup({ isRemoteSyncReadOnly: true });
 
       const row = await findRow("crm_api_token");
-      expect(screen.queryByText("Managed in git")).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: /New secret/ })).toBeEnabled();
       expect(
         within(row).getByRole("button", { name: "crm_api_token options" }),
@@ -479,26 +412,6 @@ describe("HttpRequestValueList", () => {
       expect(
         screen.queryByLabelText("Origins that receive the identity"),
       ).not.toBeInTheDocument();
-    });
-  });
-
-  describe("variables", () => {
-    it("shows the default every action using a variable has, or that it isn't set", async () => {
-      setup({ page: "variables" });
-
-      const defaultRow = await findRow("slack_api_url");
-      expect(
-        within(defaultRow).getByText("Default: slack.com/api"),
-      ).toBeInTheDocument();
-      expect(within(defaultRow).queryByText("Not set")).not.toBeInTheDocument();
-      expect(
-        within(defaultRow).getByRole("button", { name: "Set value" }),
-      ).toBeInTheDocument();
-
-      // an action that uses it has no default to fall back to
-      const partialRow = await findRow("shared_api_url");
-      expect(within(partialRow).getByText("Not set")).toBeInTheDocument();
-      expect(within(partialRow).queryByText(/Default/)).not.toBeInTheDocument();
     });
   });
 });

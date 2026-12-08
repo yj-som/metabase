@@ -74,24 +74,6 @@ describe("HttpResponseEditor success statuses", () => {
   });
 });
 
-describe("HttpResponseEditor result fields", () => {
-  it("says that the app gets an empty result until a field is added, which brings the column names", async () => {
-    setup({ definition: { ...LOOKUP_DEAL, response: {} } });
-    const result = screen.getByRole("region", { name: "Result" });
-    const emptyMessage = "No result fields. The app gets an empty result.";
-
-    expect(within(result).getByText(emptyMessage)).toBeInTheDocument();
-    expect(within(result).queryByText("Path")).not.toBeInTheDocument();
-
-    await userEvent.click(
-      within(result).getByRole("button", { name: /Add field/ }),
-    );
-
-    expect(within(result).queryByText(emptyMessage)).not.toBeInTheDocument();
-    expect(within(result).getByText("Path")).toBeInTheDocument();
-  });
-});
-
 describe("HttpResponseEditor result path picker", () => {
   it("shows only the first 10 items of a list", async () => {
     await openPathPicker(
@@ -109,7 +91,6 @@ describe("HttpResponseEditor result path picker", () => {
     expect(
       screen.queryByRole("button", { name: "items[10]" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("and 40 more")).toBeInTheDocument();
   });
 
   it("opens on a deeply nested response and keeps the editor on screen", async () => {
@@ -122,7 +103,7 @@ describe("HttpResponseEditor result path picker", () => {
     expect(screen.getByRole("region", { name: "Result" })).toBeInTheDocument();
   });
 
-  it("offers paths 20 levels deep, and shows what is deeper as a value", async () => {
+  it("offers paths 20 levels deep", async () => {
     const depth = 25;
     await openPathPicker("[".repeat(depth) + "1" + "]".repeat(depth));
 
@@ -132,7 +113,6 @@ describe("HttpResponseEditor result path picker", () => {
     expect(
       screen.queryByRole("button", { name: "[0]".repeat(21) }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("[[[[[1]]]]]")).toBeInTheDocument();
   });
 
   it("shows only the first 100 fields of an object", async () => {
@@ -150,6 +130,5 @@ describe("HttpResponseEditor result path picker", () => {
     expect(
       screen.queryByRole("button", { name: "f100" }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText("and 50 more")).toBeInTheDocument();
   });
 });

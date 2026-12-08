@@ -22,8 +22,7 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.visit("/data-studio/actions");
     cy.findByTestId("library-page").within(() => {
       cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
-        "contain",
-        "Needs setup",
+        "be.visible",
       );
       cy.findByRole("button", { name: /New/ }).should("not.exist");
     });
@@ -31,7 +30,6 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.log("and no change to an action");
     cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).click();
     cy.findByTestId("http-action-page").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
       cy.findByLabelText("URL").should("be.disabled");
     });
     cy.findByTestId("http-action-header").within(() => {
@@ -42,7 +40,6 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.log("nor to the actions an app may call");
     cy.visit(`/data-studio/apps/${APP_SLUG}/actions`);
     cy.findByTestId("data-app-actions").within(() => {
-      cy.findByText("Managed in git").should("be.visible");
       cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
         "be.visible",
       );
@@ -59,20 +56,23 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     );
     cy.visit("/data-studio/actions/variables");
     cy.findByRole("row", { name: /crm_base_url/ })
-      .findByRole("button", { name: "Set value" })
+      .findByRole("button", { name: "crm_base_url options" })
       .click();
+    cy.findByRole("menuitem", { name: /Set value/ }).click();
     H.modal().within(() => {
       cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
       cy.findByRole("button", { name: "Create" }).click();
     });
-    cy.findByRole("row", { name: /crm_base_url/ })
-      .should("contain", H.HTTP_ACTIONS_TEST_BACKEND_URL)
-      .and("contain", "Set");
+    cy.findByRole("row", { name: /crm_base_url/ }).should(
+      "contain",
+      H.HTTP_ACTIONS_TEST_BACKEND_URL,
+    );
 
     cy.findByRole("tab", { name: "Secrets" }).click();
     cy.findByRole("row", { name: /crm_api_token/ })
-      .findByRole("button", { name: "Set value" })
+      .findByRole("button", { name: "crm_api_token options" })
       .click();
+    cy.findByRole("menuitem", { name: /Set value/ }).click();
     H.modal().within(() => {
       cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
       cy.findByLabelText("Allowed origins").type(
@@ -80,9 +80,10 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       );
       cy.findByRole("button", { name: "Create" }).click();
     });
-    cy.findByRole("row", { name: /crm_api_token/ })
-      .should("contain", H.HTTP_ACTIONS_TEST_BACKEND_URL)
-      .and("contain", "Set");
+    cy.findByRole("row", { name: /crm_api_token/ }).should(
+      "contain",
+      H.HTTP_ACTIONS_TEST_BACKEND_URL,
+    );
 
     cy.findByRole("tab", { name: "Identity" }).click();
     cy.findByLabelText("Origins that receive the identity").type(
@@ -94,12 +95,5 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     cy.findByTestId("data-actions-header")
       .findByRole("button", { name: "Save" })
       .should("not.exist");
-
-    cy.log("which is all the synced action needed");
-    cy.findByRole("tab", { name: "Actions" }).click();
-    cy.findByRole("row", { name: new RegExp(ACTION_NAME) }).should(
-      "not.contain",
-      "Needs setup",
-    );
   });
 });

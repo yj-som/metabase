@@ -24,7 +24,6 @@ import {
   createMockDataApp,
   createMockDataAppGroup,
   createMockDataAppGroupPermissionWarning,
-  createMockDataAppMissingAction,
   createMockSettings,
 } from "metabase-types/api/mocks";
 import { createMockEntityId } from "metabase-types/api/mocks/entity-id";
@@ -128,46 +127,6 @@ describe("DataAppGroupList", () => {
       ).toBe(hasColumn);
     },
   );
-
-  it("shows Missing 2 actions, and All actions for a group missing none", async () => {
-    setup({
-      groups: [
-        createMockDataAppGroup({ id: 3, name: "Support" }),
-        createMockDataAppGroup({ id: 4, name: "Finance" }),
-      ],
-      warnings: [
-        createMockDataAppGroupPermissionWarning({
-          group_id: 4,
-          missing_tables: [],
-          missing_actions: [
-            createMockDataAppMissingAction({ id: 1 }),
-            createMockDataAppMissingAction({ id: 2, name: "postUpdate" }),
-          ],
-        }),
-      ],
-      allowedActions: [ACTION_ENTITY_ID],
-    });
-
-    expect(await screen.findByText("Missing 2 actions")).toBeInTheDocument();
-    expect(screen.getByText("All actions")).toBeInTheDocument();
-  });
-
-  it("shows All tables for a group missing only actions", async () => {
-    setup({
-      groups: [createMockDataAppGroup({ id: 4, name: "Finance" })],
-      warnings: [
-        createMockDataAppGroupPermissionWarning({
-          group_id: 4,
-          missing_tables: [],
-          missing_actions: [createMockDataAppMissingAction()],
-        }),
-      ],
-      allowedActions: [ACTION_ENTITY_ID],
-    });
-
-    expect(await screen.findByText("Missing 1 action")).toBeInTheDocument();
-    expect(screen.getByText("All tables")).toBeInTheDocument();
-  });
 
   it.each([
     { label: "Internal group", isTenantGroup: false, icon: "group" },

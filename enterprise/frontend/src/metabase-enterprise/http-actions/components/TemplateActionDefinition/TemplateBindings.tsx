@@ -127,7 +127,7 @@ function SecretBinding({ slot }: { slot: ActionProviderSecretSlot }) {
 
   return (
     <>
-      <BindingSelect binding={binding} values={secrets}>
+      <BindingSelect binding={binding} kind={t`Secret`} values={secrets}>
         {isSet !== undefined && <HttpRequestValueStatusBadge isSet={isSet} />}
         {!binding.readOnly && isSet === false && (
           <Button onClick={() => setIsCreating(true)}>
@@ -152,7 +152,7 @@ function EnvBinding({ slot }: { slot: ActionProviderEnvSlot }) {
   const binding = useBinding(ENV_KEY, slot);
 
   return (
-    <BindingSelect binding={binding} values={envs}>
+    <BindingSelect binding={binding} kind={t`Variable`} values={envs}>
       {envs !== undefined && (
         <EnvValueInUse
           slot={slot}
@@ -186,6 +186,8 @@ function useBinding(
 
 type BindingSelectProps = {
   binding: Binding;
+  /** What the slot reads, a secret or a variable, shown next to its name. */
+  kind: string;
   /** This instance's secrets or variables; undefined while they load. */
   values: { name: string }[] | undefined;
   /** What shows next to the input, such as whether the picked name is set. */
@@ -195,12 +197,20 @@ type BindingSelectProps = {
 /** Picks what a slot reads among this instance's secrets or variables, `values`, and the slot's own name. */
 function BindingSelect({
   binding: { slot, name, error, readOnly, bind },
+  kind,
   values = [],
   children,
 }: BindingSelectProps) {
   return (
     <Select
-      label={slot.name}
+      label={
+        <>
+          {slot.name}{" "}
+          <Text component="span" c="text-secondary" fw="normal">
+            {kind}
+          </Text>
+        </>
+      }
       description={slot.description}
       data={_.uniq([slot.slot, name, ...values.map((value) => value.name)])}
       value={name}
@@ -233,14 +243,10 @@ type EnvValueInUseProps = {
 function EnvValueInUse({ slot, env }: EnvValueInUseProps) {
   const value = env?.set ? env.value : slot.default;
   return (
-    <>
-      <HttpRequestValueStatusBadge
-        isSet={env?.set ?? false}
-        defaultLabel={
-          slot.default !== undefined ? t`Default in use` : undefined
-        }
-      />
-      {value !== undefined && <Text>{getUrlWithoutScheme(value)}</Text>}
-    </>
+    <HttpRequestValueStatusBadge
+      isSet={env?.set ?? false}
+      defaultLabel={slot.default !== undefined ? t`Default in use` : undefined}
+      value={value !== undefined ? getUrlWithoutScheme(value) : undefined}
+    />
   );
 }
