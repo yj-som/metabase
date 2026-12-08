@@ -473,6 +473,27 @@
                                 :id token-id :type "http-request-secret")
           (is (= #{} (unreferenced :rasta))))))))
 
+(deftest archived-actions-are-not-dependents-test
+  (mt/with-premium-features #{:data-apps :dependencies}
+    (mt/with-model-cleanup [:model/HttpRequestSecret]
+      (let [{kept-id :id}     (create! (request-discount))
+            {archived-id :id} (create! (assoc (request-discount) :name "requestArchivedDiscount"))
+            token-id          (create-secret! "crm_api_token")
+            archive!          #(mt/user-http-request :crowberto :put 200 (str "action/" archived-id) {:archived %})
+            dependents        #(into #{}
+                                     (map :id)
+                                     (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph/dependents"
+                                                           :id token-id :type "http-request-secret"
+                                                           :dependent-types "action"))]
+        (archive! true)
+        (dependency-edges! kept-id)
+        (testing "an archived action is not among the actions that use a secret"
+          (is (= #{kept-id} (dependents))))
+        (testing "and is again once restored"
+          (archive! false)
+          (dependency-edges! kept-id)
+          (is (= #{kept-id archived-id} (dependents))))))))
+
 (deftest archive-test
   (let [{:keys [id]} (create! (request-discount))
         path         (str "action/" id)]
