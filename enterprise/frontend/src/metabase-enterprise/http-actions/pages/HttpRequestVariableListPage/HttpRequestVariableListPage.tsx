@@ -21,7 +21,7 @@ import {
   getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
 import { HttpRequestVariableModal } from "../../components/HttpRequestVariableModal";
-import { getUrlWithoutScheme } from "../../utils";
+import { getVariableDefaultLabel } from "../../utils";
 
 export function HttpRequestVariableListPage() {
   const { data, isLoading, error } = useListHttpRequestVariablesQuery();
@@ -51,16 +51,14 @@ export function HttpRequestVariableListPage() {
   );
 }
 
-/** The defaults that apply to each variable while it isn't set, as a label by name, for the ones that have them. */
 function getVariableDefaultLabels(
   variables: HttpRequestVariable[],
 ): Map<string, string> {
   return new Map(
-    variables.flatMap(({ name, defaults }): [string, string][] =>
-      defaults === undefined
-        ? []
-        : [[name, defaults.map(getUrlWithoutScheme).join(", ")]],
-    ),
+    variables.flatMap((variable): [string, string][] => {
+      const label = getVariableDefaultLabel(variable);
+      return label === undefined ? [] : [[variable.name, label]];
+    }),
   );
 }
 

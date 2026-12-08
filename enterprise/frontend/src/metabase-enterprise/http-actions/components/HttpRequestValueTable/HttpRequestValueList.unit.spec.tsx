@@ -356,35 +356,6 @@ describe("HttpRequestValueList", () => {
     });
   });
 
-  describe("variables", () => {
-    it("shows what a variable that isn't set falls back to, when every action that uses it has a default", async () => {
-      setup({
-        page: "variables",
-        variables: [
-          CRM_BASE_URL,
-          {
-            ...ERP_URL,
-            defaults: ["https://erp.acme.com", "https://erp-eu.acme.com"],
-          },
-          {
-            name: "billing_url",
-            set: false,
-            used_by: [{ id: 6, name: "bill" }],
-          },
-        ],
-      });
-
-      expect(
-        within(await findRow("erp_url")).getByText(
-          "Default: erp.acme.com, erp-eu.acme.com",
-        ),
-      ).toBeInTheDocument();
-      expect(
-        within(await findRow("billing_url")).getByText("Not set"),
-      ).toBeInTheDocument();
-    });
-  });
-
   describe("secrets", () => {
     it("asks for the value again when the allowed origins change", async () => {
       setup();
@@ -522,6 +493,77 @@ describe("HttpRequestValueList", () => {
       expect(
         within(row).getByRole("button", { name: "crm_api_token options" }),
       ).toBeEnabled();
+    });
+  });
+
+  describe("variables", () => {
+    const SLACK_API_URL = createMockHttpRequestVariable({
+      id: 2,
+      name: "slack_api_url",
+      value: "https://slack.example.com/api",
+      defaults: ["https://slack.com/api"],
+    });
+
+    async function clearValueInEditDialog(name: string) {
+      await openRowMenuItem(name, /Edit/);
+      const dialog = await screen.findByRole("dialog", {
+        name: "Edit variable",
+      });
+      await userEvent.clear(within(dialog).getByLabelText("Value"));
+      return dialog;
+    }
+
+    it("shows what a variable that isn't set falls back to, when every action that uses it has a default", async () => {
+      setup({
+        page: "variables",
+        variables: [
+          CRM_BASE_URL,
+          {
+            ...ERP_URL,
+            defaults: ["https://erp.acme.com", "https://erp-eu.acme.com"],
+          },
+          {
+            name: "billing_url",
+            set: false,
+            used_by: [{ id: 6, name: "bill" }],
+          },
+        ],
+      });
+
+      expect(
+        within(await findRow("erp_url")).getByText(
+          "Default: erp.acme.com, erp-eu.acme.com",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(await findRow("billing_url")).getByText("Not set"),
+      ).toBeInTheDocument();
+    });
+
+    it("goes back to the default when the value of a variable with a default is cleared", async () => {
+      setup({ page: "variables", variables: [SLACK_API_URL] });
+
+      const dialog = await clearValueInEditDialog("slack_api_url");
+      await clickButton(dialog, "Save");
+
+      await waitFor(() =>
+        expect(
+          fetchMock.callHistory.called("http-request-variable-2-delete"),
+        ).toBe(true),
+      );
+      expect(fetchMock.callHistory.called("http-request-variable-2-put")).toBe(
+        false,
+      );
+    });
+
+    it("keeps the value required for a variable without a default", async () => {
+      setup({ page: "variables" });
+
+      const dialog = await clearValueInEditDialog("crm_base_url");
+
+      expect(
+        within(dialog).getByRole("button", { name: "Save" }),
+      ).toBeDisabled();
     });
   });
 });

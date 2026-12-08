@@ -12,6 +12,7 @@ import type {
   HttpActionFailureCondition,
   HttpActionParameter,
   HttpActionType,
+  HttpRequestVariable,
   IconName,
 } from "metabase-types/api";
 import { isObject } from "metabase-types/guards";
@@ -40,6 +41,16 @@ export function getUrlTemplateHost(url: string): string {
 /** `url` without its scheme: `slack.com/api` for `https://slack.com/api`. */
 export function getUrlWithoutScheme(url: string): string {
   return url.replace(URL_SCHEME, "");
+}
+
+/**
+ * The defaults that apply while `variable` isn't set, as a label without the schemes, or undefined when it has none,
+ * since an action that uses it has no default and fails instead.
+ */
+export function getVariableDefaultLabel({
+  defaults,
+}: Pick<HttpRequestVariable, "defaults">): string | undefined {
+  return defaults?.map(getUrlWithoutScheme).join(", ");
 }
 
 export const HTTP_ACTION_ICON_NAMES = {
