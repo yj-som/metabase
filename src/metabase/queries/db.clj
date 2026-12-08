@@ -772,7 +772,7 @@
                  :metric
                  [:= :c.type [:literal "metric"]]
 
-                 [:= :c.type [:literal "question"]])
+                 [:in :c.type #{[:literal "question"] [:literal "product-analysis"]}])
                (collections.listing/pinned-state->clause pinned-state)]})
 
 (mu/defn collection-question-items :- :map
