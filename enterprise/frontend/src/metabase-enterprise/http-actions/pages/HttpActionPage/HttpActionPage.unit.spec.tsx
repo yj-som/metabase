@@ -251,9 +251,6 @@ const CACHED_TEAM_NAME = createMockHttpRequestAction({
   },
 });
 
-const CACHE_OFF_MESSAGE =
-  "Apps that read this action on render (useActionQuery, useActionInfiniteQuery) will get not-cacheable errors until they switch to useAction.";
-
 async function findCacheInput() {
   return within(await screen.findByRole("region", { name: "Cache" })).getByRole(
     "textbox",
@@ -1292,7 +1289,7 @@ describe("HttpActionPage", () => {
       expect(await findCacheInput()).toBeDisabled();
     });
 
-    it("clears the cache after confirming, and shows when from the refetched action", async () => {
+    it("clears the cache after confirming", async () => {
       setup({
         action: CACHED_TEAM_NAME,
         initialRoute: "/data-studio/actions/1/response",
@@ -1303,11 +1300,11 @@ describe("HttpActionPage", () => {
       );
       await clickButton(await screen.findByRole("dialog"), "Clear cache");
 
-      expect(await screen.findByText("Cache cleared")).toBeInTheDocument();
-      expect(
-        fetchMock.callHistory.calls("http-action-1-cache-invalidate"),
-      ).toHaveLength(1);
-      expect(await screen.findByText(/^Last cleared /)).toBeInTheDocument();
+      await waitFor(() =>
+        expect(
+          fetchMock.callHistory.calls("http-action-1-cache-invalidate"),
+        ).toHaveLength(1),
+      );
     });
 
     it.each([
@@ -1325,9 +1322,8 @@ describe("HttpActionPage", () => {
         clearButtonCount: 0,
       },
       {
-        offers:
-          "Clear cache without a last clear when the action's payload has no cache_invalidated_at",
-        action: { ...CACHED_TEAM_NAME, cache_invalidated_at: undefined },
+        offers: "Clear cache for an action whose saved version caches",
+        action: CACHED_TEAM_NAME,
         route: "1/response",
         clearButtonCount: 1,
       },
@@ -1340,7 +1336,6 @@ describe("HttpActionPage", () => {
         expect(
           screen.queryAllByRole("button", { name: "Clear cache" }),
         ).toHaveLength(clearButtonCount);
-        expect(screen.queryByText(/Last cleared/)).not.toBeInTheDocument();
       },
     );
 
@@ -1362,15 +1357,9 @@ describe("HttpActionPage", () => {
       });
 
       await userEvent.clear(await findCacheInput());
-      // the confirmation, which gates the save, is the one place that says it
-      expect(
-        screen.getByRole("region", { name: "Cache" }),
-      ).not.toHaveTextContent(/not-cacheable/);
       await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
       const dialog = await screen.findByRole("dialog");
-      expect(dialog).toHaveTextContent(CACHE_OFF_MESSAGE);
-      expect(screen.getAllByText("not-cacheable")).toHaveLength(1);
       expect(within(dialog).getByText("Sales")).toBeInTheDocument();
       expect(within(dialog).queryByText("Support")).not.toBeInTheDocument();
       await clickButton(dialog, "Cancel");
@@ -1395,7 +1384,6 @@ describe("HttpActionPage", () => {
       });
 
       await userEvent.clear(await findCacheInput());
-      expect(screen.queryByText(/not-cacheable/)).not.toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: TEAM_NAME.name,

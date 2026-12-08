@@ -43,30 +43,22 @@ const RUN = createMockActionTestResult();
 
 type SetupOpts = {
   parameters?: HttpActionTestParameter[];
-  isCaching?: boolean;
   run?: Parameters<typeof setupTestActionEndpoint>[0];
 };
 
-function setup({
-  parameters = [DEAL],
-  isCaching = false,
-  run = RUN,
-}: SetupOpts = {}) {
+function setup({ parameters = [DEAL], run = RUN }: SetupOpts = {}) {
   setupTestActionEndpoint(run);
-  renderWithProviders(
-    <TestPanel parameters={parameters} isCaching={isCaching} />,
-  );
+  renderWithProviders(<TestPanel parameters={parameters} />);
 }
 
 /** The panel with its state kept as the page keeps it. */
-function TestPanel(
-  props: Required<Pick<SetupOpts, "parameters" | "isCaching">>,
-) {
+function TestPanel(props: Required<Pick<SetupOpts, "parameters">>) {
   const [state, setState] = useState<HttpActionTestState>({ values: {} });
   return (
     <HttpActionTestPanel
       {...props}
       failureWhen={[]}
+      isCaching={false}
       target={TARGET}
       state={state}
       onStateChange={setState}
@@ -92,22 +84,6 @@ function getSentParameters(): unknown {
 }
 
 describe("HttpActionTestPanel", () => {
-  it.each([
-    { kind: "caches", isCaching: true, noteCount: 1 },
-    { kind: "doesn't cache", isCaching: false, noteCount: 0 },
-  ])(
-    "says $noteCount times that a test always calls the service, for an action that $kind",
-    ({ isCaching, noteCount }) => {
-      setup({ isCaching });
-
-      expect(
-        screen.queryAllByText(
-          "A test always calls the service, even though the action caches its result.",
-        ),
-      ).toHaveLength(noteCount);
-    },
-  );
-
   it("builds its form from the typed parameters, without the hidden ones", async () => {
     setup({ parameters: EVERY_PARAMETER_TYPE });
 

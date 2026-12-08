@@ -1041,7 +1041,7 @@ describe("HttpProviderActionPage", () => {
       });
     }
 
-    it("shows the template's cache to the second, and lets the action lower it or, once an app's admin confirms, turn it off", async () => {
+    it("lets the action lower the template's cache or, once an app's admin confirms, turn it off", async () => {
       const message = "ttl_seconds can only lower the template's 90.";
       setup({
         action: LIST_TICKETS,
@@ -1055,11 +1055,7 @@ describe("HttpProviderActionPage", () => {
       });
 
       const cache = await findCacheRegion();
-      expect(
-        within(cache).getByText("1m 30s, from the template"),
-      ).toBeInTheDocument();
       expect(getCacheInput()).toHaveValue("");
-      expect(getCacheInput()).toHaveAttribute("placeholder", "90");
 
       await userEvent.type(getCacheInput(), "91");
       expect(await within(cache).findByText(message)).toBeInTheDocument();

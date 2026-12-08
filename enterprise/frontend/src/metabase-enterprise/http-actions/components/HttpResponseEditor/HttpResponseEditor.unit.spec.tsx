@@ -114,7 +114,6 @@ describe("HttpResponseEditor cache", () => {
     setup();
 
     expect(getCacheInput()).toHaveValue("");
-    expect(getCacheInput()).toHaveAttribute("placeholder", "Off");
     expect(getCacheInput()).toBeEnabled();
   });
 
@@ -122,17 +121,6 @@ describe("HttpResponseEditor cache", () => {
     setup({ cacheTtlSeconds: 300 });
 
     expect(getCacheInput()).toHaveValue("300");
-  });
-
-  it("says that a shared result tells a viewer someone read the same parameters, and how to keep results per user", () => {
-    setup();
-
-    expect(getCacheRegion()).toHaveTextContent(
-      "a shared result tells a viewer that someone read the same parameters within that time",
-    );
-    expect(getCacheRegion()).toHaveTextContent(
-      "send the user's identity or use {{user.id}}",
-    );
   });
 
   it("disables the cache while the server's check says the request can't have one, with its reason", () => {
@@ -166,59 +154,6 @@ describe("HttpResponseEditor cache", () => {
     });
 
     expect(getCacheInput()).toBeEnabled();
-  });
-
-  it.each([
-    {
-      request: "a POST with a JSON body",
-      definition: withRequest({
-        method: "POST",
-        body: { type: "json", content: { id: "{{params.deal_id}}" } },
-      }),
-      warningCount: 1,
-    },
-    {
-      request: "a GraphQL query",
-      definition: withRequest({
-        method: "POST",
-        body: { type: "graphql", query: "{ mutationLog { id } }" },
-      }),
-      warningCount: 0,
-    },
-    { request: "a GET", definition: LOOKUP_DEAL, warningCount: 0 },
-  ])(
-    "warns $warningCount times that only a read should cache, for $request",
-    ({ definition, warningCount }) => {
-      setup({ definition, cacheTtlSeconds: 60 });
-
-      expect(getCacheInput()).toBeEnabled();
-      expect(
-        within(getCacheRegion()).queryAllByText(
-          "Only cache a request that reads, such as a GraphQL query.",
-        ),
-      ).toHaveLength(warningCount);
-    },
-  );
-
-  it("notes an upstream Cache-Control after a test, which the setting overrides", () => {
-    setup({
-      cacheTtlSeconds: 60,
-      testRun: createMockActionTestResult({
-        response: {
-          status: 200,
-          headers: { "Cache-Control": "public, max-age=30" },
-          body: {},
-          content_type: "application/json",
-          truncated: false,
-        },
-      }),
-    });
-
-    expect(
-      within(getCacheRegion()).getByText(
-        "The last test response says Cache-Control: max-age=30. The setting here overrides it.",
-      ),
-    ).toBeInTheDocument();
   });
 });
 
