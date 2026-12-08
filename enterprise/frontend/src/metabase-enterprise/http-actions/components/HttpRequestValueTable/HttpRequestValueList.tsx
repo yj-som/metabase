@@ -49,8 +49,8 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
   const [deleting, setDeleting] = useState<Stored>();
   const rows = useMemo(() => getHttpRequestValueRows(items ?? []), [items]);
   const allColumns = useMemo(
-    () => [...columns, getActionsColumn<Stored>(kind, setDeleting)],
-    [kind, columns],
+    () => [...columns, getActionsColumn<Stored>(setDeleting)],
+    [columns],
   );
 
   return (
