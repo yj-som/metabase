@@ -18,7 +18,10 @@ describe("getPlaceholderCompletionSource", () => {
 
     expect(source(getContext(doc))).toEqual({
       from: doc.indexOf("{{"),
-      options: [{ label: "{{params.deal_id}}" }],
+      to: doc.length,
+      options: [
+        { label: "{{params.deal_id}}", displayLabel: "params.deal_id" },
+      ],
       filter: false,
     });
   });

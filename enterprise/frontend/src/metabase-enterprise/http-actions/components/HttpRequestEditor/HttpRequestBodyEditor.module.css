@@ -1,0 +1,52 @@
+/*
+ * The placeholders a body editor offers, drawn as the dropdown of the request's other fields, with the tokens of the
+ * metabase/ui Popover and Combobox. The selectors outrank CodeMirror's base theme and the shared editor's completion
+ * styles, which are made for SQL.
+ */
+:global(.cm-editor) .dropdown:global(.cm-tooltip.cm-tooltip-autocomplete) {
+  padding: var(--mantine-spacing-sm);
+  border: 0.5px solid transparent;
+  border-radius: var(--mantine-radius-md);
+  background: var(--mb-color-background_surface-primary);
+  box-shadow: var(--mantine-shadow-sm_outline);
+  color: var(--mb-color-text-primary);
+
+  & > ul {
+    max-height: 20rem;
+    font-family: var(--mb-default-font-family);
+
+    & > .option {
+      display: flex;
+      align-items: center;
+      min-height: rem(32px);
+      margin: 0;
+      /* the shared editor styles set it with !important */
+      padding: var(--mantine-spacing-xxs) var(--mantine-spacing-sm) !important;
+      border-radius: var(--mantine-radius-xs);
+      color: var(--mb-color-text-primary);
+      font-size: var(--mantine-font-size-md);
+      line-height: var(--mantine-line-height-md);
+
+      & + .option {
+        margin-top: 1px;
+      }
+
+      &:hover,
+      &[aria-selected] {
+        color: var(--mb-color-text-primary-inverse);
+        background-color: var(--mb-color-background_surface-brand-strong-hover);
+      }
+
+      & :global(.cm-completionLabel) {
+        max-width: none;
+        font-weight: normal;
+      }
+    }
+  }
+}
+
+[data-mantine-color-scheme="dark"]
+  :global(.cm-editor)
+  .dropdown:global(.cm-tooltip.cm-tooltip-autocomplete) {
+  border-color: var(--mb-color-border-neutral-strong);
+}

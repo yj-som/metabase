@@ -13,10 +13,11 @@ import {
   useCombobox,
 } from "metabase/ui";
 
-import { getPlaceholderSuggestions } from "../../utils";
+import {
+  getPlaceholderEndLength,
+  getPlaceholderSuggestions,
+} from "../../utils";
 import { type FieldInputProps, useFieldInput } from "../HttpActionForm";
-
-const PLACEHOLDER_END = /^\s*\}\}/;
 
 type PlaceholderInputProps = Omit<TextInputProps, "value" | "onChange"> & {
   value: string;
@@ -63,7 +64,9 @@ export function PlaceholderInput({
       return;
     }
     const placeholder = `{{${option}}}`;
-    const rest = value.slice(cursor).replace(PLACEHOLDER_END, "");
+    const rest = value.slice(
+      cursor + getPlaceholderEndLength(value.slice(cursor)),
+    );
     onChange(value.slice(0, suggestions.from) + placeholder + rest);
     setCursor(suggestions.from + placeholder.length);
     combobox.closeDropdown();

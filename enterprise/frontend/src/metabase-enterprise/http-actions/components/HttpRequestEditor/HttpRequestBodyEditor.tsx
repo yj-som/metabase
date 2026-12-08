@@ -1,3 +1,4 @@
+import { autocompletion } from "@codemirror/autocomplete";
 import { EditorState, type Extension } from "@codemirror/state";
 import { useMemo } from "react";
 import { useLatest } from "react-use";
@@ -19,6 +20,7 @@ import {
   SelectField,
 } from "../HttpActionForm";
 
+import S from "./HttpRequestBodyEditor.module.css";
 import { EMPTY_ROW, HttpRequestEntryList } from "./HttpRequestEntryList";
 import { getPlaceholderCompletionSource } from "./utils";
 
@@ -151,7 +153,14 @@ function usePlaceholderCompletion(
     const autocomplete = getPlaceholderCompletionSource(
       () => placeholderOptionsRef.current,
     );
-    return [EditorState.languageData.of(() => [{ autocomplete }])];
+    return [
+      EditorState.languageData.of(() => [{ autocomplete }]),
+      autocompletion({
+        icons: false,
+        tooltipClass: () => S.dropdown,
+        optionClass: () => S.option,
+      }),
+    ];
   }, [placeholderOptionsRef]);
 }
 

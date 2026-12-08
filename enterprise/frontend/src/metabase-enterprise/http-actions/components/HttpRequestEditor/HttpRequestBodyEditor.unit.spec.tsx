@@ -1,14 +1,20 @@
 jest.unmock("@uiw/react-codemirror");
+// CodeMirror splits the class names of its completion list, which the empty style mock leaves undefined
+jest.mock("./HttpRequestBodyEditor.module.css", () => ({
+  dropdown: "dropdown",
+  option: "option",
+}));
 
 import {
   CompletionContext,
   type CompletionSource,
+  acceptCompletion,
   currentCompletions,
 } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { useFormikContext } from "formik";
 
-import { act, screen, waitFor } from "__support__/ui";
+import { act, screen, waitFor, within } from "__support__/ui";
 import { checkNotNull } from "metabase/utils/types";
 import type { HttpActionDefinition } from "metabase-types/api";
 
@@ -138,4 +144,30 @@ describe("HttpRequestBodyEditor", () => {
       );
     },
   );
+
+  it("lists the placeholders without braces, and replaces the braces the editor closed", async () => {
+    setup(undefined);
+    const view = checkNotNull(
+      EditorView.findFromDOM(
+        await screen.findByRole("textbox", { name: "JSON body" }),
+      ),
+    );
+    const text = '{"b": "{{us}}"}';
+
+    await act(async () => {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: text },
+        selection: { anchor: text.indexOf("}}") },
+        userEvent: "input.type",
+      });
+    });
+    const options = within(await screen.findByRole("listbox")).getAllByRole(
+      "option",
+    );
+    expect(options.map((option) => option.textContent)).toEqual(["user.email"]);
+    // the editor takes a completion only once its list has been open for a moment
+    await waitFor(() => expect(acceptCompletion(view)).toBe(true));
+
+    expect(view.state.doc.toString()).toBe('{"b": "{{user.email}}"}');
+  });
 });

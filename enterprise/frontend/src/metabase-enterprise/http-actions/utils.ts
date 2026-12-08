@@ -94,6 +94,7 @@ export function parseJsonBody(text: string): ParsedJson {
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9_]*$/;
 const PLACEHOLDER = /\{\{\s*([A-Za-z]+)\.([A-Za-z0-9_]+)\s*\}\}/g;
 const OPEN_PLACEHOLDER = /\{\{\s*([A-Za-z0-9_.]*)$/;
+const PLACEHOLDER_END = /^\s*\}\}/;
 const OPTIONAL_BLOCK = /\[\[[\s\S]*?\]\]/g;
 // a run of backslashes right before a pair, read as `escape-pass` in metabase-enterprise.http-request.render reads it
 const ESCAPED_PAIR = /(\\+)(\{\{|\}\}|\[\[|\]\])/g;
@@ -249,6 +250,14 @@ export function getPlaceholderSuggestions(
     from: match.index,
     options: options.filter((option) => option.startsWith(typed)),
   };
+}
+
+/**
+ * How long the `}}` that `textAfterCursor` starts with is, which a completion replaces along with what was typed, as
+ * an editor that closes brackets has added it. 0 when there is none.
+ */
+export function getPlaceholderEndLength(textAfterCursor: string): number {
+  return PLACEHOLDER_END.exec(textAfterCursor)?.[0].length ?? 0;
 }
 
 /**
