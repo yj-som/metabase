@@ -284,7 +284,7 @@
   values whose names it uses, read for all of them at once."
   :feature :data-apps
   [actions]
-  (let [id->names (into {} (map (juxt :id used-names)) actions)
+  (let [id->names (into {} (map (juxt :id #(select-keys (used-names %) [:secrets :env]))) actions)
         ids       (http-request/ids-by-name (apply merge-with into {:secrets #{} :env #{}} (vals id->names)))]
     (update-vals id->names
                  (fn [{:keys [secrets env]}]
