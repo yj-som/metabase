@@ -354,7 +354,7 @@ describe("SdkUsageProblemDisplay", () => {
 
     expect(
       within(card).getByText(
-        "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.",
+        "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.",
       ),
     ).toBeInTheDocument();
 
@@ -397,7 +397,7 @@ describe("SdkUsageProblemDisplay", () => {
       expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
     });
     expect(String(consoleWarnSpy.mock.calls[0][0])).toContain(
-      "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.",
+      "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.",
     );
 
     consoleWarnSpy.mockRestore();
@@ -455,7 +455,7 @@ describe("SdkUsageProblemDisplay", () => {
 
     expect(
       within(screen.getByTestId(PROBLEM_CARD_TEST_ID)).getByText(
-        "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.",
+        "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.",
       ),
     ).toBeInTheDocument();
 
@@ -472,7 +472,7 @@ describe("SdkUsageProblemDisplay", () => {
 
     expect(
       within(card).getByText(
-        "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.",
+        "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.",
       ),
     ).toBeInTheDocument();
 
@@ -497,7 +497,7 @@ describe("SdkUsageProblemDisplay", () => {
 
     expect(
       within(screen.getByTestId(PROBLEM_CARD_TEST_ID)).getByText(
-        "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.",
+        "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.",
       ),
     ).toBeInTheDocument();
 

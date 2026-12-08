@@ -46,7 +46,7 @@ export const USAGE_PROBLEM_MESSAGES = {
   DEVELOPMENT_MODE_CLOUD_INSTANCE: `This Metabase is in development mode intended exclusively for testing. Using this Metabase for everyday BI work or when embedding in production is considered unfair usage.`,
   JWT_EXP_NULL: `The JWT token is missing the "exp" (expiration) claim. We will disallow tokens without "exp" in a future release. Please add "exp" to the token payload.`,
   // eslint-disable-next-line metabase/no-literal-metabase-strings -- only shown to developers of the host app.
-  REACT_18_DEPRECATED: `This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.`,
+  REACT_18_DEPRECATED: `This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.`,
 } as const;
 
 export const SDK_AUTH_DOCS_URL =

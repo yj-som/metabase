@@ -45,7 +45,7 @@ export function SdkReact18Notice() {
     >
       <Stack gap="md">
         <Text fw="bold" fz="lg">
-          {t`Update host apps to React 19`}
+          {t`Update host apps to React 19.2 or later`}
         </Text>
         <SdkReact18WarningBody hosts={hosts} />
         <Group justify="flex-end" gap="md" pt="xxs">

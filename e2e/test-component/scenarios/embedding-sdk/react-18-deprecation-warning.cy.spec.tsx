@@ -12,7 +12,7 @@ import { mockAuthProviderAndJwtSignIn } from "e2e/support/helpers/embedding-sdk-
 const hostReactMajorVersion = parseInt(reactVersion, 10);
 
 const REACT_18_WARNING =
-  "This application uses React 18. The Metabase modular embedding SDK will require React 19 in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.";
+  "This application uses React 18. The Metabase modular embedding SDK will require React 19.2 or later in a future release, and this embed will stop working once your Metabase instance is upgraded to it. Please upgrade your application to React 19.2 or later.";
 
 describe("scenarios > embedding-sdk > react-18-deprecation-warning", () => {
   beforeEach(() => {
