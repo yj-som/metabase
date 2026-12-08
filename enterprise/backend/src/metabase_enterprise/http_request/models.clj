@@ -139,9 +139,9 @@
   {:skip? false})
 
 (defmethod dependencies/spec :model/HttpRequestSecret [_model]
-  {:type  :http-request-secret
+  {:type  :http-action-secret
    :items (partial http-request.db/dependency-items :model/HttpRequestSecret)})
 
 (defmethod dependencies/spec :model/HttpRequestEnv [_model]
-  {:type  :http-request-env
+  {:type  :http-action-env
    :items (partial http-request.db/dependency-items :model/HttpRequestEnv)})

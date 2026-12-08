@@ -152,5 +152,5 @@
         ids       (http-request/ids-by-name (apply merge-with into {:secrets #{} :env #{}} (vals id->names)))]
     (update-vals id->names
                  (fn [{:keys [secrets env]}]
-                   {:http-request-secret (into #{} (keep (:secrets ids)) secrets)
-                    :http-request-env    (into #{} (keep (:env ids)) env)}))))
+                   {:http-action-secret (into #{} (keep (:secrets ids)) secrets)
+                    :http-action-env    (into #{} (keep (:env ids)) env)}))))

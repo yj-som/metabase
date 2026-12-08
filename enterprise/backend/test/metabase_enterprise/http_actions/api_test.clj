@@ -346,6 +346,6 @@
      (fn [action _requests]
        (let [{:keys [hydrate] :as spec} (dependencies/entity-spec :action)
              hydrated                   (first (hydrate [(actions/select-action :id (:id action))]))]
-         (is (= {:http-request-secret #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
-                 :http-request-env    #{(t2/select-one-pk :model/HttpRequestEnv :name "crm_base_url")}}
+         (is (= {:http-action-secret #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
+                 :http-action-env    #{(t2/select-one-pk :model/HttpRequestEnv :name "crm_base_url")}}
                 ((:dependencies spec) hydrated))))))))

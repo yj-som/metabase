@@ -56,8 +56,8 @@
    :measure   [:name :description :created_at :creator :creator_id :table :table_id]
    :action    [:name :description :type :model_id :parameters :created_at :creator :creator_id :collection :collection_id]
    :data-app  [:slug :name :description :created_at]
-   :http-request-secret [:name :created_at]
-   :http-request-env    [:name :created_at]})
+   :http-action-secret [:name :created_at]
+   :http-action-env    [:name :created_at]})
 
 (mr/def ::data-value
   :metabase.util.malli/value)
@@ -196,19 +196,19 @@
     [:type [:= :data-app]]
     [:data (fields-for :data-app)]]])
 
-(mr/def ::http-request-secret-entity
+(mr/def ::http-action-secret-entity
   [:merge ::base-entity
    [:map
     [:id   ms/PositiveInt]
-    [:type [:= :http-request-secret]]
-    [:data (fields-for :http-request-secret)]]])
+    [:type [:= :http-action-secret]]
+    [:data (fields-for :http-action-secret)]]])
 
-(mr/def ::http-request-env-entity
+(mr/def ::http-action-env-entity
   [:merge ::base-entity
    [:map
     [:id   ms/PositiveInt]
-    [:type [:= :http-request-env]]
-    [:data (fields-for :http-request-env)]]])
+    [:type [:= :http-action-env]]
+    [:data (fields-for :http-action-env)]]])
 
 (mr/def ::entity
   [:multi {:dispatch :type}
@@ -223,8 +223,8 @@
    [:measure   [:ref ::measure-entity]]
    [:action    [:ref ::action-entity]]
    [:data-app  [:ref ::data-app-entity]]
-   [:http-request-secret [:ref ::http-request-secret-entity]]
-   [:http-request-env    [:ref ::http-request-env-entity]]])
+   [:http-action-secret [:ref ::http-action-secret-entity]]
+   [:http-action-env    [:ref ::http-action-env-entity]]])
 
 (mr/def ::entity-data
   "The `:data` of an `::entity` as the helpers that filter and sort entities read it: the keys of `entity-keys`, each
@@ -305,8 +305,8 @@
    :action    [:id :name :description :type :model_id :parameters :created_at :creator_id :collection_id]
    :data-app  [:id :slug :name :description :created_at]
    ;; never a secret's value
-   :http-request-secret [:id :name :created_at]
-   :http-request-env    [:id :name :created_at]})
+   :http-action-secret [:id :name :created_at]
+   :http-action-env    [:id :name :created_at]})
 
 (mr/def ::include-archived-items
   [:enum :exclude :all :only])
@@ -453,7 +453,7 @@
     ;; Like the data-app API, which gives a non-admin only an app's names.
     :data-app (cond->> entities
                 (not api/*is-superuser?*) (map #(select-keys % [:id :slug :name])))
-    (:http-request-secret :http-request-env) entities))
+    (:http-action-secret :http-action-env) entities))
 
 (mu/defn- fetch-and-hydrate-nodes :- [:map-of ::deps.schema/node Entity]
   "Fetches and hydrates entities for the given nodes.
