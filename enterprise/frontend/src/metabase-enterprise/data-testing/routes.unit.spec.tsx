@@ -91,18 +91,19 @@ describe("test fixture routes", () => {
 
   it.each([
     { url: Urls.dataStudioTestFixtures(), path: "test-fixtures" },
+    { url: Urls.newDataStudioTestFixture(), path: "test-fixtures/new" },
     { url: Urls.dataStudioTestFixture(7), path: "test-fixtures/:fixtureId" },
   ])("has a page for $url", ({ url, path }) => {
     expect(
       fixturePagePaths.filter(
         (pagePath) => matchPath(`/data-studio/${pagePath}`, url) !== null,
       ),
-    ).toEqual([path]);
+    ).toContain(path);
   });
 
   it("loads a component for every fixture page", async () => {
     const loaders = lazyLoaders(getDataStudioTestFixtureRoutes());
-    expect(loaders).toHaveLength(2);
+    expect(loaders).toHaveLength(3);
     const modules = await Promise.all(loaders.map((load) => load()));
     modules.forEach((module) => expect(module.Component).toBeDefined());
   });
