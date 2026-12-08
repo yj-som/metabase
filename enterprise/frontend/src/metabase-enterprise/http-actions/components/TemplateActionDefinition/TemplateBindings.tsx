@@ -32,7 +32,10 @@ type TemplateBindingsProps = {
   };
 };
 
-/** The secret and variable slots a template uses, a row each that binds it to a name of this instance. */
+/**
+ * The secret and variable slots a template uses, a row each that binds it to a name of this instance. The variables come
+ * first, since they hold the roots of the template's URLs and the secrets go to those.
+ */
 export function TemplateBindings({
   provider,
   slots: { secrets: secretSlots, variables: variableSlots },
@@ -62,20 +65,20 @@ export function TemplateBindings({
       )}.`}
     >
       <Stack gap="md">
-        {secretSlots.map((slot) => (
-          <SecretBinding key={slot.slot} slot={slot} />
-        ))}
         {variableSlots.map((slot) => (
           <VariableBinding key={slot.slot} slot={slot} />
         ))}
+        {secretSlots.map((slot) => (
+          <SecretBinding key={slot.slot} slot={slot} />
+        ))}
       </Stack>
-      <ItemErrors
-        prefix={SECRETS_KEY}
-        slugs={secretSlots.map(({ slot }) => slot)}
-      />
       <ItemErrors
         prefix={VARIABLES_KEY}
         slugs={variableSlots.map(({ slot }) => slot)}
+      />
+      <ItemErrors
+        prefix={SECRETS_KEY}
+        slugs={secretSlots.map(({ slot }) => slot)}
       />
     </FormSection>
   );

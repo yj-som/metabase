@@ -86,8 +86,8 @@ export function TemplateActionDefinition({
         <TemplateCard provider={provider} template={template} />
         <ErrorList prefix={TEMPLATE_KEY} />
       </FormSection>
-      {config.length > 0 && <TemplateConfigSection entries={config} />}
       {hasBindings && <TemplateBindings provider={provider} slots={slots} />}
+      {config.length > 0 && <TemplateConfigSection entries={config} />}
       {parameters.length > 0 && (
         <TemplateParameterOverrides parameters={parameters} />
       )}
