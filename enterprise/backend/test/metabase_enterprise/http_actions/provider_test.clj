@@ -184,11 +184,11 @@
                                   (t2/select :model/Dependency :from_entity_type "action" :from_entity_id action-id)))]
         (deps.test/synchronously-run-dependency-job! #{:data-apps})
         (testing "a template action that binds no slot depends on the secret its slot names"
-          (is (= {:http-request-secret #{key-id}} (edges (:id unbound)))))
+          (is (= {:http-action-secret #{key-id}} (edges (:id unbound)))))
         (testing "one that binds the slot depends on the bound secret only"
-          (is (= {:http-request-secret #{key-2-id}} (edges (:id bound)))))
+          (is (= {:http-action-secret #{key-2-id}} (edges (:id bound)))))
         (testing "one whose template is unknown depends on the secrets it binds"
-          (is (= {:http-request-secret #{key-2-id}} (edges unknown))))))))
+          (is (= {:http-action-secret #{key-2-id}} (edges unknown))))))))
 
 (deftest execute-against-mock-test
   (testing "an app runs the fixture end to end against GitHub's create-issue"
