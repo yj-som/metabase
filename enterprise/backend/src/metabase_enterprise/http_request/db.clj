@@ -4,6 +4,7 @@
    [metabase-enterprise.http-request.schema :as http-request.schema]
    [metabase.app-db.core :as mdb]
    [metabase.users.schema]
+   [metabase.util :as u]
    [metabase.util.malli :as mu]
    [metabase.util.malli.schema :as ms]
    [toucan2.core :as t2]))
@@ -30,6 +31,22 @@
   [model       :- Model
    lower-names :- [:sequential :string]]
   (mdb/select-batched #(t2/select [model :id :name] {:where [:in [:lower :name] %]}) lower-names))
+
+(mu/defn ids-named :- [:sequential [:map {:closed true} [:id ms/PositiveInt] [:name :string]]]
+  "The id and name of each row of `model` named one of `names`, as the app DB compares names: on MySQL, ignoring case."
+  [model :- Model
+   names :- [:sequential :string]]
+  (mdb/select-batched #(t2/select [model :id :name] :name [:in %]) names))
+
+(mu/defn dependency-items :- [:maybe :map]
+  "The query of the rows of `model` the dependencies lists hold for `opts`, as `entity_id`, `name` and `location`: all
+  of them for a superuser, none for anyone else."
+  [model                   :- Model
+   {:keys [is-superuser?]} :- :metabase.dependencies.items/items-opts]
+  (when is-superuser?
+    (let [column #(u/qualified-key (t2/table-name model) %)]
+      {:select [[(column :id) :entity_id] [(column :name) :name] [nil :location]]
+       :from   [(t2/table-name model)]})))
 
 (mu/defn rows-with-values :- [:sequential [:map [:name :string] [:value :string]]]
   "The name and value of each row of `model` named one of `names`, a secret's allowed hosts too, as the app DB compares

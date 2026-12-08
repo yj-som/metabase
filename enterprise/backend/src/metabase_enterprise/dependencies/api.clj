@@ -8,6 +8,7 @@
    [metabase-enterprise.dependencies.models.dependency-status :as deps.dependency-status]
    [metabase-enterprise.dependencies.schema :as deps.schema]
    [metabase-enterprise.dependencies.task.dependency :as task.dependency]
+   [metabase-enterprise.http-request.schema]
    [metabase-enterprise.sandbox.schema]
    [metabase.actions.schema :as actions.schema]
    [metabase.api.common :as api]
@@ -54,7 +55,9 @@
    :segment   [:name :description :created_at :creator :creator_id :table :table_id]
    :measure   [:name :description :created_at :creator :creator_id :table :table_id]
    :action    [:name :description :type :model_id :parameters :created_at :creator :creator_id :collection :collection_id]
-   :data-app  [:slug :name :description :created_at]})
+   :data-app  [:slug :name :description :created_at]
+   :http-request-secret [:name :created_at]
+   :http-request-env    [:name :created_at]})
 
 (mr/def ::data-value
   :metabase.util.malli/value)
@@ -193,6 +196,20 @@
     [:type [:= :data-app]]
     [:data (fields-for :data-app)]]])
 
+(mr/def ::http-request-secret-entity
+  [:merge ::base-entity
+   [:map
+    [:id   ms/PositiveInt]
+    [:type [:= :http-request-secret]]
+    [:data (fields-for :http-request-secret)]]])
+
+(mr/def ::http-request-env-entity
+  [:merge ::base-entity
+   [:map
+    [:id   ms/PositiveInt]
+    [:type [:= :http-request-env]]
+    [:data (fields-for :http-request-env)]]])
+
 (mr/def ::entity
   [:multi {:dispatch :type}
    [:table     [:ref ::table-entity]]
@@ -205,7 +222,9 @@
    [:segment   [:ref ::segment-entity]]
    [:measure   [:ref ::measure-entity]]
    [:action    [:ref ::action-entity]]
-   [:data-app  [:ref ::data-app-entity]]])
+   [:data-app  [:ref ::data-app-entity]]
+   [:http-request-secret [:ref ::http-request-secret-entity]]
+   [:http-request-env    [:ref ::http-request-env-entity]]])
 
 (mr/def ::entity-data
   "The `:data` of an `::entity` as the helpers that filter and sort entities read it: the keys of `entity-keys`, each
@@ -240,7 +259,9 @@
    :metabase.segments.schema/segment
    :metabase.measures.schema/measure
    ::actions.schema/action
-   :metabase.data-apps.schema/data-app])
+   :metabase.data-apps.schema/data-app
+   :metabase-enterprise.http-request.schema/secret
+   :metabase-enterprise.http-request.schema/env])
 
 (mu/defn- entity-value :- ::entity
   [entity-type :- ::deps.dependency-types/dependency-types
@@ -282,7 +303,10 @@
    :segment   [:id :name :description :created_at :creator_id :table_id]
    :measure   [:id :name :description :created_at :creator_id :table_id]
    :action    [:id :name :description :type :model_id :parameters :created_at :creator_id :collection_id]
-   :data-app  [:id :slug :name :description :created_at]})
+   :data-app  [:id :slug :name :description :created_at]
+   ;; never a secret's value
+   :http-request-secret [:id :name :created_at]
+   :http-request-env    [:id :name :created_at]})
 
 (mr/def ::include-archived-items
   [:enum :exclude :all :only])
@@ -428,7 +452,8 @@
                          (dependencies.db/action-root-namespace (nil? (:model_id %)))))))
     ;; Like the data-app API, which gives a non-admin only an app's names.
     :data-app (cond->> entities
-                (not api/*is-superuser?*) (map #(select-keys % [:id :slug :name])))))
+                (not api/*is-superuser?*) (map #(select-keys % [:id :slug :name])))
+    (:http-request-secret :http-request-env) entities))
 
 (mu/defn- fetch-and-hydrate-nodes :- [:map-of ::deps.schema/node Entity]
   "Fetches and hydrates entities for the given nodes.

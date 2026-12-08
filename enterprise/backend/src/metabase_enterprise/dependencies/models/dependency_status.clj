@@ -62,6 +62,11 @@
   [collection-ids :- [:sequential ::lib.schema.id/collection]]
   (dependencies.db/mark-data-app-dependency-statuses-stale! collection-ids))
 
+(mu/defn mark-http-action-dependency-statuses-stale!
+  "Mark the DependencyStatuses of every HTTP action stale, in one UPDATE."
+  []
+  (dependencies.db/mark-http-action-dependency-statuses-stale!))
+
 (mu/defn delete-dependency-statuses!
   "Delete the DependencyStatuses of the entities `entity-type` `entity-ids`, returning the number deleted."
   [entity-type :- ::dependencies.schema/entity-type

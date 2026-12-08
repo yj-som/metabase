@@ -142,3 +142,15 @@
                        (used-names action)))
           {:secrets {} :env {}}
           (actions/unarchived-http-actions)))
+
+(defenterprise dependencies-by-id
+  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and env
+  values whose names it uses, read for all of them at once."
+  :feature :data-apps
+  [actions]
+  (let [id->names (into {} (map (juxt :id used-names)) actions)
+        ids       (http-request/ids-by-name (apply merge-with into {:secrets #{} :env #{}} (vals id->names)))]
+    (update-vals id->names
+                 (fn [{:keys [secrets env]}]
+                   {:http-request-secret (into #{} (keep (:secrets ids)) secrets)
+                    :http-request-env    (into #{} (keep (:env ids)) env)}))))

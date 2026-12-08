@@ -57,8 +57,8 @@
   "An atom of what the writes of a batch mark when it ends: `:dependency` and `:analysis`, the entities whose own
   statuses go stale, as `{entity-type #{entity-id}}`; `:transitive`, the measures and snippets whose every transitive
   dependent goes stale, as `{entity-type [entity]}`; `:dependents`, the entities whose direct dependents go stale;
-  `:data-app-collections`, the resource collections of the data apps whose dependencies go stale; `:remapped-tables`
-  and `:remap-targets`."
+  `:data-app-collections`, the resource collections of the data apps whose dependencies go stale; `:http-actions?`,
+  whether the dependencies of every HTTP action go stale; `:remapped-tables` and `:remap-targets`."
   [:fn {:error/message "an atom"} #(instance? clojure.lang.IAtom %)])
 
 (def ^:private Lookups
@@ -239,6 +239,16 @@
    collection-ids :- [:sequential [:maybe ms/PositiveInt]]]
   (swap! batched update :data-app-collections (fnil into #{}) (remove nil?) collection-ids))
 
+(def ^:private http-request-value-models
+  "The models of the secrets and env values, which HTTP actions use by name."
+  #{:model/HttpRequestSecret :model/HttpRequestEnv})
+
+(mu/defn- mark-http-actions!
+  "Have `batched` mark the dependencies of every HTTP action stale, as they find the secrets and env values they use by
+  name."
+  [batched :- Marks]
+  (swap! batched assoc :http-actions? true))
+
 (mu/defn- mark-update! :- :boolean
   "Mark the statuses the update `event` makes stale: the entity's own, by the columns each job reads or on any update of
   an entity written with its parts, and what reads its output when that changes, returning whether it marked anything."
@@ -253,7 +263,8 @@
         output?     (output-changed? event)
         part?       (u.events/changed-any? event (:part-columns spec))
         parts?      (boolean (:written-with-parts? spec))
-        data-apps?  (data-apps-changed? event)]
+        data-apps?  (data-apps-changed? event)
+        renamed?    (and (contains? http-request-value-models model) (u.events/changed? event :name))]
     (when (or dependency? parts?)
       (mark-own! batched :dependency own))
     (when analysis?
@@ -270,7 +281,9 @@
         nil))
     (when data-apps?
       (mark-data-apps! batched [(:collection_id previous-object) (:collection_id object)]))
-    (or dependency? parts? analysis? output? part? data-apps?
+    (when renamed?
+      (mark-http-actions! batched))
+    (or dependency? parts? analysis? output? part? data-apps? renamed?
         (case model
           :model/Dimension   (boolean (when (u.events/changed-any? event dimension-columns)
                                         (run! #(mark-dimension! batched lookups %) (distinct [previous-object object]))
@@ -281,8 +294,8 @@
 (defn- flush-marks!
   "Mark, with a number of statements that does not grow with the writes of the batch, the statuses that `marks`
   hold: the entities' own, the transitive dependents of the measures and snippets, the dependents, the data apps of the
-  resource collections, the remapped Tables and the remap targets."
-  [{:keys [dependency analysis transitive dependents data-app-collections remapped-tables remap-targets]}]
+  resource collections, the HTTP actions, the remapped Tables and the remap targets."
+  [{:keys [dependency analysis transitive dependents data-app-collections http-actions? remapped-tables remap-targets]}]
   (when (seq dependency)
     (models.dependency-status/mark-dependency-statuses-stale! dependency))
   (when (seq analysis)
@@ -297,6 +310,8 @@
       (models.analysis-finding-status/mark-analysis-finding-statuses-stale! dependents)))
   (when (seq data-app-collections)
     (models.dependency-status/mark-data-app-dependency-statuses-stale! (vec data-app-collections)))
+  (when http-actions?
+    (models.dependency-status/mark-http-action-dependency-statuses-stale!))
   (doseq [[entity-type entity-ids] dependents]
     (models.result-metadata-status/mark-dependents-result-metadata-statuses-stale! entity-type entity-ids)
     (models.analysis-finding-status/mark-dependents-analysis-finding-statuses-stale! entity-type entity-ids))
@@ -316,6 +331,8 @@
    row     :- [:map]]
   (when (:part-of (dependencies/spec model))
     (mark-part-owner! batched (part-owner lookups model row)))
+  (when (contains? http-request-value-models model)
+    (mark-http-actions! batched))
   (case model
     (:model/Action :model/Card) (mark-data-apps! batched [(:collection_id row)])
     :model/Dimension            (mark-dimension! batched lookups row)
@@ -331,6 +348,8 @@
    row     :- [:map]]
   (when (:part-of (dependencies/spec model))
     (mark-part-owner! batched (part-owner lookups model row)))
+  (when (contains? http-request-value-models model)
+    (mark-http-actions! batched))
   (case model
     (:model/Action :model/Card) (mark-data-apps! batched [(:collection_id row)])
     :model/Dimension            (mark-dimension! batched lookups row)

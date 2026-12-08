@@ -7,6 +7,7 @@
    [metabase-enterprise.http-request.response :refer [map-response]]
    [metabase-enterprise.http-request.send :refer [check-secret-origins]]
    [metabase.util.malli :as mu]
+   [metabase.util.malli.schema :as ms]
    [potemkin :as p]))
 
 (p/import-vars
@@ -91,6 +92,23 @@
         (map (fn [{secret-name :name :keys [value allowed_hosts]}]
                [secret-name {:value value :allowed_hosts allowed_hosts}]))
         (exactly-named names (partial http-request.db/rows-with-values :model/HttpRequestSecret))))
+
+(def ^:private kind-models
+  {:secrets :model/HttpRequestSecret
+   :env     :model/HttpRequestEnv})
+
+(mu/defn ids-by-name :- [:map-of (into [:enum] (keys kind-models)) [:map-of :string ms/PositiveInt]]
+  "The id of each secret and env value named exactly one of `names`, `{:secrets names :env names}`, by name, in the
+  same shape. Runs one statement for each kind it is given names of."
+  [names :- [:map {:closed true}
+             [:secrets {:optional true} Names]
+             [:env     {:optional true} Names]]]
+  (into {}
+        (map (fn [[kind kind-names]]
+               [kind (into {}
+                           (map (juxt :name :id))
+                           (exactly-named kind-names (partial http-request.db/ids-named (kind-models kind))))]))
+        names))
 
 (mu/defn env-values :- [:map-of :string :string]
   "The value of each env value named exactly one of `names`, by name."

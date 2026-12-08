@@ -63,6 +63,13 @@
   [_http-action-map]
   [])
 
+(defenterprise dependencies-by-id
+  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and env
+  values whose names it uses, read for all of them at once. None without the data apps feature."
+  metabase-enterprise.http-actions.resolve
+  [_actions]
+  {})
+
 (defenterprise execute!
   "Run the HTTP `action` with `request-parameters`, the caller's values by parameter slug, under the grant in `opts`,
   and return the `result` fields its response declares, by name. Throws a 402 without the data apps feature."

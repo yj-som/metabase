@@ -5,6 +5,7 @@
    [malli.util :as mut]
    [metabase-enterprise.dependencies.dependency-types :as deps.dependency-types]
    [metabase-enterprise.dependencies.schema :as dependencies.schema]
+   [metabase.actions.schema :as actions.schema]
    [metabase.app-db.core :as mdb]
    [metabase.dependencies.core :as dependencies]
    [metabase.funnysql.schema :as funnysql.schema]
@@ -637,6 +638,17 @@
                         [:in :entity_id ^:allow-subquery {:select [:id]
                                                           :from   [(t2/table-name :model/DataApp)]
                                                           :where  [:in :resource_collection_id (vec batch)]}]]})))
+
+(mu/defn mark-http-action-dependency-statuses-stale!
+  "Mark the DependencyStatuses of every HTTP action stale, in one UPDATE."
+  []
+  (t2/query {:update (t2/table-name :model/DependencyStatus)
+             :set    (assoc fresh-attempts :stale one-more-write)
+             :where  [:and
+                      [:= :entity_type (name :action)]
+                      [:in :entity_id ^:allow-subquery {:select [:id]
+                                                        :from   [(t2/table-name :model/Action)]
+                                                        :where  [:in :type actions.schema/http-type-names]}]]}))
 
 (mu/defn mark-result-metadata-statuses-stale!
   "Mark the ResultMetadataStatuses of the entities `type->ids` stale, so the result metadata job re-derives them."

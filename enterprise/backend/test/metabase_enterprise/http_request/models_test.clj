@@ -67,6 +67,18 @@
         (testing [f names]
           (is (= expected (f names))))))))
 
+(deftest ids-by-name-test
+  (mt/with-temp [:model/HttpRequestSecret {secret-id :id} (secret-row "crm_api_token")
+                 :model/HttpRequestEnv    {env-id :id}    {:name "crm_base_url" :value "https://crm.example.com"}]
+    (testing "the id of each row named exactly one of the names, for each kind given"
+      (is (= {:secrets {"crm_api_token" secret-id}}
+             (http-request/ids-by-name {:secrets ["crm_api_token" "CRM_API_TOKEN" "missing_token"]})))
+      (is (= {:secrets {"crm_api_token" secret-id} :env {"crm_base_url" env-id}}
+             (http-request/ids-by-name {:secrets #{"crm_api_token"} :env ["crm_base_url"]}))))
+    (testing "no statement for no names"
+      (is (= {:secrets {} :env {}} (http-request/ids-by-name {:secrets [] :env []})))
+      (is (zero? (events.tu/statement-count! #(http-request/ids-by-name {:secrets [] :env []})))))))
+
 (deftest allowed-hosts-normalized-test
   (testing "the hosts are kept lower-cased, each once, in order, on create and on update"
     (mt/with-model-cleanup [:model/HttpRequestSecret]

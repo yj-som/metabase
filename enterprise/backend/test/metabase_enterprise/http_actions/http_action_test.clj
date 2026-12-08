@@ -1,8 +1,10 @@
 (ns ^:synchronized metabase-enterprise.http-actions.http-action-test
   (:require
    [clojure.test :refer :all]
+   [metabase-enterprise.dependencies.test-util :as deps.test]
    [metabase-enterprise.http-actions.test-util :refer [create! file-bug-report request-discount thrown]]
    [metabase-enterprise.http-request.core :as http-request]
+   [metabase-enterprise.http-request.models :as http-request.models]
    [metabase.actions.core :as actions]
    [metabase.actions.models :as actions.models]
    [metabase.collections.models.collection :as collection]
@@ -390,6 +392,86 @@
       (perms.test-util/with-restored-perms!
         (perms/grant-collection-read-permissions! (perms/all-users-group) (data-actions-root))
         (is (not (contains? (items :rasta false) id)))))))
+
+(defn- dependency-edges!
+  "The entities the dependency graph stores the Action with `action-id` as depending on, by type, once the dependency
+  job ran with the data apps feature, which HTTP actions need."
+  [action-id]
+  (deps.test/synchronously-run-dependency-job! #{:data-apps})
+  (u/group-by :to_entity_type :to_entity_id conj #{}
+              (t2/select :model/Dependency :from_entity_type "action" :from_entity_id action-id)))
+
+(defn- create-secret!
+  "Create the secret `secret-name` with the write function, returning its id."
+  [secret-name]
+  (:id (first (http-request.models/create-http-request-secrets!
+               [{:name secret-name :value "token-123" :allowed_hosts ["https://crm.example.com"]}]))))
+
+(deftest dependency-edges-test
+  (mt/with-premium-features #{:data-apps :dependencies}
+    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+      (let [{action-id :id} (create! (update-in (request-discount) [:http_action :secrets] conj "missing_token"))
+            token-id        (create-secret! "crm_api_token")
+            [{url-id :id}]  (http-request.models/create-http-request-envs! [{:name  "crm_base_url"
+                                                                             :value "https://crm.example.com"}])
+            pending?        #(deps.test/dependency-pending? :action action-id)]
+        (testing "an HTTP action depends on the stored secrets and env values it declares, on none for a name without a row"
+          (is (= {:http-request-secret #{token-id} :http-request-env #{url-id}} (dependency-edges! action-id))))
+        (let [missing-id (create-secret! "missing_token")]
+          (testing "creating a secret it names makes its dependencies stale, and the job adds the edge"
+            (is (pending?))
+            (is (= {:http-request-secret #{token-id missing-id} :http-request-env #{url-id}}
+                   (dependency-edges! action-id))))
+          (testing "deleting the secret makes them stale, and the job drops the edge"
+            (http-request.models/delete-http-request-secrets! [missing-id])
+            (is (pending?))
+            (is (= {:http-request-secret #{token-id} :http-request-env #{url-id}} (dependency-edges! action-id)))))
+        (testing "renaming a secret drops the edge of the old name"
+          (http-request.models/update-http-request-secrets! [{:id token-id :name "other_token"}])
+          (is (pending?))
+          (is (= {:http-request-env #{url-id}} (dependency-edges! action-id))))
+        (testing "and renaming it back adds it again"
+          (http-request.models/update-http-request-secrets! [{:id token-id :name "crm_api_token"}])
+          (is (= {:http-request-secret #{token-id} :http-request-env #{url-id}} (dependency-edges! action-id))))
+        (testing "changing only values and allowed hosts makes nothing stale"
+          (http-request.models/update-http-request-secrets! [{:id token-id :value "token-456"}])
+          (http-request.models/update-http-request-secrets! [{:id            token-id
+                                                              :value         "token-789"
+                                                              :allowed_hosts ["https://other.example.com"]}])
+          (http-request.models/update-http-request-envs! [{:id url-id :value "https://other.example.com"}])
+          (is (not (pending?))))
+        (testing "deleting an env value drops its edge"
+          (http-request.models/delete-http-request-envs! [url-id])
+          (is (pending?))
+          (is (= {:http-request-secret #{token-id}} (dependency-edges! action-id))))))))
+
+(deftest secret-nodes-visibility-test
+  (mt/with-premium-features #{:data-apps :dependencies}
+    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+      (let [{action-id :id :as action} (create! (request-discount))
+            token-id                   (create-secret! "crm_api_token")
+            unused-id                  (create-secret! "unused_token")
+            _                          (dependency-edges! action-id)
+            unreferenced               (fn [user]
+                                         (into #{}
+                                               (map (juxt :type :id))
+                                               (:data (mt/user-http-request user :get 200 "ee/dependencies/graph/unreferenced"
+                                                                            :types "http-request-secret"
+                                                                            :types "http-request-env"))))]
+        (testing "a superuser sees the actions that use a secret, and the secret in the graph of an action"
+          (is (=? [{:id action-id :type "action" :data {:name (:name action)}}]
+                  (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph/dependents"
+                                        :id token-id :type "http-request-secret")))
+          (let [node (u/seek #(= ["http-request-secret" token-id] [(:type %) (:id %)])
+                             (:nodes (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph"
+                                                           :id action-id :type "action")))]
+            (is (=? {:data {:name "crm_api_token"}} node))
+            (is (not (contains? (:data node) :value))))
+          (is (contains? (unreferenced :crowberto) ["http-request-secret" unused-id])))
+        (testing "anyone else sees no secret"
+          (mt/user-http-request :rasta :get 403 "ee/dependencies/graph/dependents"
+                                :id token-id :type "http-request-secret")
+          (is (= #{} (unreferenced :rasta))))))))
 
 (deftest archive-test
   (let [{:keys [id]} (create! (request-discount))

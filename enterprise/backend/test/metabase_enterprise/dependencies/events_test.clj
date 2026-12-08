@@ -6,6 +6,7 @@
    [metabase-enterprise.dependencies.db :as dependencies.db]
    [metabase-enterprise.dependencies.events :as deps.events]
    [metabase-enterprise.dependencies.test-util :as deps.test]
+   [metabase-enterprise.http-request.models :as http-request.models]
    [metabase-enterprise.serialization.test-util :as ts]
    [metabase-enterprise.serialization.v2.load :as serdes.load]
    [metabase.batch-processing.core :as grouper]
@@ -401,6 +402,42 @@
               (is (=? one-update? (marks #(card/update-cards! [{:id (:id card) :collection_id collection-id}])))))
             (testing "deleting a card"
               (is (=? one-update? (marks #(card/delete-cards! [(:id card)])))))))))))
+
+(deftest secret-and-env-writes-mark-http-actions-in-one-statement-test
+  (testing "creating, renaming or deleting a secret or an env value marks the dependencies of the HTTP actions stale in
+           one statement, and changing only its value marks nothing"
+    (mt/with-premium-features #{:dependencies}
+      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+        (mt/with-temp [:model/Action {action-id :id} {:type :http_action :http_action {:request {:method "GET"}}}
+                       :model/Action {query-id :id}  {:type :query}]
+          (let [marks       (fn [write!]
+                              (computed! :action action-id)
+                              (computed! :action query-id)
+                              {:statements (filterv (partial re-find #"(?i)\bdependency_status\b")
+                                                    (deps.test/app-db-statements write!))
+                               :http?      (pending? :action action-id)
+                               :query?     (pending? :action query-id)})
+                one-update? {:statements [#"(?is)UPDATE\b.*"] :http? true :query? false}
+                nothing?    {:statements [] :http? false :query? false}]
+            (doseq [[kind create! update! delete! row new-value]
+                    [["a secret"
+                      http-request.models/create-http-request-secrets!
+                      http-request.models/update-http-request-secrets!
+                      http-request.models/delete-http-request-secrets!
+                      {:name "crm_api_token" :value "token-123" :allowed_hosts ["https://crm.example.com"]}
+                      "token-456"]
+                     ["an env value"
+                      http-request.models/create-http-request-envs!
+                      http-request.models/update-http-request-envs!
+                      http-request.models/delete-http-request-envs!
+                      {:name "crm_base_url" :value "https://crm.example.com"}
+                      "https://other.example.com"]]]
+              (testing kind
+                (let [id (atom nil)]
+                  (is (=? one-update? (marks #(reset! id (:id (first (create! [row])))))))
+                  (is (=? nothing? (marks #(update! [{:id @id :value new-value}]))))
+                  (is (=? one-update? (marks #(update! [{:id @id :name "renamed"}]))))
+                  (is (=? one-update? (marks #(delete! [@id])))))))))))))
 
 (deftest entity-delete-test
   (testing "the dependency job drops the dependencies and status of a deleted entity"

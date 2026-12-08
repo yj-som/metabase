@@ -339,11 +339,13 @@
            (testing "while other actions still go on dashcards"
              (mt/user-http-request :crowberto :put 200 path {:dashcards [(dashcard implicit-id)] :tabs []}))))))))
 
-(deftest dependencies-no-throw-test
-  (testing "an HTTP action depends on nothing the dependency graph tracks"
+(deftest dependencies-test
+  (testing "an HTTP action depends on the stored secret and env value it names"
     (actions-rest.tu/do-with-http-action!
      (actions-rest.tu/request-discount) actions-rest.tu/approved
      (fn [action _requests]
        (let [{:keys [hydrate] :as spec} (dependencies/entity-spec :action)
              hydrated                   (first (hydrate [(actions/select-action :id (:id action))]))]
-         (is (= {} ((:dependencies spec) hydrated))))))))
+         (is (= {:http-request-secret #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
+                 :http-request-env    #{(t2/select-one-pk :model/HttpRequestEnv :name "crm_base_url")}}
+                ((:dependencies spec) hydrated))))))))
