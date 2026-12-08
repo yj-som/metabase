@@ -538,6 +538,21 @@ describe("HttpRequestValueList", () => {
       ).toBeInTheDocument();
     });
 
+    it("says in the edit dialog of a variable with a default that an empty value uses it", async () => {
+      setup({ page: "variables", variables: [SLACK_API_URL] });
+
+      await openRowMenuItem("slack_api_url", /Edit/);
+      const dialog = await screen.findByRole("dialog", {
+        name: "Edit variable",
+      });
+
+      expect(
+        within(dialog).getByText(
+          /Leave it empty to use the default, slack\.com\/api\./,
+        ),
+      ).toBeInTheDocument();
+    });
+
     it("goes back to the default when the value of a variable with a default is cleared", async () => {
       setup({ page: "variables", variables: [SLACK_API_URL] });
 

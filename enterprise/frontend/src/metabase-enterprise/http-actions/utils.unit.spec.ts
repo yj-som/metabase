@@ -3,6 +3,7 @@ import {
   getPlaceholderSuggestions,
   getUrlTemplateHost,
   getUrlWithoutScheme,
+  getVariableDefaultLabel,
   scanPlaceholders,
 } from "./utils";
 
@@ -28,6 +29,20 @@ describe("getUrlWithoutScheme", () => {
     ["{{variables.crm_url}}/deals", "{{variables.crm_url}}/deals"],
   ])("drops the scheme of %s", (url, withoutScheme) => {
     expect(getUrlWithoutScheme(url)).toBe(withoutScheme);
+  });
+});
+
+describe("getVariableDefaultLabel", () => {
+  it("lists the defaults of a variable without their schemes", () => {
+    expect(
+      getVariableDefaultLabel({
+        defaults: ["https://a.example.com", "http://localhost:4600/b"],
+      }),
+    ).toBe("a.example.com, localhost:4600/b");
+  });
+
+  it("has no label for a variable without defaults", () => {
+    expect(getVariableDefaultLabel({})).toBeUndefined();
   });
 });
 
