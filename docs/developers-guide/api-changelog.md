@@ -103,8 +103,8 @@ summary: Breaking changes to the Metabase API, listed by release.
     superusers only, and an HTTP action depends on each stored secret and env value it names. For a node of one of
     these types, `GET /api/ee/dependencies/graph` and `GET /api/ee/dependencies/graph/dependents` bring the
     dependencies of the HTTP actions up to date first, so they count a write of a secret or env value at once.
-    A `used_by` item of an env value has `default` when the action's template gives one: the value the action falls
-    back to while the env value isn't set.
+    An env value, stored or not, has `defaults` when every action that names it has a default, such as its template's
+    API root: those defaults, each once and sorted, which the actions fall back to while the env value isn't set.
   - The data apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have
     `allowed_actions` for superusers: the entity ids of the HTTP actions the app may call, sorted. The new
     `PUT /api/ee/apps/:slug/allowed-actions` takes `{entity_ids}` and replaces the list, for superusers only, and
