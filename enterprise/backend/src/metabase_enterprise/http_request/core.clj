@@ -67,8 +67,9 @@
   "The names of the secrets and variables that `consumer`, the keyword of a module whose items send HTTP requests,
   uses, each with the items that use it: `{:secrets {name [{:id :name}]} :variables {name [{:id :name :default?}]}}`,
   the `:default` of an item that uses a variable being what it falls back to while the variable isn't set. Each
-  consumer implements it for its own keyword. The API lists from it the names that are used and that no row has, which
-  can't be entities of the dependency graph; the items that use a stored row are its dependents there."
+  consumer implements it for its own keyword. The API reads two things from it: the names that are used and that no row
+  has, which can't be entities of the dependency graph, and the `defaults` of a stored variable, what its users fall
+  back to. The items that use a stored row are its dependents there."
   {:arglists '([consumer])}
   identity)
 
