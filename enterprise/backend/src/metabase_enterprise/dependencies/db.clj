@@ -727,6 +727,14 @@
       (remote-sync/synced-filter-clause model table-alias nil)
       [:= 1 0])))
 
+(mu/defn- http-action-clause
+  "Whether the entity of `entity-type` in the table aliased `table-alias` is an HTTP action, as Honey SQL."
+  [entity-type :- ::deps.dependency-types/dependency-types
+   table-alias :- :keyword]
+  (if (= :action entity-type)
+    [:in (u/qualified-key table-alias :type) actions.schema/http-type-names]
+    [:= 1 0]))
+
 (mr/def ::pending-statuses-opts
   [:merge ::dependencies.schema/job-opts
    [:map {:closed true}
@@ -739,12 +747,13 @@
   with their `stale` counts, nil without a status; `user-mbql-only?` narrows cards to MBQL ones that Metabase did not create itself, and `dependency-version`
   to the entities whose dependencies are current. `reported-only?` narrows them to the ones that are neither archived
   nor internal content, `depended-on-only?` to the ones that an entity the analysis checks depends on, directly
-  or through what it expands inline, and `synced-only?` to the ones remote sync syncs."
+  or through what it expands inline, `synced-only?` to the ones remote sync syncs, and `http-actions-only?` to HTTP
+  actions."
   [entity-type     :- ::deps.dependency-types/dependency-types
    status-model    :- StatusModel
    batch-size      :- ms/PositiveInt
    current-version :- ms/PositiveInt
-   {:keys [user-mbql-only? dependency-version reported-only? depended-on-only? synced-only?]}
+   {:keys [user-mbql-only? dependency-version reported-only? depended-on-only? synced-only? http-actions-only?]}
    :- ::pending-statuses-opts]
   (let [table-name (t2/table-name (dependencies/entity-model entity-type))
         id-field   (u/qualified-key table-name :id)
@@ -765,7 +774,8 @@
                                                    entity-type id-field dependency-version))
                          reported-only?     (conj (reported-clause entity-type table-name))
                          depended-on-only?  (conj (depended-on-clause entity-type id-field))
-                         synced-only?       (conj (synced-clause entity-type table-name)))
+                         synced-only?       (conj (synced-clause entity-type table-name))
+                         http-actions-only? (conj (http-action-clause entity-type table-name)))
             :order-by  [[[:case outdated [:inline 1] :else [:inline 0]]]]
             :limit     batch-size}))))
 

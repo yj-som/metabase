@@ -13,7 +13,9 @@
    [metabase.permissions.core :as perms]
    [metabase.permissions.test-util :as perms.test-util]
    [metabase.remote-sync.core :as remote-sync]
+   [metabase.task.core :as task]
    [metabase.test :as mt]
+   [metabase.test.util :as tu]
    [metabase.util :as u]
    [metabase.util.json :as json]
    [toucan2.core :as t2]))
@@ -472,6 +474,55 @@
           (mt/user-http-request :rasta :get 403 "ee/dependencies/graph/dependents"
                                 :id token-id :type "http-action-secret")
           (is (= #{} (unreferenced :rasta))))))))
+
+(deftest users-of-a-written-secret-or-env-value-test
+  (testing "GET /graph/dependents and /graph of a secret or env value compute what a write left pending of the HTTP
+           actions first, on a node whose scheduler runs too, so they read its users right after the write"
+    (mt/with-premium-features #{:data-apps :dependencies}
+      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv :model/Dependency :model/DependencyStatus]
+        (tu/do-with-unstarted-temp-scheduler!
+         (fn []
+           (mt/with-dynamic-fn-redefs [task/scheduler-disabled? (constantly false)]
+             (let [{action-id :id} (create! (request-discount))
+                   create!         (fn [kind body]
+                                     (:id (mt/user-http-request :crowberto :post 200 (str "ee/http-request/" kind) body)))
+                   rename!         (fn [id new-name]
+                                     (mt/user-http-request :crowberto :put 200 (str "ee/http-request/secret/" id)
+                                                           {:name new-name}))
+                   users           (fn [type id]
+                                     (into #{}
+                                           (map (juxt :type :id))
+                                           (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph/dependents"
+                                                                 :id id :type type)))
+                   counts          (fn [type id]
+                                     (-> (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph"
+                                                               :id id :type type)
+                                         :nodes first :dependents_count))
+                   token-id        (create! "secret" {:name          "crm_api_token"
+                                                      :value         "token-123"
+                                                      :allowed_hosts ["https://crm.example.com"]})]
+               (testing "a secret created after the action that names it"
+                 (testing "is read as stored in read-only mode"
+                   (mt/with-temporary-setting-values [read-only-mode true]
+                     (is (= #{} (users "http-action-secret" token-id)))))
+                 (mt/with-temp [:model/Card {card-id :id} {}]
+                   (is (= {:action 1} (counts "http-action-secret" token-id)))
+                   (is (= #{["action" action-id]} (users "http-action-secret" token-id)))
+                   (testing "which leaves the other pending entities to the job"
+                     (is (deps.test/dependency-pending? :card card-id)))))
+               (dependency-edges! action-id)
+               (testing "a secret renamed away from the name an action uses"
+                 (rename! token-id "other_token")
+                 (is (= #{} (users "http-action-secret" token-id))))
+               (dependency-edges! action-id)
+               (testing "and renamed back"
+                 (rename! token-id "crm_api_token")
+                 (is (= {:action 1} (counts "http-action-secret" token-id)))
+                 (is (= #{["action" action-id]} (users "http-action-secret" token-id))))
+               (testing "an env value created after the action that names it"
+                 (let [url-id (create! "env" {:name "crm_base_url" :value "https://crm.example.com"})]
+                   (is (= {:action 1} (counts "http-action-env" url-id)))
+                   (is (= #{["action" action-id]} (users "http-action-env" url-id)))))))))))))
 
 (deftest archived-actions-are-not-dependents-test
   (mt/with-premium-features #{:data-apps :dependencies}
