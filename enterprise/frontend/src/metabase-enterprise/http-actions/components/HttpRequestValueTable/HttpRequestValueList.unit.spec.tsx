@@ -103,9 +103,7 @@ function setup({
   setupHttpRequestItemsEndpoints("variable", variables);
   setupListGraphNodeDependentsEndpoint(dependents, {
     id: ["1"],
-    type: [
-      page === "secrets" ? "http-action-secret" : "http-action-variable",
-    ],
+    type: [page === "secrets" ? "http-action-secret" : "http-action-variable"],
     "dependent-types": ["action"],
   });
   const state = createMockState({
