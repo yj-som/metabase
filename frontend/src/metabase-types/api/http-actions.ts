@@ -243,31 +243,23 @@ export type HttpRequestUsage = {
   name: string;
 };
 
-export type HttpRequestEnvUsage = HttpRequestUsage & {
-  /** What the item falls back to while the env value isn't set, such as its template's API root. */
-  default?: string;
-};
-
 /** A secret or env value: a stored one, or a name that actions use and that isn't set. */
-type HttpRequestItem<TStoredFields, TUsage> =
+type HttpRequestItem<TStoredFields> =
   | (TStoredFields & {
       id: number;
       name: string;
       set: true;
-      used_by: TUsage[];
+      used_by: HttpRequestUsage[];
       creator?: UserInfo | null;
       creator_id?: UserId | null;
       created_at: string;
       updated_at: string;
     })
-  | { name: string; set: false; used_by: TUsage[] };
+  | { name: string; set: false; used_by: HttpRequestUsage[] };
 
 export type HttpRequestSecretId = number;
 
-export type HttpRequestSecret = HttpRequestItem<
-  { allowed_hosts: string[] },
-  HttpRequestUsage
->;
+export type HttpRequestSecret = HttpRequestItem<{ allowed_hosts: string[] }>;
 
 export type StoredHttpRequestSecret = Extract<HttpRequestSecret, { set: true }>;
 
@@ -284,10 +276,13 @@ export type UpdateHttpRequestSecretRequest = {
 
 export type HttpRequestEnvId = number;
 
-export type HttpRequestEnv = HttpRequestItem<
-  { value: string },
-  HttpRequestEnvUsage
->;
+export type HttpRequestEnv = HttpRequestItem<{ value: string }> & {
+  /**
+   * What the actions that use the name fall back to while it isn't set, such as their templates' API roots, each once.
+   * Only a name that every one of them has a default for has them, since an action without one fails instead.
+   */
+  defaults?: string[];
+};
 
 export type StoredHttpRequestEnv = Extract<HttpRequestEnv, { set: true }>;
 

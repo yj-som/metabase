@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { t } from "ttag";
-import _ from "underscore";
 
 import { Ellipsified, Text, type TreeTableColumnDef } from "metabase/ui";
 import {
@@ -39,21 +38,14 @@ export function HttpRequestEnvListPage() {
   );
 }
 
-/**
- * The defaults that apply to each variable while it isn't set, as a label by name: only for one that every action using
- * it has a default for, such as its template's API root, since an action without one fails instead.
- */
+/** The defaults that apply to each variable while it isn't set, as a label by name, for the ones that have them. */
 function getEnvDefaultLabels(envs: HttpRequestEnv[]): Map<string, string> {
   return new Map(
-    envs.flatMap((env): [string, string][] => {
-      const defaults = env.used_by.flatMap((usage) =>
-        usage.default !== undefined ? [usage.default] : [],
-      );
-      const hasDefaultForEveryAction =
-        defaults.length > 0 && defaults.length === env.used_by.length;
-      const label = _.uniq(defaults).map(getUrlWithoutScheme).join(", ");
-      return hasDefaultForEveryAction ? [[env.name, label]] : [];
-    }),
+    envs.flatMap(({ name, defaults }): [string, string][] =>
+      defaults === undefined
+        ? []
+        : [[name, defaults.map(getUrlWithoutScheme).join(", ")]],
+    ),
   );
 }
 

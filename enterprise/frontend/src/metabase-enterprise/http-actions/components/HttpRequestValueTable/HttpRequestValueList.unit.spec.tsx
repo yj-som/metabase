@@ -263,6 +263,35 @@ describe("HttpRequestValueList", () => {
     });
   });
 
+  describe("variables", () => {
+    it("shows what a variable that isn't set falls back to, when every action that uses it has a default", async () => {
+      setup({
+        page: "variables",
+        envs: [
+          CRM_BASE_URL,
+          {
+            ...ERP_URL,
+            defaults: ["https://erp.acme.com", "https://erp-eu.acme.com"],
+          },
+          {
+            name: "billing_url",
+            set: false,
+            used_by: [{ id: 6, name: "bill" }],
+          },
+        ],
+      });
+
+      expect(
+        within(await findRow("erp_url")).getByText(
+          "Default: erp.acme.com, erp-eu.acme.com",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(await findRow("billing_url")).getByText("Not set"),
+      ).toBeInTheDocument();
+    });
+  });
+
   describe("secrets", () => {
     it("asks for the value again when the allowed origins change", async () => {
       setup();
