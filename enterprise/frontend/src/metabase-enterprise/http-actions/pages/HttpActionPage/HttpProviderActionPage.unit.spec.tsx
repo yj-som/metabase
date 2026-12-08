@@ -26,6 +26,7 @@ import {
 import {
   type SetupHttpActionPageOpts,
   clickButton,
+  createAndGetBody,
   getResolveCount,
   pickOption,
   refusal,
@@ -243,8 +244,9 @@ describe("HttpProviderActionPage", () => {
       await screen.findByRole("button", { name: "Save" });
       await userEvent.type(screen.getByPlaceholderText("Name"), "fileTicket");
 
-      expect(await saveAndGetBody("http-action-post")).toEqual({
+      expect(await createAndGetBody()).toEqual({
         name: "fileTicket",
+        collection_id: null,
         type: "http_action_provider",
         http_action_provider: { template: "tracker/create_ticket" },
       });
@@ -266,8 +268,9 @@ describe("HttpProviderActionPage", () => {
         "C0123456789",
       );
 
-      expect(await saveAndGetBody("http-action-post")).toEqual({
+      expect(await createAndGetBody()).toEqual({
         name: "postUpdate",
+        collection_id: null,
         type: "http_action_provider",
         http_action_provider: {
           template: "slack/post_message",

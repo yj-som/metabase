@@ -42,7 +42,7 @@ import {
   useCreateHttpActionMutation,
   useUpdateHttpActionMutation,
 } from "metabase-enterprise/api";
-import type { DataApp, HttpAction } from "metabase-types/api";
+import type { CollectionId, DataApp, HttpAction } from "metabase-types/api";
 
 import {
   type HttpActionArchiveChange,
@@ -63,6 +63,7 @@ import {
   HTTP_ACTION_NAME_MAX_LENGTH,
 } from "../../utils";
 
+import { SaveHttpActionModal } from "./SaveHttpActionModal";
 import {
   type HttpActionPageTab,
   getHttpActionPageTab,
@@ -120,6 +121,7 @@ export function HttpActionPageFrame<
   const isLeavingRef = useRef(false);
   const [archiveChange, setArchiveChange] = useState<HttpActionArchiveChange>();
   const [isMoving, setIsMoving] = useState(false);
+  const [isPickingFolder, setIsPickingFolder] = useState(false);
   const { path, isLoadingPath } = useCollectionPath({
     collectionId: action?.collection_id ?? null,
     namespace: "data-actions",
@@ -163,36 +165,58 @@ export function HttpActionPageFrame<
     );
   }
 
-  const handleSave = async () => {
+  const handleSaveError = (error: unknown) => {
+    const saveErrors = getSaveErrors(error);
+    onSaveRefused(values, saveErrors);
+    sendErrorToast(
+      Object.keys(saveErrors).length > 0
+        ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
+        : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
+    );
+  };
+
+  const handleCreate = async (collectionId: CollectionId | null) => {
     if (draft === undefined) {
       return;
     }
     try {
-      if (action === undefined) {
-        const savedAction = await createHttpAction({
-          name: values.name,
-          ...draft,
-        }).unwrap();
-        sendSuccessToast(t`HTTP action created`);
-        leave(getHttpActionPageTabUrl(savedAction.id, tab));
-      } else {
-        const { type: _type, ...definition } = draft;
-        const savedAction = await updateHttpAction({
-          id: action.id,
-          name: values.name,
-          ...definition,
-        }).unwrap();
-        onSaved(values, savedAction);
-        sendSuccessToast(t`HTTP action updated`);
-      }
+      const savedAction = await createHttpAction({
+        name: values.name,
+        collection_id: collectionId,
+        ...draft,
+      }).unwrap();
+      sendSuccessToast(t`HTTP action created`);
+      leave(getHttpActionPageTabUrl(savedAction.id, tab));
     } catch (error) {
-      const saveErrors = getSaveErrors(error);
-      onSaveRefused(values, saveErrors);
-      sendErrorToast(
-        Object.keys(saveErrors).length > 0
-          ? t`The HTTP action wasn't saved. Fix what's marked and save again.`
-          : t`Failed to save the HTTP action: ${getErrorMessage(error)}`,
-      );
+      // the page marks what the server refused, which the dialog would cover
+      setIsPickingFolder(false);
+      handleSaveError(error);
+    }
+  };
+
+  const handleUpdate = async () => {
+    if (draft === undefined || action === undefined) {
+      return;
+    }
+    try {
+      const { type: _type, ...definition } = draft;
+      const savedAction = await updateHttpAction({
+        id: action.id,
+        name: values.name,
+        ...definition,
+      }).unwrap();
+      onSaved(values, savedAction);
+      sendSuccessToast(t`HTTP action updated`);
+    } catch (error) {
+      handleSaveError(error);
+    }
+  };
+
+  const handleSave = () => {
+    if (action === undefined) {
+      setIsPickingFolder(true);
+    } else {
+      handleUpdate();
     }
   };
 
@@ -358,6 +382,12 @@ export function HttpActionPageFrame<
               .exhaustive()
           }
           onClose={() => setArchiveChange(undefined)}
+        />
+      )}
+      {action === undefined && isPickingFolder && (
+        <SaveHttpActionModal
+          onSave={handleCreate}
+          onClose={() => setIsPickingFolder(false)}
         />
       )}
       {action !== undefined && isMoving && (

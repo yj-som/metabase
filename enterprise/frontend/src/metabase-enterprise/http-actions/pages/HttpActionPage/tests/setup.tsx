@@ -107,14 +107,41 @@ export function setupHttpActionPage({
   return { router, store };
 }
 
-/** Clicks Save, and returns the body of the next request that the route named `routeName` answers. */
-export async function saveAndGetBody(routeName: string): Promise<unknown> {
+/**
+ * Clicks Save in `container`, and returns the body of the next request that the route named `routeName` answers.
+ */
+export async function saveAndGetBody(
+  routeName: string,
+  container: HTMLElement = document.body,
+): Promise<unknown> {
   const count = fetchMock.callHistory.calls(routeName).length;
-  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  await userEvent.click(
+    within(container).getByRole("button", { name: "Save" }),
+  );
   await waitFor(() =>
     expect(fetchMock.callHistory.calls(routeName)).toHaveLength(count + 1),
   );
   return getRouteRequestBodies(routeName)[count];
+}
+
+/**
+ * Saves a new action: clicks Save, picks a folder with `pickFolder` when given, saves the dialog, and returns the
+ * body of the create request.
+ */
+export async function createAndGetBody(
+  pickFolder?: () => Promise<void>,
+): Promise<unknown> {
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  const dialog = await screen.findByRole("dialog", {
+    name: "Save your action",
+  });
+  if (pickFolder !== undefined) {
+    await userEvent.click(
+      within(dialog).getByTestId("collection-picker-button"),
+    );
+    await pickFolder();
+  }
+  return saveAndGetBody("http-action-post", dialog);
 }
 
 /** Picks `option` in the select labeled `label` in `container`; the options open outside it. */

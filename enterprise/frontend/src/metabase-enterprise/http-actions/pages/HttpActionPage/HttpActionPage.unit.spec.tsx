@@ -38,6 +38,7 @@ import {
 import {
   type SetupHttpActionPageOpts,
   clickButton,
+  createAndGetBody,
   getResolveCount,
   pickOption,
   refusal,
@@ -50,6 +51,7 @@ import {
 jest.mock("metabase/common/components/Pickers/CollectionPicker", () => ({
   CollectionPickerModal: ({ onChange }: CollectionPickerModalProps) => (
     <button
+      type="button"
       onClick={() =>
         onChange({
           id: 12,
@@ -540,8 +542,9 @@ describe("HttpActionPage", () => {
         "https://crm.acme.com",
       );
 
-      expect(await saveAndGetBody("http-action-post")).toEqual({
+      expect(await createAndGetBody()).toEqual({
         name: "lookupDeal",
+        collection_id: null,
         type: "http_action",
         http_action: {
           request: {
@@ -553,6 +556,58 @@ describe("HttpActionPage", () => {
       await waitFor(() =>
         expect(router?.location.pathname).toBe("/data-studio/actions/7"),
       );
+    });
+
+    it("creates an action in the folder picked for it", async () => {
+      setup({ initialRoute: "/data-studio/actions/new/http" });
+      setupCreateHttpActionEndpoint(
+        createMockHttpRequestAction({ id: 7, collection_id: 12 }),
+      );
+
+      await userEvent.type(
+        await screen.findByPlaceholderText("Name"),
+        "lookupDeal",
+      );
+      await userEvent.type(
+        screen.getByLabelText("URL"),
+        "https://crm.acme.com",
+      );
+
+      expect(
+        await createAndGetBody(async () => {
+          await userEvent.click(
+            await screen.findByRole("button", {
+              name: "Pick the Discounts folder",
+            }),
+          );
+        }),
+      ).toMatchObject({ name: "lookupDeal", collection_id: 12 });
+    });
+
+    it("keeps a new action unsaved, with its draft, when the folder dialog is closed", async () => {
+      setup({ initialRoute: "/data-studio/actions/new/http" });
+      setupCreateHttpActionEndpoint(createMockHttpRequestAction({ id: 7 }));
+
+      await userEvent.type(
+        await screen.findByPlaceholderText("Name"),
+        "lookupDeal",
+      );
+      await userEvent.type(
+        screen.getByLabelText("URL"),
+        "https://crm.acme.com",
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Save" }));
+      await userEvent.click(
+        within(
+          await screen.findByRole("dialog", { name: "Save your action" }),
+        ).getByRole("button", { name: "Back" }),
+      );
+
+      await waitFor(() =>
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+      );
+      expect(screen.getByLabelText("URL")).toHaveValue("https://crm.acme.com");
+      expect(fetchMock.callHistory.calls("http-action-post")).toHaveLength(0);
     });
 
     it("keeps unsaved changes across tabs and asks before leaving them", async () => {
