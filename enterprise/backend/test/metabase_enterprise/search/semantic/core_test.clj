@@ -225,7 +225,9 @@
                                                                     :metabase-search/semantic-results-before-fallback
                                                                     + cnt))
                                                            nil)]
-            (with-search-engine-mocks! [semantic-result] fallback-results
+            (with-search-engine-mocks! [semantic-result] (fn [ctx]
+                                                           (is (= :search.engine/semantic (:telemetry-engine ctx)))
+                                                           fallback-results)
               (fn []
                 (let [results (semantic.core/results search-ctx)]
                   (testing "semantic result comes first"
@@ -357,7 +359,9 @@
                       search.engine/results       (fn [ctx]
                                                     (case (:search-engine ctx)
                                                       :search.engine/semantic (semantic.core/results ctx)
-                                                      fallback-results))
+                                                      (do
+                                                        (is (= :search.engine/semantic (:telemetry-engine ctx)))
+                                                        fallback-results)))
                       analytics/inc!              (fn [metric & _args]
                                                     (swap! metrics update metric (fnil inc 0)))]
           (let [results (semantic.core/results search-ctx)]
