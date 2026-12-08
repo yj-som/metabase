@@ -58,8 +58,13 @@ summary: Breaking changes to the Metabase API, listed by release.
     secrets and env values that HTTP actions name: `GET` lists them, `GET /:id` reads one, `POST` creates one,
     `PUT /:id` changes one and `DELETE /:id` deletes one. A secret's `value` is never returned. Its `allowed_hosts`, origins
     such as `https://api.example.com`, are where it may be sent, and a `PUT` that changes them needs the `value`
-    again. Each item has `set: true` and `used_by`, the actions that name it, and a list ends with
-    `{name, set: false, used_by}` for each name that actions use and no item has.
+    again. Each item has `set: true`, and a list ends with `{name, set: false, used_by}` for each name that actions
+    use and no item has, `used_by` being those actions. The actions that use a stored item are its dependents in the
+    dependency graph: the `/api/ee/dependencies` endpoints take and return the entity types `http-action-secret` and
+    `http-action-env`, for superusers only, and an HTTP action depends on each stored secret and env value it names.
+    For a node of one of these types, `GET /api/ee/dependencies/graph` and
+    `GET /api/ee/dependencies/graph/dependents` bring the dependencies of the HTTP actions up to date first, so they
+    count a write of a secret or env value at once.
 
 ## Metabase 0.66.0
 
