@@ -178,7 +178,7 @@
                                               (assoc github :secrets {:github_token "github_token_2"})))
             unknown (:id (first (serialization/load
                                  :model/Action
-                                 [(-> (fixture)
+                                 [(-> (request-discount-entity "file_bug_report.yaml")
                                       (assoc :entity_id "unknownTemplateEdges1" :name (str "a" (mt/random-name)))
                                       (assoc-in [:http_action_provider :template] "github/no_such_template")
                                       (assoc-in [:http_action_provider :secrets] {:github_token "github_token_2"}))])))
