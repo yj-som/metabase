@@ -71,7 +71,6 @@ export function getHttpRequestValueCopy(kind: HttpRequestValueKind) {
     .with("secret", () => ({
       testId: "http-action-secrets-page",
       pageTitle: t`Secrets`,
-      newLabel: t`New secret`,
       emptyMessage: t`No secrets yet`,
       notFoundMessage: t`No secrets found`,
       createTitle: t`Create secret`,
@@ -85,7 +84,6 @@ export function getHttpRequestValueCopy(kind: HttpRequestValueKind) {
     .with("variable", () => ({
       testId: "http-action-variables-page",
       pageTitle: t`Variables`,
-      newLabel: t`New variable`,
       emptyMessage: t`No variables yet`,
       notFoundMessage: t`No variables found`,
       createTitle: t`Create variable`,

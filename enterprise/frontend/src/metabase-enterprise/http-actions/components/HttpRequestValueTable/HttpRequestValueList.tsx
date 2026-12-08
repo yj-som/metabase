@@ -69,7 +69,7 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
             to={getHttpRequestValueUrls(kind).create()}
             leftSection={<Icon name="add" />}
           >
-            {copy.newLabel}
+            {t`New`}
           </Button>
         }
         getRowUrl={(row) => getRowUrl(kind, row)}

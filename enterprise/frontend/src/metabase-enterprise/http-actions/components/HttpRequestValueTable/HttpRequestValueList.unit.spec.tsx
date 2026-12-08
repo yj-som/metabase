@@ -138,9 +138,7 @@ async function openRowMenuItem(name: string, item: RegExp) {
 
 /** Opens a new secret with a name and an origin, and no value. */
 async function openNewSecret() {
-  await userEvent.click(
-    await screen.findByRole("button", { name: /New secret/ }),
-  );
+  await userEvent.click(await screen.findByRole("button", { name: /New/ }));
   const dialog = await screen.findByRole("dialog", { name: "Create secret" });
   await userEvent.type(within(dialog).getByLabelText("Name"), "erp_token");
   await userEvent.type(
@@ -489,7 +487,7 @@ describe("HttpRequestValueList", () => {
       setup({ isRemoteSyncReadOnly: true });
 
       const row = await findRow("crm_api_token");
-      expect(screen.getByRole("button", { name: /New secret/ })).toBeEnabled();
+      expect(screen.getByRole("button", { name: /New/ })).toBeEnabled();
       expect(
         within(row).getByRole("button", { name: "crm_api_token options" }),
       ).toBeEnabled();
