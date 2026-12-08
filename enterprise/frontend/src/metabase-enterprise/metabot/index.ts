@@ -8,11 +8,9 @@ import {
 import { TroubleshootingChat } from "./components/TroubleshootingChat";
 
 export function initializePlugin() {
-  // Without this token feature, the backend refuses each turn of the `doctor`
-  // profile.
-  if (hasPremiumFeature("metabot-doctor")) {
-    PLUGIN_METABOT_DOCTOR.TroubleshootingChat = TroubleshootingChat;
-  }
+  // Demo build only: show the troubleshooting chat without the `metabot-doctor`
+  // token feature.
+  PLUGIN_METABOT_DOCTOR.TroubleshootingChat = TroubleshootingChat;
 
   if (
     hasPremiumFeature("offer-metabase-ai-managed") ||
