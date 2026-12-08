@@ -1,4 +1,7 @@
-import { PLUGIN_CONTENT_VERIFICATION, type MetricFilterSettings } from "metabase/plugins";
+import {
+  type MetricFilterSettings,
+  PLUGIN_CONTENT_VERIFICATION,
+} from "metabase/plugins";
 import type { State } from "metabase/redux/store";
 import { getSetting } from "metabase/settings";
 

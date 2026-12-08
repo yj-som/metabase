@@ -15,13 +15,13 @@ import { DropdownSidebarFilter } from "metabase/search/components/DropdownSideba
 import { ToggleSidebarFilter } from "metabase/search/components/ToggleSidebarFilter";
 import { CreatedAtFilter } from "metabase/search/components/filters/CreatedAtFilter";
 import { CreatedByFilter } from "metabase/search/components/filters/CreatedByFilter";
+import { CuratedFilter } from "metabase/search/components/filters/CuratedFilter";
 import { LastEditedAtFilter } from "metabase/search/components/filters/LastEditedAtFilter";
 import { LastEditedByFilter } from "metabase/search/components/filters/LastEditedByFilter";
 import { NativeQueryFilter } from "metabase/search/components/filters/NativeQueryFilter";
 import { PersonalCollectionsFilter } from "metabase/search/components/filters/PersonalCollectionsFilter";
 import { SearchTrashedItemsFilter } from "metabase/search/components/filters/SearchTrashedItemsFilter";
 import { TypeFilter } from "metabase/search/components/filters/TypeFilter";
-import { CuratedFilter } from "metabase/search/components/filters/CuratedFilter";
 import { Stack } from "metabase/ui";
 
 type SearchSidebarProps = {
