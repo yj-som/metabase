@@ -238,7 +238,7 @@ describe("scenarios > data studio > HTTP actions", () => {
       .blur();
 
     cy.log("send the bot token, and the request, to the test backend");
-    cy.findByRole("region", { name: "Secret bindings" })
+    cy.findByRole("region", { name: "Connection" })
       .findByRole("button", { name: "Create secret" })
       .click();
     H.modal().within(() => {
@@ -250,18 +250,15 @@ describe("scenarios > data studio > HTTP actions", () => {
       cy.findByLabelText("Value").type(H.HTTP_ACTIONS_SLACK_BOT_TOKEN);
       cy.findByRole("button", { name: "Create" }).click();
     });
-    cy.findByRole("region", { name: "Secret bindings" })
+    cy.findByRole("region", { name: "Connection" })
       .should("contain", "Set")
-      .and("not.contain", "Not set");
-    cy.findByRole("region", { name: "Variable bindings" }).within(() => {
-      cy.findByRole("button", { name: "Use another variable" }).click();
-      cy.findByLabelText("Slack API URL").click();
-    });
+      .and("not.contain", "Not set")
+      .findByLabelText("Slack API URL")
+      .click();
     pickOption("slack_echo_url");
-    cy.findByRole("region", { name: "Variable bindings" }).within(() => {
-      cy.findByRole("button", { name: "Done" }).click();
-      cy.findByText("127.0.0.1:4600/echo").should("be.visible");
-    });
+    cy.findByRole("region", { name: "Connection" })
+      .findByText("127.0.0.1:4600/echo")
+      .should("be.visible");
 
     cy.log("narrow the text, which the template lets be longer");
     cy.findByRole("region", { name: "Text" }).within(() => {
