@@ -139,7 +139,7 @@ export type DataStudioHttpActionTab =
   | "parameters"
   | "response"
   | "test"
-  | "used-by";
+  | "dependencies";
 
 function withHttpActionTab(url: string, tab?: DataStudioHttpActionTab) {
   return tab === undefined ? url : `${url}/${tab}`;

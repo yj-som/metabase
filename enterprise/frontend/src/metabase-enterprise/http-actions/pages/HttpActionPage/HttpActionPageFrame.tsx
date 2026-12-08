@@ -23,14 +23,14 @@ import { useCollectionPath } from "metabase/common/data-studio/hooks/use-collect
 import { useMetadataToasts } from "metabase/common/hooks";
 import { getIsCurrentWorktreeReadOnly } from "metabase/common/remote-sync/selectors";
 import { MoveActionModal } from "metabase/data-studio/actions/components/ActionHeader/ActionMoreMenu/MoveActionModal";
-import { EntityList } from "metabase/data-studio/common/components/EntityList";
 import { usePageTitle } from "metabase/hooks/use-page-title";
+import { PLUGIN_DEPENDENCIES } from "metabase/plugins";
 import { useSelector } from "metabase/redux";
 import { type Location, Navigate, useNavigate } from "metabase/router";
 import {
   Alert,
-  Box,
   Button,
+  Card,
   Group,
   Icon,
   Menu,
@@ -56,7 +56,6 @@ import {
   getErrorMessages,
   getSaveErrors,
 } from "../../components/HttpActionForm";
-import { HttpActionUsageItem } from "../../components/HttpActionUsageItem";
 import { ManagedInGitBanner } from "../../components/ManagedInGitBanner";
 import {
   HTTP_ACTION_ICON_NAMES,
@@ -74,8 +73,9 @@ import {
 
 type HttpActionPageFrameProps<V, T> = {
   action: HttpAction | undefined;
+  /** The data apps that list the action, which its archive and delete confirmations name. */
   apps: DataApp[];
-  /** The tabs `children` renders, Definition first; a saved action also gets Used by. */
+  /** The tabs `children` renders, Definition first; a saved action also gets Dependencies, with the feature. */
   tabs: readonly T[];
   /** The URL's `:tab` segment. */
   tabSegment: string | undefined;
@@ -90,11 +90,12 @@ type HttpActionPageFrameProps<V, T> = {
 
 /**
  * The page of an action around the tab `tabSegment` names: the header, banners, save, archive and leave confirmation,
- * and the Used by tab. Another segment redirects to the Definition tab.
+ * and the Dependencies tab, which shows the action in the dependency graph. Another segment redirects to the
+ * Definition tab.
  */
 export function HttpActionPageFrame<
   V extends { name: string },
-  T extends Exclude<HttpActionPageTab, "used-by">,
+  T extends Exclude<HttpActionPageTab, "dependencies">,
 >({
   action,
   apps,
@@ -133,8 +134,10 @@ export function HttpActionPageFrame<
   const canWrite = !isRemoteSyncReadOnly && action?.can_write !== false;
   const readOnly = !canWrite || isArchived;
   const tabs = useMemo(
-    (): (T | "used-by")[] =>
-      actionId === undefined ? [...pageTabs] : [...pageTabs, "used-by"],
+    (): (T | "dependencies")[] =>
+      actionId === undefined || !PLUGIN_DEPENDENCIES.isEnabled
+        ? [...pageTabs]
+        : [...pageTabs, "dependencies"],
     [actionId, pageTabs],
   );
 
@@ -225,10 +228,6 @@ export function HttpActionPageFrame<
       label: getHttpActionPageTabLabel(other),
       to: getHttpActionPageTabUrl(actionId, other, newTemplateRef),
       icon: hasHttpActionPageTabErrors(other, errors) ? "warning" : undefined,
-      count:
-        other === "used-by"
-          ? { status: "loaded", value: apps.length }
-          : undefined,
     }),
   );
   const archiveLabel = getHttpActionChangeLabel("archive");
@@ -343,31 +342,24 @@ export function HttpActionPageFrame<
           </Alert>
         )}
         {banners}
-        <HttpActionFormFields errors={errors} readOnly={readOnly}>
-          {tab === "used-by" ? (
-            <Box data-testid="http-action-used-by">
-              <EntityList
-                items={apps}
-                title={t`Used by`}
-                emptyState={{
-                  icon: "app",
-                  title: t`No data apps list this action`,
-                  message: t`Only the data apps that list the action in their allowed actions can run it.`,
-                }}
-                renderItem={(app) =>
-                  action === undefined ? null : (
-                    <HttpActionUsageItem
-                      app={app}
-                      actionEntityId={action.entity_id}
-                    />
-                  )
-                }
-              />
-            </Box>
-          ) : (
-            children(tab)
-          )}
-        </HttpActionFormFields>
+        {tab === "dependencies" ? (
+          actionId !== undefined && (
+            <PLUGIN_DEPENDENCIES.DependencyGraphPageContext.Provider
+              value={{
+                baseUrl: getHttpActionPageTabUrl(actionId, "dependencies"),
+                defaultEntry: { id: actionId, type: "action" },
+              }}
+            >
+              <Card p={0} withBorder flex={1}>
+                <PLUGIN_DEPENDENCIES.DependencyGraphPage />
+              </Card>
+            </PLUGIN_DEPENDENCIES.DependencyGraphPageContext.Provider>
+          )
+        ) : (
+          <HttpActionFormFields errors={errors} readOnly={readOnly}>
+            {children(tab)}
+          </HttpActionFormFields>
+        )}
       </PageContainer>
       {action !== undefined && archiveChange !== undefined && (
         <HttpActionArchiveModal

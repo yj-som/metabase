@@ -54,13 +54,6 @@ const actionSettingsPage = () =>
     /* webpackChunkName: "data-actions" */ "./pages/ActionSettingsPage"
   ).then(({ ActionSettingsPage }) => ({ Component: ActionSettingsPage }));
 
-const actionDependenciesPage = () =>
-  import(
-    /* webpackChunkName: "data-actions" */ "./pages/ActionDependenciesPage"
-  ).then(({ ActionDependenciesPage }) => ({
-    Component: ActionDependenciesPage,
-  }));
-
 export function getDataStudioActionRoutes(IsAdmin: ComponentType) {
   return (
     <Route path="actions" element={<ActionsSectionLayout />}>
@@ -75,15 +68,17 @@ export function getDataStudioActionRoutes(IsAdmin: ComponentType) {
       <Route path=":actionId/fields" lazy={actionFieldsPage} />
       <Route path=":actionId/fields/:fieldId" lazy={actionFieldsPage} />
       <Route path=":actionId/run" lazy={actionRunPage} />
-      {PLUGIN_DEPENDENCIES.isEnabled && (
-        <Route path=":actionId/dependencies" lazy={actionDependenciesPage}>
-          <Route index element={<PLUGIN_DEPENDENCIES.DependencyGraphPage />} />
-        </Route>
-      )}
       <Route path=":actionId/settings" lazy={actionSettingsPage} />
       {PLUGIN_DATA_TESTING.getActionTestRoutes()}
-      {/* an HTTP action's tabs; the query action pages' static segments outrank it */}
-      <Route path=":actionId/:tab" lazy={actionPage} />
+      {/*
+        an HTTP action's tabs, one route so that its draft survives moving between them, and a query action's
+        Dependencies tab, whose graph is the index route; the query action pages' static segments outrank it
+      */}
+      <Route path=":actionId/:tab" lazy={actionPage}>
+        {PLUGIN_DEPENDENCIES.isEnabled && (
+          <Route index element={<PLUGIN_DEPENDENCIES.DependencyGraphPage />} />
+        )}
+      </Route>
     </Route>
   );
 }

@@ -1144,19 +1144,40 @@ describe("HttpActionPage", () => {
     });
   });
 
-  describe("used by", () => {
-    it("lists the apps that list the action, with links to them", async () => {
-      setup({ apps: [SALES_APP, SUPPORT_APP] });
+  describe("dependencies", () => {
+    it("shows the action in the dependency graph on its Dependencies tab, keeping unsaved changes", async () => {
+      const { router } = setup({ hasDependencies: true });
 
-      await userEvent.click(
-        await screen.findByRole("tab", { name: /Used by/ }),
+      await replaceText(
+        await screen.findByLabelText("URL"),
+        "https://crm.acme.com/deals",
       );
+      await userEvent.click(screen.getByRole("tab", { name: "Dependencies" }));
 
+      expect(router?.location.pathname).toBe(
+        "/data-studio/actions/1/dependencies",
+      );
+      expect(await screen.findByTestId("dependency-graph")).toHaveTextContent(
+        "The graph of action 1 at /data-studio/actions/1/dependencies",
+      );
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("tab", { name: "Definition" }));
+      expect(await screen.findByLabelText("URL")).toHaveValue(
+        "https://crm.acme.com/deals",
+      );
+    });
+
+    it("has no Dependencies tab without the dependencies feature, and opens the Definition tab at its URL", async () => {
+      const { router } = setup({
+        initialRoute: "/data-studio/actions/1/dependencies",
+      });
+
+      expect(await screen.findByLabelText("URL")).toBeInTheDocument();
+      expect(router?.location.pathname).toBe("/data-studio/actions/1");
       expect(
-        ["Sales", "Support"]
-          .flatMap((name) => screen.queryAllByRole("listitem", { name }))
-          .map((link) => link.getAttribute("href")),
-      ).toEqual(["/data-studio/apps/sales"]);
+        screen.queryByRole("tab", { name: "Dependencies" }),
+      ).not.toBeInTheDocument();
     });
   });
 

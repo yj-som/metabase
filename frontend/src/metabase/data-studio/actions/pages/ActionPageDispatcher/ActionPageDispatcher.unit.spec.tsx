@@ -5,7 +5,11 @@ import {
   setupHttpActionsEndpoints,
 } from "__support__/server-mocks";
 import { renderWithProviders, screen } from "__support__/ui";
-import { PLUGIN_DATA_APPS, reinitialize } from "metabase/plugins";
+import {
+  PLUGIN_DATA_APPS,
+  PLUGIN_DEPENDENCIES,
+  reinitialize,
+} from "metabase/plugins";
 import { Route } from "metabase/router";
 import type { WritebackActionId } from "metabase-types/api";
 import {
@@ -17,6 +21,10 @@ import { ActionPageDispatcher } from "./ActionPageDispatcher";
 
 jest.mock("../ActionDefinitionPage", () => ({
   ActionDefinitionPage: () => <div>The query action page</div>,
+}));
+
+jest.mock("../ActionDependenciesPage", () => ({
+  ActionDependenciesPage: () => <div>The query action dependencies page</div>,
 }));
 
 type HttpActionPageProps = {
@@ -92,6 +100,25 @@ describe("ActionPageDispatcher", () => {
 
     expect(
       await screen.findByText("HTTP actions need the Data apps feature."),
+    ).toBeInTheDocument();
+  });
+
+  it("opens a query action's Dependencies tab at /data-studio/actions/:id/dependencies with the dependencies feature", async () => {
+    PLUGIN_DEPENDENCIES.isEnabled = true;
+    setupActionEndpoints(createMockQueryAction({ id: 8 }));
+    setup({ initialRoute: "/data-studio/actions/8/dependencies" });
+
+    expect(
+      await screen.findByText("The query action dependencies page"),
+    ).toBeInTheDocument();
+  });
+
+  it("doesn't open a query action's Dependencies tab without the dependencies feature", async () => {
+    setupActionEndpoints(createMockQueryAction({ id: 8 }));
+    setup({ initialRoute: "/data-studio/actions/8/dependencies" });
+
+    expect(
+      await screen.findByText("The page you asked for couldn't be found."),
     ).toBeInTheDocument();
   });
 

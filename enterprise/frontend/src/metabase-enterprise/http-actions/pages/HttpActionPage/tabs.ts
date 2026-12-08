@@ -80,7 +80,7 @@ const TABS: Record<HttpActionPageTab, TabInfo> = {
     ],
   },
   test: { label: () => t`Test`, errorPrefixes: [] },
-  "used-by": { label: () => t`Used by`, errorPrefixes: [] },
+  dependencies: { label: () => t`Dependencies`, errorPrefixes: [] },
 };
 
 export function getHttpActionPageTabLabel(tab: HttpActionPageTab): string {

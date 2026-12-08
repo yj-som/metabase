@@ -1,5 +1,6 @@
 import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
+import { useContext } from "react";
 
 import {
   countRequests,
@@ -25,7 +26,7 @@ import {
 } from "__support__/ui";
 import { ROOT_COLLECTION } from "metabase/common/collections/constants";
 import { getDataStudioActionRoutes } from "metabase/data-studio/actions/routes";
-import { PLUGIN_DATA_APPS } from "metabase/plugins";
+import { PLUGIN_DATA_APPS, PLUGIN_DEPENDENCIES } from "metabase/plugins";
 import { Outlet, Route } from "metabase/router";
 import type {
   ActionProvider,
@@ -49,9 +50,31 @@ export type SetupHttpActionPageOpts = {
   secrets?: HttpRequestSecret[];
   envs?: HttpRequestEnv[];
   isRemoteSyncReadOnly?: boolean;
+  /** Turns the dependencies plugin on, with the stub of [[setupDependencyGraphStub]] as the graph. */
+  hasDependencies?: boolean;
   /** The Data actions folders the actions are in, besides the root. */
   collections?: Collection[];
 };
+
+function DependencyGraphPageStub() {
+  const { baseUrl, defaultEntry } = useContext(
+    PLUGIN_DEPENDENCIES.DependencyGraphPageContext,
+  );
+  return (
+    <div data-testid="dependency-graph">
+      {`The graph of ${defaultEntry?.type} ${defaultEntry?.id} at ${baseUrl}`}
+    </div>
+  );
+}
+
+/**
+ * Turns the dependencies plugin on, with a stub of the graph page that says where the graph starts and the URL it
+ * navigates under; `reinitialize` turns it off.
+ */
+export function setupDependencyGraphStub() {
+  PLUGIN_DEPENDENCIES.isEnabled = true;
+  PLUGIN_DEPENDENCIES.DependencyGraphPage = DependencyGraphPageStub;
+}
 
 /**
  * Renders the Data actions routes, with the HTTP action pages the data apps plugin adds, for an admin, with every
@@ -66,6 +89,7 @@ export function setupHttpActionPage({
   secrets = [],
   envs = [],
   isRemoteSyncReadOnly = false,
+  hasDependencies = false,
   collections = [],
 }: SetupHttpActionPageOpts) {
   mockGetBoundingClientRect({ width: 1000, height: 1000 });
@@ -91,6 +115,9 @@ export function setupHttpActionPage({
     settings: mockRemoteSyncSettings(isRemoteSyncReadOnly),
   });
 
+  if (hasDependencies) {
+    setupDependencyGraphStub();
+  }
   PLUGIN_DATA_APPS.getDataActionRoutes = getDataActionRoutes;
   PLUGIN_DATA_APPS.HttpActionPage = SavedHttpActionPage;
 

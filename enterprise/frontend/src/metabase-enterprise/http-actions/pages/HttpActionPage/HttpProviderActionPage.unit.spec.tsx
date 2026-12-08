@@ -897,7 +897,7 @@ describe("HttpProviderActionPage", () => {
       );
       expect(
         screen.getAllByRole("tab").map((tab) => tab.getAttribute("aria-label")),
-      ).toEqual(["Definition", "Test", "Used by"]);
+      ).toEqual(["Definition", "Test"]);
       await userEvent.click(screen.getByRole("tab", { name: "Test" }));
       await userEvent.type(
         await screen.findByRole("textbox", { name: "Text" }),
