@@ -118,20 +118,26 @@
   (mdb/streaming-reducible-query (legacy/full-search-query search-ctx)))
 
 (mu/defn scored-search-rows
-  "The scored, filtered rows of the search index for the query, best first.
+  "The scored, filtered rows of the search index for the query, best first, kept to the rows `restriction`, a WHERE
+  clause over `search_index`, admits when given.
   The prepared `scorers` map supplies each score's SQL expression."
   [index-table   :- [:or :keyword :string]
    search-ctx    :- search.config/SearchContext
    search-string :- [:maybe :string]
-   scorers       :- [:map-of (into [:enum] search.config/known-rankers) vector?]]
-  (t2/query (search.scoring/with-scores search-ctx scorers
-              (appdb.query/base-filtered-query index-table search-ctx search-string [:legacy_input]))))
+   scorers       :- [:map-of (into [:enum] search.config/known-rankers) vector?]
+   restriction   :- [:maybe vector?]]
+  (t2/query (cond-> (search.scoring/with-scores search-ctx scorers
+                      (appdb.query/base-filtered-query index-table search-ctx search-string [:legacy_input]))
+              restriction (sql.helpers/where restriction))))
 
 (mu/defn distinct-model-rows
-  "The distinct `:model` rows of the search index `index-table` with at least one visible result for `search-ctx`."
+  "The distinct `:model` rows of the search index `index-table` with at least one visible result for `search-ctx`,
+  among the rows `restriction`, a WHERE clause over `search_index`, admits when given."
   [index-table :- [:or :keyword :string]
-   search-ctx  :- search.config/SearchContext]
-  (t2/query (appdb.query/model-set-query index-table search-ctx)))
+   search-ctx  :- search.config/SearchContext
+   restriction :- [:maybe vector?]]
+  (t2/query (cond-> (appdb.query/model-set-query index-table search-ctx)
+              restriction (sql.helpers/where restriction))))
 
 (mu/defn search-index-probe-row
   "A probe row when the `model`/`id` row of the search index `index-table` survives the first `layer-count`
