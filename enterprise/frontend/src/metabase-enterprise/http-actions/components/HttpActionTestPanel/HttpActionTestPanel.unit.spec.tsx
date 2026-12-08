@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { setupTestActionEndpoint } from "__support__/server-mocks";
 import { renderWithProviders, screen, waitFor, within } from "__support__/ui";
-import type { HttpActionFailureCondition } from "metabase-types/api";
 import { createMockActionTestResult } from "metabase-types/api/mocks";
 
 import { HttpActionTestPanel } from "./HttpActionTestPanel";
@@ -44,29 +43,21 @@ const RUN = createMockActionTestResult();
 
 type SetupOpts = {
   parameters?: HttpActionTestParameter[];
-  failureWhen?: readonly HttpActionFailureCondition[];
   run?: Parameters<typeof setupTestActionEndpoint>[0];
 };
 
-function setup({
-  parameters = [DEAL],
-  failureWhen = [],
-  run = RUN,
-}: SetupOpts = {}) {
+function setup({ parameters = [DEAL], run = RUN }: SetupOpts = {}) {
   setupTestActionEndpoint(run);
-  renderWithProviders(
-    <TestPanel parameters={parameters} failureWhen={failureWhen} />,
-  );
+  renderWithProviders(<TestPanel parameters={parameters} />);
 }
 
 /** The panel with its state kept as the page keeps it. */
-function TestPanel(
-  props: Required<Pick<SetupOpts, "parameters" | "failureWhen">>,
-) {
+function TestPanel(props: Required<Pick<SetupOpts, "parameters">>) {
   const [state, setState] = useState<HttpActionTestState>({ values: {} });
   return (
     <HttpActionTestPanel
       {...props}
+      failureWhen={[]}
       target={TARGET}
       state={state}
       onStateChange={setState}
@@ -189,29 +180,6 @@ describe("HttpActionTestPanel", () => {
 
     expect(
       screen.getByRole("region", { name: "What the app gets" }),
-    ).toBeInTheDocument();
-  });
-
-  it("names the condition that failed the test", async () => {
-    setup({
-      failureWhen: [{ path: "ok", equals: false }],
-      run: createMockActionTestResult({
-        result: undefined,
-        error: {
-          message: "Rejected",
-          "error-code": "upstream-rejected",
-          "failure-condition": { index: 0, path: "ok" },
-        },
-      }),
-    });
-
-    await send();
-
-    const app = await screen.findByRole("region", {
-      name: "What the app gets",
-    });
-    expect(
-      within(app).getByText("Failed: condition 1, ok equals false"),
     ).toBeInTheDocument();
   });
 

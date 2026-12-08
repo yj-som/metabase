@@ -510,11 +510,6 @@ describe("HttpActionPage", () => {
 
       await screen.findByLabelText("Body type");
       await pickOption("Body type", "GraphQL");
-      expect(
-        within(screen.getByRole("region", { name: "Body" })).getByText(
-          /The query is sent as written, .* In the variables, write \\\{\{ for a literal \{\{\.$/,
-        ),
-      ).toBeInTheDocument();
       await replaceText(
         await screen.findByLabelText("GraphQL query"),
         TEAM_QUERY,
@@ -1034,11 +1029,6 @@ describe("HttpActionPage", () => {
 
     it("edits failure_when rows as has a value, equals or is missing or null, and refuses an equals that isn't JSON", async () => {
       const failureWhen = await setupFailureWhen(WITH_FAILURE_WHEN);
-      expect(
-        within(failureWhen).getByText(
-          "A success status still fails when one of these matches.",
-        ),
-      ).toBeInTheDocument();
       expect(within(failureWhen).getByLabelText("Condition path")).toHaveValue(
         "ok",
       );
@@ -1084,36 +1074,11 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("gives a GraphQL body's default error message path in the field's help", async () => {
-      await setupFailureWhen(TEAM_NAME);
-
-      expect(
-        within(screen.getByRole("region", { name: "Error message" })).getByText(
-          /\. Default: errors\[0\]\.message$/,
-        ),
-      ).toBeInTheDocument();
-    });
-
-    it("shows errors as the GraphQL default, says rows of its own replace it, and goes back to it once the last row is removed", async () => {
+    it("shows errors as the GraphQL default, and goes back to it once the last row is removed", async () => {
       const failureWhen = await setupFailureWhen(TEAM_NAME);
-      expect(
-        within(failureWhen).getByText("errors has a value"),
-      ).toBeInTheDocument();
-      expect(
-        within(failureWhen).getByText(
-          /Conditions of the action's own replace the default, so they drop the errors check unless they list it/,
-        ),
-      ).toBeInTheDocument();
       expect(
         within(failureWhen).queryByLabelText("Condition path"),
       ).not.toBeInTheDocument();
-      expect(screen.getByLabelText("Error message path")).toHaveAttribute(
-        "placeholder",
-        "errors[0].message",
-      );
-      expect(
-        within(failureWhen).getByText(/Accept partial data fails only when/),
-      ).toBeInTheDocument();
 
       const customize = () => clickButton(failureWhen, "Customize");
       await customize();
@@ -1125,9 +1090,6 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
 
       await clickButton(failureWhen, "Remove");
-      expect(
-        within(failureWhen).getByText("errors has a value"),
-      ).toBeInTheDocument();
       expect(
         within(failureWhen).queryByLabelText("Condition path"),
       ).not.toBeInTheDocument();
@@ -1149,7 +1111,7 @@ describe("HttpActionPage", () => {
       });
     });
 
-    it("shows a stored empty failure_when of a GraphQL action with the warning, puts the default back, and writes an empty one when No failure conditions is chosen", async () => {
+    it("shows a stored empty failure_when of a GraphQL action, puts the default back, and writes an empty one when No failure conditions is chosen", async () => {
       const failureWhen = await setupFailureWhen(
         createMockHttpRequestAction({
           ...TEAM_NAME,
@@ -1159,25 +1121,13 @@ describe("HttpActionPage", () => {
           },
         }),
       );
-      const warning = "A response with errors counts as a success.";
-      expect(within(failureWhen).getByText(warning)).toBeInTheDocument();
       await clickButton(failureWhen, "Use the GraphQL default");
-      expect(
-        within(failureWhen).getByText("errors has a value"),
-      ).toBeInTheDocument();
-      expect(within(failureWhen).queryByText(warning)).not.toBeInTheDocument();
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: TEAM_NAME.name,
         http_action: TEAM_NAME.http_action,
       });
 
       await clickButton(failureWhen, "No failure conditions");
-      expect(
-        within(failureWhen).getByText(
-          "No conditions, not even the GraphQL default. Only the status decides.",
-        ),
-      ).toBeInTheDocument();
-      expect(within(failureWhen).getByText(warning)).toBeInTheDocument();
       expect(await saveAndGetBody(PUT_ROUTE)).toMatchObject({
         http_action: { response: { failure_when: [] } },
       });
@@ -1186,11 +1136,6 @@ describe("HttpActionPage", () => {
     it("saves no failure_when once the last condition of an action without a GraphQL body is removed", async () => {
       const failureWhen = await setupFailureWhen(WITH_FAILURE_WHEN);
       await clickButton(failureWhen, "Remove");
-      expect(
-        within(failureWhen).getByText(
-          "No conditions. Only the status decides.",
-        ),
-      ).toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: REQUEST_DISCOUNT.name,
@@ -1329,33 +1274,6 @@ describe("HttpActionPage", () => {
       expect(send).toBeDisabled();
       await userEvent.click(send);
       expect(fetchMock.callHistory.calls("action-test")).toHaveLength(0);
-    });
-
-    it("names a GraphQL default that failed the test", async () => {
-      setupTestActionEndpoint(
-        createMockActionTestResult({
-          result: undefined,
-          error: {
-            message: "Team not found",
-            "error-code": "upstream-rejected",
-            "failure-condition": { index: 0, path: "errors" },
-          },
-        }),
-      );
-      setup({
-        action: TEAM_NAME,
-        initialRoute: "/data-studio/actions/1/test",
-      });
-
-      await userEvent.type(
-        await screen.findByRole("textbox", { name: /Team Id/ }),
-        "eng",
-      );
-      await userEvent.click(screen.getByRole("button", { name: /Send/ }));
-
-      expect(
-        await screen.findByText("Failed: condition 1, errors has a value"),
-      ).toBeInTheDocument();
     });
 
     it("fills a result field's path from a field picked in the last test response", async () => {

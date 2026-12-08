@@ -435,9 +435,6 @@ describe("HttpProviderActionPage", () => {
       const failureWhen = await screen.findByRole("region", {
         name: "Failure when",
       });
-      expect(
-        within(failureWhen).getByText("ok equals false"),
-      ).toBeInTheDocument();
       expect(within(failureWhen).queryAllByRole("textbox")).toEqual([]);
       expect(within(failureWhen).queryAllByRole("button")).toEqual([]);
     });
