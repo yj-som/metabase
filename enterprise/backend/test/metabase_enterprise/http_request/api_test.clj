@@ -60,7 +60,6 @@
         (is (=? {:name          "crm_api_token"
                  :allowed_hosts ["https://api.example.com"]
                  :set           true
-                 :used_by       []
                  :creator       {:id (mt/user->id :crowberto)}}
                 created))
         (is (=? {:id id :name "crm_api_token" :set true} (mt/user-http-request :crowberto :get 200 path))))
@@ -142,7 +141,7 @@
                                                          {:name "crm_base_url" :value "https://crm.example.com"})
           path                     (str "ee/http-request/env/" id)]
       (testing "an env value is readable"
-        (is (=? {:name "crm_base_url" :value "https://crm.example.com" :set true :used_by []
+        (is (=? {:name "crm_base_url" :value "https://crm.example.com" :set true
                  :creator {:id (mt/user->id :crowberto)}}
                 created))
         (is (=? {:value "https://crm.example.com"} (listed :crowberto "ee/http-request/env" "crm_base_url")))
@@ -166,14 +165,18 @@
                   (listed :crowberto "ee/http-request/secret" "crm_api_token")))
            (is (= {:name "crm_base_url" :set false :used_by used-by}
                   (listed :crowberto "ee/http-request/env" "crm_base_url"))))
-         (testing "once set, it is listed once, with the items that use it"
-           (let [{:keys [id]} (mt/user-http-request :crowberto :post 200 "ee/http-request/secret" secret-body)]
-             (mt/user-http-request :crowberto :post 200 "ee/http-request/env" {:name "crm_base_url" :value "https://crm.example.com"})
-             (is (=? {:id id :set true :used_by used-by} (listed :crowberto "ee/http-request/secret" "crm_api_token")))
-             (is (=? {:set true :used_by used-by} (listed :crowberto "ee/http-request/env" "crm_base_url")))
-             (is (= 1 (count (filter (comp #{"crm_api_token"} :name)
-                                     (mt/user-http-request :crowberto :get 200 "ee/http-request/secret")))))
-             (is (=? {:used_by used-by} (mt/user-http-request :crowberto :get 200 (str "ee/http-request/secret/" id)))))))))))
+         (testing "once set, it is listed once, without the items that use it, which the dependency graph holds"
+           (let [{secret-id :id} (mt/user-http-request :crowberto :post 200 "ee/http-request/secret" secret-body)
+                 {env-id :id}    (mt/user-http-request :crowberto :post 200 "ee/http-request/env"
+                                                       {:name "crm_base_url" :value "https://crm.example.com"})]
+             (doseq [[path id row-name] [["ee/http-request/secret" secret-id "crm_api_token"]
+                                         ["ee/http-request/env" env-id "crm_base_url"]]]
+               (testing path
+                 (let [row (listed :crowberto path row-name)]
+                   (is (=? {:id id :set true} row))
+                   (is (not (contains? row :used_by))))
+                 (is (= 1 (count (filter (comp #{row-name} :name) (mt/user-http-request :crowberto :get 200 path)))))
+                 (is (not (contains? (mt/user-http-request :crowberto :get 200 (str path "/" id)) :used_by))))))))))))
 
 (defn- routes
   "Each route of the secret and env endpoints, as `[method path body]`, for the stored secret and env value."

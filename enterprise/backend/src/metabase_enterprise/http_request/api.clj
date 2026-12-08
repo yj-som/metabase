@@ -22,12 +22,11 @@
                 [:id   ms/PositiveInt]
                 [:name :string]]])
 
-(mr/def ::usage
-  "What a response adds to the columns of a stored secret or env value: that it is set, the items that use its name, and
-  its creator."
+(mr/def ::stored
+  "What a response adds to the columns of a stored secret or env value: that it is set, and its creator. The items that
+  use it are its dependents in the dependency graph."
   [:map {:closed true}
    [:set     [:= true]]
-   [:used_by ::used-by]
    [:creator {:optional true} [:maybe :metabase.users.schema/user]]])
 
 (mr/def ::not-set
@@ -39,25 +38,23 @@
 
 (mr/def ::secret
   "A secret as the API returns it, without its value."
-  [:merge ::http-request.schema/secret ::usage])
+  [:merge ::http-request.schema/secret ::stored])
 
 (mr/def ::env
   "An env value as the API returns it."
-  [:merge ::http-request.schema/env ::usage])
+  [:merge ::http-request.schema/env ::stored])
 
-(defn- with-usage
-  "`rows`, stored secrets or env values, as the API returns them: with their creator, set, and with the items of
-  `name->used-by` that use their names."
-  [name->used-by rows]
-  (mapv #(assoc % :set true :used_by (get name->used-by (:name %) []))
-        (http-request.db/hydrate-creators rows)))
+(defn- presented
+  "`rows`, stored secrets or env values, as the API returns them: with their creator, and set."
+  [rows]
+  (mapv #(assoc % :set true) (http-request.db/hydrate-creators rows)))
 
 (defn- listed
   "`rows`, stored secrets or env values, as the API lists them, followed by a not-set row for each name of
   `name->used-by` that none of them has."
   [rows name->used-by]
   (let [stored (into #{} (map :name) rows)]
-    (into (with-usage name->used-by rows)
+    (into (presented rows)
           (for [[used-name used-by] (sort-by key name->used-by)
                 :when               (not (contains? stored used-name))]
             {:name used-name :set false :used_by used-by}))))
@@ -84,9 +81,9 @@
   (listed (http-request.db/stored-rows model) (usages (http-request/all-usages))))
 
 (defn- present
-  "The stored row of `kind` with `id` as the API returns it, with the items that use its name; a 404 for no row."
-  [{:keys [model usages]} id]
-  (first (with-usage (usages (http-request/all-usages)) [(api/check-404 (http-request.db/stored-row model id))])))
+  "The stored row of `kind` with `id` as the API returns it; a 404 for no row."
+  [{:keys [model]} id]
+  (first (presented [(api/check-404 (http-request.db/stored-row model id))])))
 
 (defn- create-row!
   "Create a row of `kind` from `body`, as the current user's, and return it as the API does."

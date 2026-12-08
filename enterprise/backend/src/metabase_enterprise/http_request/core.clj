@@ -59,7 +59,8 @@
 (defmulti usages
   "The names of the secrets and env values that `consumer`, the keyword of a module whose items send HTTP requests,
   uses, each with the items that use it: `{:secrets {name [{:id :name}]} :env {name [{:id :name}]}}`. Each consumer
-  implements it for its own keyword; nothing stores the references, so a name may be used and not set."
+  implements it for its own keyword. The API lists from it the names that are used and that no row has, which can't
+  be entities of the dependency graph; the items that use a stored row are its dependents there."
   {:arglists '([consumer])}
   identity)
 
