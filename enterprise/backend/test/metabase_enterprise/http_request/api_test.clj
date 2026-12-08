@@ -179,6 +179,37 @@
                  (is (= 1 (count (filter (comp #{row-name} :name) (mt/user-http-request :crowberto :get 200 path)))))
                  (is (not (contains? (mt/user-http-request :crowberto :get 200 (str path "/" id)) :used_by))))))))))))
 
+(deftest env-defaults-test
+  (mt/with-model-cleanup [:model/HttpRequestEnv]
+    (let [all-default [{:id 1 :name "Create an issue" :default "https://b.example.com"}
+                       {:id 2 :name "List issues" :default "https://a.example.com"}
+                       {:id 3 :name "Get an issue" :default "https://b.example.com"}]
+          defaults    ["https://a.example.com" "https://b.example.com"]
+          path        "ee/http-request/env"]
+      (do-with-usages
+       {:env {"api_url" all-default}}
+       (fn []
+         (testing "a name that every item using it has a default for has those defaults, each once, sorted"
+           (is (= {:name     "api_url"
+                   :set      false
+                   :defaults defaults}
+                  (listed :crowberto path "api_url"))))
+         (testing "and so does the stored env value of that name, listed and read"
+           (let [{:keys [id] :as created} (mt/user-http-request :crowberto :post 200 path
+                                                                {:name "api_url" :value "https://c.example.com"})]
+             (is (=? {:defaults defaults} created))
+             (is (=? {:id id :defaults defaults} (listed :crowberto path "api_url")))
+             (is (=? {:defaults defaults} (mt/user-http-request :crowberto :get 200 (str path "/" id))))))))
+      (do-with-usages
+       {:env {"api_url" (conj all-default {:id 4 :name "Raw request"})} :secrets {"crm_api_token" all-default}}
+       (fn []
+         (testing "an item without a default leaves the name without defaults, as that item fails instead"
+           (let [{:keys [id] :as row} (listed :crowberto path "api_url")]
+             (is (not (contains? row :defaults)))
+             (is (not (contains? (mt/user-http-request :crowberto :get 200 (str path "/" id)) :defaults)))))
+         (testing "a secret has no defaults"
+           (is (not (contains? (listed :crowberto "ee/http-request/secret" "crm_api_token") :defaults)))))))))
+
 (defn- routes
   "Each route of the secret and env endpoints, as `[method path body]`, for the stored secret and env value."
   [secret-id env-id]

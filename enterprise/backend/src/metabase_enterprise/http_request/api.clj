@@ -16,6 +16,11 @@
 
 (set! *warn-on-reflection* true)
 
+(mr/def ::defaults
+  "What the items that use the name of an env value fall back to while it isn't set, each once, sorted. Only a name
+  that every one of them has a default for has them, as an item without one fails instead."
+  [:sequential :string])
+
 (mr/def ::stored
   "What a response adds to the columns of a stored secret or env value: that it is set, and its creator. The items that
   use it are its dependents in the dependency graph."
@@ -27,31 +32,40 @@
   "A name that items use and no stored secret or env value has. The items that use it are left out, as those of a stored
   one are."
   [:map {:closed true}
-   [:name :string]
-   [:set  [:= false]]])
+   [:name     :string]
+   [:set      [:= false]]
+   [:defaults {:optional true} ::defaults]])
 
 (mr/def ::secret
   "A secret as the API returns it, without its value."
   [:merge ::http-request.schema/secret ::stored])
 
 (mr/def ::env
-  "An env value as the API returns it."
-  [:merge ::http-request.schema/env ::stored])
+  "An env value as the API returns it, with the defaults of the items that use its name."
+  [:merge ::http-request.schema/env ::stored [:map [:defaults {:optional true} ::defaults]]])
 
 (defn- presented
   "`rows`, stored secrets or env values, as the API returns them: with their creator, and set."
   [rows]
   (mapv #(assoc % :set true) (http-request.db/hydrate-creators rows)))
 
+(defn- with-defaults
+  "`row` with the `:defaults` of `used-by`, the items of [[http-request/usages]] that use its name, when every one of
+  them has a default."
+  [row used-by]
+  (cond-> row
+    (and (seq used-by) (every? :default used-by)) (assoc :defaults (vec (sort (distinct (map :default used-by)))))))
+
 (defn- listed
   "`rows`, stored secrets or env values, as the API lists them, followed by a not-set row for each name of
-  `name->used-by` that none of them has."
-  [rows name->used-by]
-  (let [stored (into #{} (map :name) rows)]
-    (into (presented rows)
-          (for [used-name (sort (keys name->used-by))
-                :when     (not (contains? stored used-name))]
-            {:name used-name :set false}))))
+  `name->used-by` that none of them has, each with the defaults of the items that use its name when `defaults?`."
+  [rows name->used-by defaults?]
+  (let [stored   (into #{} (map :name) rows)
+        finished (fn [row used-by] (cond-> row defaults? (with-defaults used-by)))]
+    (into (mapv #(finished % (name->used-by (:name %))) (presented rows))
+          (for [[used-name used-by] (sort-by key name->used-by)
+                :when               (not (contains? stored used-name))]
+            (finished {:name used-name :set false} used-by)))))
 
 (def ^:private secrets
   "The secrets: their model, their key in [[http-request/all-usages]], and their write functions."
@@ -62,22 +76,27 @@
    :delete! models/delete-http-request-secrets!})
 
 (def ^:private env-values
-  "The env values: their model, their key in [[http-request/all-usages]], and their write functions."
-  {:model   :model/HttpRequestEnv
-   :usages  :env
-   :create! models/create-http-request-envs!
-   :update! models/update-http-request-envs!
-   :delete! models/delete-http-request-envs!})
+  "The env values: their model, their key in [[http-request/all-usages]], that a read one has the defaults of the items
+  that use its name, and their write functions."
+  {:model     :model/HttpRequestEnv
+   :usages    :env
+   :defaults? true
+   :create!   models/create-http-request-envs!
+   :update!   models/update-http-request-envs!
+   :delete!   models/delete-http-request-envs!})
 
 (defn- list-rows
   "The stored rows of `kind` as the API lists them, followed by the names that items use and none of them has."
-  [{:keys [model usages]}]
-  (listed (http-request.db/stored-rows model) (usages (http-request/all-usages))))
+  [{:keys [model usages defaults?]}]
+  (listed (http-request.db/stored-rows model) (usages (http-request/all-usages)) defaults?))
 
 (defn- present
-  "The stored row of `kind` with `id` as the API returns it; a 404 for no row."
-  [{:keys [model]} id]
-  (first (presented [(api/check-404 (http-request.db/stored-row model id))])))
+  "The stored row of `kind` with `id` as the API returns it, an env value with the defaults of the items that use its
+  name; a 404 for no row."
+  [{:keys [model usages defaults?]} id]
+  (let [row (first (presented [(api/check-404 (http-request.db/stored-row model id))]))]
+    (cond-> row
+      defaults? (with-defaults (get (usages (http-request/all-usages)) (:name row))))))
 
 (defn- create-row!
   "Create a row of `kind` from `body`, as the current user's, and return it as the API does."
