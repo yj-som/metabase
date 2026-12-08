@@ -41,27 +41,21 @@ describe("scenarios > data studio > HTTP actions", () => {
   it("sets a variable and a secret, then creates, tests and saves an HTTP request action", () => {
     cy.log("set the CRM's URL and token on this instance");
     cy.visit("/data-studio/actions/variables");
-    cy.findByRole("button", { name: /New variable/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Name").type("crm_base_url");
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByRole("link", { name: /New variable/ }).click();
+    cy.findByLabelText("Name").type("crm_base_url");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Variables");
     cy.findByRole("row", { name: /crm_base_url/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
     );
 
     cy.findByRole("tab", { name: "Secrets" }).click();
-    cy.findByRole("button", { name: /New secret/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Name").type("crm_api_token");
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
-      cy.findByLabelText("Allowed origins").type(
-        H.HTTP_ACTIONS_TEST_BACKEND_URL,
-      );
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByRole("link", { name: /New secret/ }).click();
+    cy.findByLabelText("Name").type("crm_api_token");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
+    cy.findByLabelText("Allowed origins").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Secrets");
     cy.findByRole("row", { name: /crm_api_token/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
@@ -332,14 +326,8 @@ describe("scenarios > data studio > HTTP actions", () => {
       syncType: "read-write",
     });
 
-    cy.log("the action is used by the app, which lists it");
-    cy.visit("/data-studio/actions");
-    cy.findByTestId("library-page").findByText(ACTION_NAME).click();
-    cy.findByRole("tab", { name: "Used by" }).click();
-    cy.findByTestId("http-action-used-by")
-      .findByRole("listitem", { name: APP_NAME })
-      .click();
-    cy.findByRole("tab", { name: "Actions" }).click();
+    cy.log("the app lists the action");
+    cy.visit(`/data-studio/apps/${APP_SLUG}/actions`);
     cy.findByTestId("data-app-actions")
       .findByRole("row", { name: /requestDiscount/ })
       .click();
@@ -357,21 +345,9 @@ describe("scenarios > data studio > HTTP actions", () => {
       cy.findByRole("row", { name: /requestDiscount/ }).should("not.exist");
     });
 
-    cy.log("the archived action is still used by the app");
-    openArchivedActions();
-    cy.findByTestId("archived-actions-page")
-      .findByRole("row", { name: /requestDiscount/ })
-      .click();
-    cy.findByRole("alert", { name: "This HTTP action is archived" }).should(
-      "be.visible",
+    cy.log(
+      "restoring it from its page names the app, which still lists it, and brings it back there",
     );
-    cy.findByRole("tab", { name: "Used by" }).click();
-    cy.findByTestId("http-action-used-by")
-      .findByRole("listitem", { name: APP_NAME })
-      .should("be.visible");
-
-    cy.log("restoring it from its page brings it back to the app");
-    H.DataStudio.nav().findByRole("link", { name: "Data actions" }).click();
     openArchivedActions();
     cy.findByTestId("archived-actions-page")
       .findByRole("row", { name: /requestDiscount/ })
@@ -452,10 +428,9 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .findByRole("button", { name: "crm_base_url options" })
       .click();
     cy.findByRole("menuitem", { name: /Set value/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByLabelText("Name").should("have.value", "crm_base_url");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Variables");
     cy.findByRole("row", { name: /crm_base_url/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
@@ -466,13 +441,10 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .findByRole("button", { name: "crm_api_token options" })
       .click();
     cy.findByRole("menuitem", { name: /Set value/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
-      cy.findByLabelText("Allowed origins").type(
-        H.HTTP_ACTIONS_TEST_BACKEND_URL,
-      );
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByLabelText("Name").should("have.value", "crm_api_token");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
+    cy.findByLabelText("Allowed origins").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Secrets");
     cy.findByRole("row", { name: /crm_api_token/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
@@ -490,6 +462,17 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .should("not.exist");
   });
 });
+
+/** Saves a new secret or variable on its page, waits for the saved one's page, and goes back to the list `listName`. */
+function saveValuePageAndGoBackTo(listName: "Secrets" | "Variables") {
+  cy.findByTestId("http-request-value-header")
+    .findByRole("button", { name: "Save" })
+    .click();
+  cy.location("pathname").should("match", /\/\d+$/);
+  cy.findByTestId("http-request-value-header")
+    .findByRole("link", { name: listName })
+    .click();
+}
 
 /** Picks `name` in the open dropdown of a select. */
 function pickOption(name: string) {
