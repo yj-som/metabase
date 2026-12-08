@@ -146,18 +146,13 @@ function usePlaceholderCompletion(
   placeholderOptions: readonly string[],
 ): Extension[] {
   const placeholderOptionsRef = useLatest(placeholderOptions);
-  return useMemo(
-    () => [
-      EditorState.languageData.of(() => [
-        {
-          autocomplete: getPlaceholderCompletionSource(
-            () => placeholderOptionsRef.current,
-          ),
-        },
-      ]),
-    ],
-    [placeholderOptionsRef],
-  );
+  return useMemo(() => {
+    // one function for the editor's life: CodeMirror matches the results of a query to its source by identity
+    const autocomplete = getPlaceholderCompletionSource(
+      () => placeholderOptionsRef.current,
+    );
+    return [EditorState.languageData.of(() => [{ autocomplete }])];
+  }, [placeholderOptionsRef]);
 }
 
 function getBodyTypes(): Record<

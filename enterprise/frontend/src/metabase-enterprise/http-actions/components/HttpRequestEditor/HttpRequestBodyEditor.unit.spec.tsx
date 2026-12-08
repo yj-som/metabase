@@ -3,11 +3,12 @@ jest.unmock("@uiw/react-codemirror");
 import {
   CompletionContext,
   type CompletionSource,
+  currentCompletions,
 } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { useFormikContext } from "formik";
 
-import { act, screen } from "__support__/ui";
+import { act, screen, waitFor } from "__support__/ui";
 import { checkNotNull } from "metabase/utils/types";
 import type { HttpActionDefinition } from "metabase-types/api";
 
@@ -36,9 +37,8 @@ function BoundBodyEditor() {
 }
 
 /**
- * What the editor labelled `label` offers to complete once `text` is typed in it, from each completion source it has
- * at the end of the text. The sources are asked directly, as the autocompletion plugin's debounce never settles in
- * jsdom.
+ * What the editor labelled `label` offers to complete once `text` is typed in it, asked of each completion source it
+ * has at the end of the text.
  */
 async function getCompletionLabels(
   label: string,
@@ -63,6 +63,14 @@ async function getCompletionLabels(
     (result) => result?.options.map((option) => option.label) ?? [],
   );
 }
+
+const TEXT: HttpActionDefinition = {
+  request: {
+    method: "POST",
+    url: "https://crm.example.com/notes",
+    body: { type: "text", content: "" },
+  },
+};
 
 const GRAPHQL: HttpActionDefinition = {
   request: {
@@ -98,6 +106,36 @@ describe("HttpRequestBodyEditor", () => {
       setup(definition);
 
       expect(await getCompletionLabels(editor, text)).toEqual(labels);
+    },
+  );
+
+  it.each([
+    { editor: "JSON body", definition: undefined, text: '{"b": "{{us' },
+    { editor: "Text body", definition: TEXT, text: "Hi {{us" },
+    { editor: "GraphQL variables", definition: GRAPHQL, text: '{"b": "{{us' },
+  ])(
+    "shows the placeholders being typed in the $editor",
+    async ({ editor, definition, text }) => {
+      setup(definition);
+      const view = checkNotNull(
+        EditorView.findFromDOM(
+          await screen.findByRole("textbox", { name: editor }),
+        ),
+      );
+
+      await act(async () => {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: text },
+          selection: { anchor: text.length },
+          userEvent: "input.type",
+        });
+      });
+
+      await waitFor(() =>
+        expect(
+          currentCompletions(view.state).map((option) => option.label),
+        ).toEqual(["{{user.email}}"]),
+      );
     },
   );
 });
