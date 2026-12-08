@@ -1,4 +1,7 @@
-export { TemplateActionDefinition } from "./TemplateActionDefinition";
+export {
+  TemplateActionDefinition,
+  TemplateCard,
+} from "./TemplateActionDefinition";
 export {
   type TemplateActionFormValues,
   useTemplateActionForm,

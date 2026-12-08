@@ -10,6 +10,8 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupGroupsEndpoint,
+  setupHttpRequestItemsEndpoints,
+  setupSettingsEndpoints,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -203,13 +205,19 @@ describe("ActionListPage", () => {
 
   it("opens the template picked from the New menu", async () => {
     const { router } = setup({ hasDataAppsFeature: true });
+    // the picker shows the template's request before it opens the template
+    setupHttpRequestItemsEndpoints("secret", []);
+    setupHttpRequestItemsEndpoints("variable", []);
+    setupSettingsEndpoints([]);
 
     await userEvent.click(await screen.findByRole("button", { name: /New/ }));
     await userEvent.click(
       screen.getByRole("menuitem", { name: /From a template…/ }),
     );
+    const dialog = screen.getByRole("dialog");
+    await userEvent.click(await within(dialog).findByText("Post a message"));
     await userEvent.click(
-      await within(screen.getByRole("dialog")).findByText("Post a message"),
+      within(dialog).getByRole("button", { name: "Use this template" }),
     );
 
     await waitFor(() =>

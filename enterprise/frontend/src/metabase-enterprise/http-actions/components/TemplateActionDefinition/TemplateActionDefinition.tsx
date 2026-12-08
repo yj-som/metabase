@@ -79,16 +79,7 @@ export function TemplateActionDefinition({
         label={t`Template`}
         description={t`A template that this instance ships defines the request, the parameters and the response.`}
       >
-        <Card withBorder>
-          <Group gap="md" wrap="nowrap" align="flex-start">
-            <Icon name={getProviderIconName(provider)} size={24} />
-            <Stack gap="xs">
-              <Text c="text-secondary">{provider.name}</Text>
-              <Text fw="bold">{template.name}</Text>
-              <Text>{template.description}</Text>
-            </Stack>
-          </Group>
-        </Card>
+        <TemplateCard provider={provider} template={template} />
         <ErrorList prefix={TEMPLATE_KEY} />
       </FormSection>
       {config.length > 0 && <TemplateConfigSection entries={config} />}
@@ -120,6 +111,27 @@ export function TemplateActionDefinition({
         />
       )}
     </Stack>
+  );
+}
+
+type TemplateCardProps = {
+  provider: ActionProvider;
+  template: ActionProviderTemplate;
+};
+
+/** A template's provider, name and description. */
+export function TemplateCard({ provider, template }: TemplateCardProps) {
+  return (
+    <Card withBorder>
+      <Group gap="md" wrap="nowrap" align="flex-start">
+        <Icon name={getProviderIconName(provider)} size={24} />
+        <Stack gap="xs">
+          <Text c="text-secondary">{provider.name}</Text>
+          <Text fw="bold">{template.name}</Text>
+          <Text>{template.description}</Text>
+        </Stack>
+      </Group>
+    </Card>
   );
 }
 

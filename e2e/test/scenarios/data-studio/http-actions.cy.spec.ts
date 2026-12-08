@@ -208,6 +208,10 @@ describe("scenarios > data studio > HTTP actions", () => {
     H.modal().within(() => {
       cy.findByRole("tab", { name: /Slack/ }).click();
       cy.findByRole("link", { name: /Post a message/ }).click();
+      cy.findByDisplayValue(
+        "{{variables.slack_api_url}}/chat.postMessage",
+      ).should("be.disabled");
+      cy.findByRole("button", { name: "Use this template" }).click();
     });
     cy.findByTestId("http-action-header")
       .findByPlaceholderText("Name")
