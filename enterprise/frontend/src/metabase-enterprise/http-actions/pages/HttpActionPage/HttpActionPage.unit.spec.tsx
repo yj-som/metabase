@@ -668,7 +668,7 @@ describe("HttpActionPage", () => {
     });
 
     it("can't send the identity until the JWT SSO secret is set, and links to its settings", async () => {
-      setup({ isJwtSecretSet: false });
+      setup({ jwtSecret: "unset" });
 
       const identity = await screen.findByRole("switch", {
         name: /^Send the user's identity/,
@@ -682,6 +682,30 @@ describe("HttpActionPage", () => {
       expect(
         screen.getByRole("link", { name: "JWT SSO settings" }),
       ).toHaveAttribute("href", "/admin/settings/authentication/jwt");
+    });
+
+    it("sends the identity when an environment variable sets the JWT SSO secret", async () => {
+      const { store } = setup({ jwtSecret: "env-var" });
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      // the switch is enabled while the settings load, so a click before they arrive passes whatever they say
+      await waitFor(() =>
+        expect(
+          settingsApi.endpoints.getAdminSettingsDetails.select()(
+            store.getState(),
+          ).isSuccess,
+        ).toBe(true),
+      );
+      await userEvent.click(identity);
+
+      expect(identity).toBeChecked();
+      expect(
+        screen.queryByText(
+          "Sending the user's identity requires the JWT SSO secret, which isn't set.",
+        ),
+      ).not.toBeInTheDocument();
     });
 
     it("can't send the identity on a plan without JWT SSO", async () => {
@@ -711,7 +735,7 @@ describe("HttpActionPage", () => {
             request: { ...http_action.request, sign_identity: true },
           },
         },
-        isJwtSecretSet: false,
+        jwtSecret: "unset",
       });
 
       const identity = await screen.findByRole("switch", {

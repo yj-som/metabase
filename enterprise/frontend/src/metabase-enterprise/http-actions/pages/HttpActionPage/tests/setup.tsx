@@ -60,8 +60,8 @@ export type SetupHttpActionPageOpts = {
   hasDependencies?: boolean;
   /** The Data actions folders the actions are in, besides the root. */
   collections?: Collection[];
-  /** Whether the JWT SSO secret, which signs the user's identity, is set. */
-  isJwtSecretSet?: boolean;
+  /** How the JWT SSO secret, which signs the user's identity, is set. */
+  jwtSecret?: "stored" | "env-var" | "unset";
   hasJwtFeature?: boolean;
 };
 
@@ -100,7 +100,7 @@ export function setupHttpActionPage({
   isRemoteSyncReadOnly = false,
   hasDependencies = false,
   collections = [],
-  isJwtSecretSet = true,
+  jwtSecret = "stored",
   hasJwtFeature = true,
 }: SetupHttpActionPageOpts) {
   mockGetBoundingClientRect({ width: 1000, height: 1000 });
@@ -119,7 +119,10 @@ export function setupHttpActionPage({
   setupSettingsEndpoints([
     createMockSettingDefinition({
       key: "jwt-shared-secret",
-      value: isJwtSecretSet ? "**********cret" : null,
+      // /api/setting masks a stored secret, and answers null for one an environment variable sets
+      value: jwtSecret === "stored" ? "**********cret" : null,
+      is_env_setting: jwtSecret === "env-var",
+      env_name: jwtSecret === "env-var" ? "MB_JWT_SHARED_SECRET" : undefined,
     }),
   ]);
   setupListDataAppsEndpoint(apps);

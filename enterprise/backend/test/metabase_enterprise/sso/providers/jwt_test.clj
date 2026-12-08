@@ -33,7 +33,7 @@
     (sso.test-setup/with-jwt-default-setup!
       (mt/with-model-cleanup [:model/OAuthAccessToken :model/AuditLog]
         (mt/with-temporary-setting-values [deprecated-agent-api-enabled? true]
-          (let [email   "http-identity-replay@metabase.com"
+          (let [email    "http-identity-replay@metabase.com"
                 _        (is (sso.test-setup/successful-login? (auth-sso 302 (jwt-assertion {:email email})))
                              "a normal login JWT logs in at /auth/sso")
                 user     (select-keys (t2/select-one :model/User :email email) [:id :email :first_name :last_name])
