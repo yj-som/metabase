@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { t } from "ttag";
 
 import { Link } from "metabase/common/components/Link";
 import { PageContainer } from "metabase/common/data-studio/components/PageContainer";

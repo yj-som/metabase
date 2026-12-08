@@ -6,7 +6,6 @@ import {
   useDeleteHttpRequestVariableMutation,
   useListHttpRequestVariablesQuery,
 } from "metabase-enterprise/api";
-import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type {
   HttpRequestVariable,
   StoredHttpRequestVariable,
@@ -18,9 +17,7 @@ import {
   type HttpRequestValueRow,
   HttpRequestValueStatusBadge,
   getNameColumn,
-  getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
-import { HttpRequestVariableModal } from "../../components/HttpRequestVariableModal";
 import { getVariableDefaultLabel } from "../../utils";
 
 export function HttpRequestVariableListPage() {
@@ -44,7 +41,6 @@ export function HttpRequestVariableListPage() {
       isLoading={isLoading}
       error={error}
       columns={columns}
-      Modal={HttpRequestVariableModal}
       onDelete={(variable) => deleteVariable(variable.id).unwrap()}
       getSetValueLabel={getSetValueLabel}
     />
@@ -91,8 +87,5 @@ function getColumns(
       ),
       100,
     ),
-    ...(hasPremiumFeature("dependencies")
-      ? [getUsedByColumn<StoredHttpRequestVariable>("variable")]
-      : []),
   ];
 }

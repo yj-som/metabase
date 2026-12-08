@@ -43,8 +43,8 @@ import { SHORT_INPUT_WIDTH } from "../../utils";
 export type HttpRequestValueForm<Values, Stored> = {
   initialValues: Values;
   validationSchema: ValidationSchema<Values>;
-  /** Creates or updates the value, and resolves to it as stored. */
-  submit: (values: Values) => Promise<Stored>;
+  /** Creates or updates the value, and resolves to it as stored, or to undefined when it deletes it instead. */
+  submit: (values: Values) => Promise<Stored | undefined>;
   /** What the form holds once `saved` is. */
   getValues: (saved: Stored) => Values;
 };
@@ -80,7 +80,7 @@ export function HttpRequestValuePage<
 }: HttpRequestValuePageProps<Values, Stored>) {
   const copy = getHttpRequestValueCopy(kind);
   const urls = getHttpRequestValueUrls(kind);
-  const title = stored?.name ?? copy.newLabel;
+  const title = stored?.name ?? copy.newTitle;
   usePageTitle(title);
   const { sendSuccessToast } = useMetadataToasts();
   const navigate = useNavigate();
@@ -123,7 +123,9 @@ export function HttpRequestValuePage<
   ) => {
     const saved = await form.submit(values);
     sendSuccessToast(stored === undefined ? copy.created : copy.updated);
-    if (stored === undefined) {
+    if (saved === undefined) {
+      leave(urls.list);
+    } else if (stored === undefined) {
       leave(urls.page(saved.id));
     } else {
       helpers.resetForm({ values: form.getValues(saved) });

@@ -19,14 +19,14 @@ import { reinitialize } from "metabase/plugins";
 import { Outlet, Route } from "metabase/router";
 import type {
   DependencyNode,
-  HttpRequestEnv,
   HttpRequestSecret,
+  HttpRequestVariable,
 } from "metabase-types/api";
 import {
   createMockActionDependencyNode,
   createMockActionDependencyNodeData,
-  createMockHttpRequestEnv,
   createMockHttpRequestSecret,
+  createMockHttpRequestVariable,
   createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -43,7 +43,7 @@ const CRM_API_TOKEN = createMockHttpRequestSecret({
   allowed_hosts: ["https://crm.acme.com"],
 });
 
-const CRM_BASE_URL = createMockHttpRequestEnv({
+const CRM_BASE_URL = createMockHttpRequestVariable({
   id: 1,
   name: "crm_base_url",
   value: "https://crm.acme.com",
@@ -61,7 +61,7 @@ const SECRET_VALUE = "s3cr3t-value";
 type SetupOpts = {
   initialRoute: string;
   secrets?: HttpRequestSecret[];
-  envs?: HttpRequestEnv[];
+  variables?: HttpRequestVariable[];
   /** The actions that use the stored value with id 1, as the dependency graph has them. */
   dependents?: DependencyNode[];
   hasDependencies?: boolean;
@@ -72,7 +72,7 @@ type SetupOpts = {
 function setup({
   initialRoute,
   secrets = [CRM_API_TOKEN],
-  envs = [CRM_BASE_URL],
+  variables = [CRM_BASE_URL],
   dependents = DEPENDENTS,
   hasDependencies = true,
   isRemoteSyncReadOnly = false,
@@ -84,8 +84,8 @@ function setup({
     }),
   });
   setupHttpRequestItemsEndpoints("secret", secrets);
-  setupHttpRequestItemsEndpoints("env", envs);
-  const kind = initialRoute.includes("/secrets") ? "secret" : "env";
+  setupHttpRequestItemsEndpoints("variable", variables);
+  const kind = initialRoute.includes("/secrets") ? "secret" : "variable";
   setupListGraphNodeDependentsEndpoint(dependents, {
     id: ["1"],
     type: [`http-action-${kind}`],
@@ -167,20 +167,20 @@ const KINDS = [
     deleteRoute: "http-request-secret-1-delete",
   },
   {
-    kind: "env",
+    kind: "variable",
     listUrl: "/data-studio/actions/variables",
     stored: CRM_BASE_URL,
     newName: "erp_url",
     fillCreate: () =>
       userEvent.type(screen.getByLabelText("Value"), "https://erp.acme.com"),
-    createRoute: "http-request-env-post",
+    createRoute: "http-request-variable-post",
     createBody: { name: "erp_url", value: "https://erp.acme.com" },
     shown: { label: "Value", value: "https://crm.acme.com" },
     fillEdit: () =>
       replaceText(screen.getByLabelText("Value"), "https://crm.example.com"),
-    editRoute: "http-request-env-1-put",
+    editRoute: "http-request-variable-1-put",
     editBody: { name: "crm_base_url", value: "https://crm.example.com" },
-    deleteRoute: "http-request-env-1-delete",
+    deleteRoute: "http-request-variable-1-delete",
   },
 ] as const;
 
@@ -428,6 +428,62 @@ describe("HttpRequestValuePage", () => {
           name: "crm_api_token options",
         }),
       ).toBeEnabled();
+    });
+  });
+
+  describe("variables", () => {
+    const SLACK_API_URL = createMockHttpRequestVariable({
+      id: 2,
+      name: "slack_api_url",
+      value: "https://slack.example.com/api",
+      defaults: ["https://slack.com/api"],
+    });
+    const SLACK_API_URL_PAGE = "/data-studio/actions/variables/2";
+
+    it("says on the page of a variable with a default that an empty value uses it", async () => {
+      setup({ initialRoute: SLACK_API_URL_PAGE, variables: [SLACK_API_URL] });
+
+      expect(
+        await screen.findByText(
+          /Leave it empty to use the default, slack\.com\/api\./,
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("goes back to the default, and to the list, when the value of a variable with a default is cleared", async () => {
+      const { router } = setup({
+        initialRoute: SLACK_API_URL_PAGE,
+        variables: [SLACK_API_URL],
+      });
+
+      await userEvent.clear(await screen.findByLabelText("Value"));
+      await save();
+
+      await waitFor(() =>
+        expect(
+          fetchMock.callHistory.called("http-request-variable-2-delete"),
+        ).toBe(true),
+      );
+      expect(fetchMock.callHistory.called("http-request-variable-2-put")).toBe(
+        false,
+      );
+      await waitFor(() =>
+        expect(router?.location.pathname).toBe(
+          "/data-studio/actions/variables",
+        ),
+      );
+    });
+
+    it("keeps the value required for a variable without a default", async () => {
+      setup({ initialRoute: "/data-studio/actions/variables/1" });
+
+      await userEvent.clear(await screen.findByLabelText("Value"));
+
+      await waitFor(() =>
+        expect(
+          within(getHeader()).getByRole("button", { name: "Save" }),
+        ).toBeDisabled(),
+      );
     });
   });
 });

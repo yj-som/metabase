@@ -10,14 +10,14 @@ import { Center } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import * as Errors from "metabase/utils/errors";
 import {
-  useCreateHttpRequestEnvMutation,
-  useDeleteHttpRequestEnvMutation,
-  useGetHttpRequestEnvQuery,
-  useUpdateHttpRequestEnvMutation,
+  useCreateHttpRequestVariableMutation,
+  useDeleteHttpRequestVariableMutation,
+  useGetHttpRequestVariableQuery,
+  useUpdateHttpRequestVariableMutation,
 } from "metabase-enterprise/api";
-import type { StoredHttpRequestEnv } from "metabase-types/api";
+import type { StoredHttpRequestVariable } from "metabase-types/api";
 
-import { getHttpRequestNameSchema } from "../../utils";
+import { getHttpRequestNameSchema, getVariableDefaultLabel } from "../../utils";
 
 import {
   type HttpRequestValueForm,
@@ -32,7 +32,7 @@ export function HttpRequestEnvPage() {
     currentData: env,
     isFetching,
     error,
-  } = useGetHttpRequestEnvQuery(envId ?? skipToken);
+  } = useGetHttpRequestVariableQuery(envId ?? skipToken);
 
   if (env === undefined) {
     return (
@@ -65,12 +65,16 @@ const getValidationSchema = () =>
     value: Yup.string().required(Errors.required),
   });
 
+// an empty value goes back to the default
+const getDefaultedValidationSchema = () =>
+  getValidationSchema().shape({ value: Yup.string().default("") });
+
 type HttpRequestEnvValues = Yup.InferType<
   ReturnType<typeof getValidationSchema>
 >;
 
 const getValues = (
-  env: StoredHttpRequestEnv | undefined,
+  env: StoredHttpRequestVariable | undefined,
   initialName = "",
 ): HttpRequestEnvValues => ({
   name: env?.name ?? initialName,
@@ -78,31 +82,46 @@ const getValues = (
 });
 
 type EnvPageProps = {
-  env: StoredHttpRequestEnv | undefined;
+  env: StoredHttpRequestVariable | undefined;
   initialName?: string;
   tab: string | undefined;
 };
 
-/** The page of a variable of this instance, which requests read as `{{env.name}}`, or of a new one. */
+/**
+ * The page of a variable of this instance, which requests read as `{{variables.name}}`, or of a new one. Saving a
+ * variable with a default with an empty value deletes it, so that its actions use the default again.
+ */
 function EnvPage({ env, initialName, tab }: EnvPageProps) {
-  const [createEnv] = useCreateHttpRequestEnvMutation();
-  const [updateEnv] = useUpdateHttpRequestEnvMutation();
-  const [deleteEnv] = useDeleteHttpRequestEnvMutation();
+  const [createEnv] = useCreateHttpRequestVariableMutation();
+  const [updateEnv] = useUpdateHttpRequestVariableMutation();
+  const [deleteEnv] = useDeleteHttpRequestVariableMutation();
   const validationSchema = useMemo(getValidationSchema, []);
-  const form: HttpRequestValueForm<HttpRequestEnvValues, StoredHttpRequestEnv> =
-    {
-      initialValues: getValues(env, initialName),
-      validationSchema,
-      submit: ({ name, value }) =>
-        env === undefined
-          ? createEnv({ name, value }).unwrap()
-          : updateEnv({ id: env.id, name, value }).unwrap(),
-      getValues: (saved) => getValues(saved),
-    };
+  const defaultedValidationSchema = useMemo(getDefaultedValidationSchema, []);
+  const defaultLabel =
+    env !== undefined ? getVariableDefaultLabel(env) : undefined;
+  const form: HttpRequestValueForm<
+    HttpRequestEnvValues,
+    StoredHttpRequestVariable
+  > = {
+    initialValues: getValues(env, initialName),
+    validationSchema:
+      defaultLabel === undefined ? validationSchema : defaultedValidationSchema,
+    submit: async ({ name, value }) => {
+      if (env === undefined) {
+        return createEnv({ name, value }).unwrap();
+      }
+      if (value === "" && defaultLabel !== undefined) {
+        await deleteEnv(env.id).unwrap();
+        return undefined;
+      }
+      return updateEnv({ id: env.id, name, value }).unwrap();
+    },
+    getValues: (saved) => getValues(saved),
+  };
 
   return (
     <HttpRequestValuePage
-      kind="env"
+      kind="variable"
       stored={env}
       tabSegment={tab}
       form={form}
@@ -111,7 +130,11 @@ function EnvPage({ env, initialName, tab }: EnvPageProps) {
       <FormTextInput
         name="value"
         label={t`Value`}
-        description={t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`}
+        description={
+          defaultLabel === undefined
+            ? t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`
+            : t`Admins can read it, and a request can send it to any host, so keep credentials in secrets. Leave it empty to use the default, ${defaultLabel}.`
+        }
       />
     </HttpRequestValuePage>
   );
