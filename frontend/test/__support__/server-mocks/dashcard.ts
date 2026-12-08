@@ -8,7 +8,7 @@ import type {
   Dataset,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 import { getRouteRequests, parseRequestBody } from "./util";
 
 export function setupDashcardQueryEndpoints(
@@ -16,12 +16,12 @@ export function setupDashcardQueryEndpoints(
   dashcard: Pick<StoreDashcard, "id" | "card_id">,
   // A promise holds the response until the test resolves it
   dataset: MockResponse<Dataset> | Promise<Dataset>,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
   fetchMock.post(
     `path:/api/dashboard/${dashboardId}/dashcard/${dashcard.id}/card/${dashcard.card_id}/query`,
     dataset,
-    { delay },
+    opts,
   );
 }
 

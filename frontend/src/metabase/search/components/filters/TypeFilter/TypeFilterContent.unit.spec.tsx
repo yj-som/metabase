@@ -1,7 +1,7 @@
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
-import { setupSearchEndpoints } from "__support__/server-mocks";
+import { setupSearchEndpoint } from "__support__/server-mocks";
 import {
   renderWithProviders,
   screen,
@@ -11,6 +11,7 @@ import {
 import type { EnabledSearchModel, SearchModel } from "metabase-types/api";
 import {
   createMockDatabase,
+  createMockSearchResponse,
   createMockSearchResult,
 } from "metabase-types/api/mocks";
 
@@ -79,15 +80,17 @@ const setup = async ({
   availableModels?: EnabledSearchModel[];
   initialValue?: EnabledSearchModel[];
 } = {}) => {
-  setupSearchEndpoints(
-    availableModels.map((type, index) =>
-      createMockSearchResult({
-        // Unjustified type cast. FIXME
-        model: type as SearchModel,
-        id: index + 1,
-        database_id: TEST_DATABASE.id,
-      }),
-    ),
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: availableModels.map((type, index) =>
+        createMockSearchResult({
+          // Unjustified type cast. FIXME
+          model: type as SearchModel,
+          id: index + 1,
+          database_id: TEST_DATABASE.id,
+        }),
+      ),
+    }),
   );
 
   const onChangeFilters = jest.fn();

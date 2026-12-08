@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
+  getScopedSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupCollectionsEndpoints,
@@ -11,7 +12,7 @@ import {
   setupLibraryEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupSchemaTablesNotFoundEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -119,7 +120,7 @@ async function setup({
     setupCollectionItemsEndpoint({ collection, collectionItems: items }),
   );
   setupRecentViewsAndSelectionsEndpoints(recentItems, ["selections"]);
-  setupSearchEndpoints(searchItems, undefined, { filterByScope: true });
+  setupSearchEndpoint(getScopedSearchResponse(searchItems));
   const storeInitialState = createMockState({
     ...(currentUser ? { currentUser } : {}),
     settings: mockSettings({
@@ -1046,7 +1047,7 @@ describe("DataPickerModal", () => {
       setupCollectionsEndpoints({ collections: [ROOT], rootCollection: ROOT });
       setupCollectionItemsEndpoint({ collection: ROOT, collectionItems: [] });
       setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
       renderWithProviders(<TestApp />);
 
       await openSampleDatabase();

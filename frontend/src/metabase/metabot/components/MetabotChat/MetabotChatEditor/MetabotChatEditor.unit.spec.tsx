@@ -9,7 +9,7 @@ import {
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
 } from "__support__/server-mocks";
-import { setupSearchEndpoints } from "__support__/server-mocks/search";
+import { setupSearchEndpoint } from "__support__/server-mocks/search";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
 import { mockGetBoundingClientRect, renderWithProviders } from "__support__/ui";
@@ -19,6 +19,7 @@ import {
   createMockCard,
   createMockCollection,
   createMockDatabase,
+  createMockSearchResponse,
   createMockUser,
 } from "metabase-types/api/mocks";
 import { createMockSearchResult } from "metabase-types/api/mocks/search";
@@ -63,7 +64,7 @@ const setup = (
   setupCollectionByIdEndpoint({
     collections: [createMockCollection(ROOT_COLLECTION)],
   });
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchItems }));
   const settings = mockSettings({ "site-url": "http://localhost:3000" });
 
   return renderWithProviders(

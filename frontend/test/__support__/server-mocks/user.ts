@@ -8,6 +8,8 @@ import type {
   UserListResult,
 } from "metabase-types/api";
 
+import type { MockRequestOpts } from "./types";
+
 export function setupUserEndpoints(user: UserListResult) {
   fetchMock.get(`path:/api/user/${user.id}`, user);
   fetchMock.put(`path:/api/user/${user.id}`, user);
@@ -37,18 +39,13 @@ export function setupDisconnectSlackEndpoint(
   {
     status = 204,
     body,
-    delay = 0,
   }: {
     status?: number;
     body?: { message: string };
-    delay?: number;
   } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.delete(
-    `path:/api/user/${userId}/slack`,
-    { status, body },
-    { delay },
-  );
+  fetchMock.delete(`path:/api/user/${userId}/slack`, { status, body }, opts);
 }
 
 type SetupUsersEndpointsOpts = {

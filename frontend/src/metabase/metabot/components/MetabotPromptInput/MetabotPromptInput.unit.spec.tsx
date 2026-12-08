@@ -8,7 +8,7 @@ import { createRef } from "react";
 import {
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -43,7 +43,7 @@ const setup = (props = {}) => {
   setupCollectionByIdEndpoint({
     collections: [rootCollection],
   });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   return renderWithProviders(
     <MetabotPromptInput {...defaultProps} {...props} autoFocus />,

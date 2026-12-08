@@ -9,7 +9,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupNativeQuerySnippetEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -184,7 +184,7 @@ function setup({ isMetabotEnabled = true, otherContent }: SetupOpts = {}) {
   setupUserMetabotPermissionsEndpoint();
   setupCollectionsEndpoints({ collections: [] });
   setupNativeQuerySnippetEndpoints();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   const state = createMockState({
     settings: mockSettings({

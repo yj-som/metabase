@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 
 import {
   setupLibraryEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   renderWithProviders,
@@ -11,7 +11,10 @@ import {
   within,
 } from "__support__/ui";
 import type { DatabaseId, SearchResult } from "metabase-types/api";
-import { createMockSearchResult } from "metabase-types/api/mocks";
+import {
+  createMockSearchResponse,
+  createMockSearchResult,
+} from "metabase-types/api/mocks";
 
 import { DataReferenceLibraryPane } from ".";
 
@@ -38,7 +41,7 @@ const setup = (opts: SetupOpts = {}) => {
   const onClose = jest.fn();
 
   setupLibraryEndpoints({ hasLibrary: true });
-  setupSearchEndpoints(tables);
+  setupSearchEndpoint(createMockSearchResponse({ data: tables }));
 
   const renderPane = (databaseId: DatabaseId | undefined) => (
     <DataReferenceLibraryPane

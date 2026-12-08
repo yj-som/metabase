@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import {
   setupCollectionByIdEndpoint,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
 import { createMockDashboardState } from "__support__/state";
@@ -24,12 +24,13 @@ import type {
 } from "metabase-types/api";
 import {
   createMockCollection,
-  createMockCollectionItem,
   createMockDashboard,
   createMockLinkDashboardCard,
   createMockParameter,
   createMockRecentCollectionItem,
   createMockRecentTableItem,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
 
@@ -94,7 +95,7 @@ const tableLinkDashcard = createMockLinkDashboardCard({
 const searchingDashcard = createMockLinkDashboardCard({ url: "question" });
 
 const searchCardCollection = createMockCollection();
-const searchCardItem = createMockCollectionItem({
+const searchCardItem = createMockSearchResult({
   id: 1,
   model: "card",
   name: "Question Uno",
@@ -347,7 +348,7 @@ describe("LinkViz", () => {
     });
 
     it("clicking a search item should update the entity", async () => {
-      setupSearchEndpoints([searchCardItem]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [searchCardItem] }));
       setupUserRecipientsEndpoint({ users: [createMockUser()] });
       setupCollectionByIdEndpoint({
         collections: [searchCardCollection],
@@ -388,13 +389,15 @@ describe("LinkViz", () => {
       const documentSearchDashcard = createMockLinkDashboardCard({
         url: "Quarterly",
       });
-      const searchDocumentItem = createMockCollectionItem({
+      const searchDocumentItem = createMockSearchResult({
         id: 2,
         model: "document",
         name: "Quarterly Plan Doc",
         collection: searchCardCollection,
       });
-      setupSearchEndpoints([searchDocumentItem]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [searchDocumentItem] }),
+      );
       setupUserRecipientsEndpoint({ users: [createMockUser()] });
       setupCollectionByIdEndpoint({
         collections: [searchCardCollection],

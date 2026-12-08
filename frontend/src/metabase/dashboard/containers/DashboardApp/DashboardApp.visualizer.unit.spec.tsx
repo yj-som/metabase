@@ -15,6 +15,7 @@ import {
 } from "__support__/echarts-interaction";
 import { createMockMetadata } from "__support__/metadata";
 import {
+  getMatchingSearchResponse,
   parseRequestBody,
   setupBookmarksEndpoints,
   setupCardEndpoints,
@@ -27,7 +28,7 @@ import {
   setupDatabasesEndpoints,
   setupLastDownloadFormatEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTimelinesEndpoints,
 } from "__support__/server-mocks";
 import { setupDashcardQueriesEndpoint } from "__support__/server-mocks/dashcard";
@@ -970,15 +971,17 @@ function setupEndpoints({
   setupRecentViewsEndpoints([]);
   setupTimelinesEndpoints([]);
   setupLastDownloadFormatEndpoints();
-  setupSearchEndpoints(
-    cards.map((card) =>
-      createMockSearchResult({
-        id: card.id,
-        name: card.name,
-        model: "card",
-        display: isCardDisplayType(card.display) ? card.display : null,
-        result_metadata: datasets[card.id]?.data.cols.map(toResultMetadata),
-      }),
+  setupSearchEndpoint(
+    getMatchingSearchResponse(
+      cards.map((card) =>
+        createMockSearchResult({
+          id: card.id,
+          name: card.name,
+          model: "card",
+          display: isCardDisplayType(card.display) ? card.display : null,
+          result_metadata: datasets[card.id]?.data.cols.map(toResultMetadata),
+        }),
+      ),
     ),
   );
 

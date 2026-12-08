@@ -1,4 +1,4 @@
-import fetchMock, { type CallLog, type UserRouteConfig } from "fetch-mock";
+import fetchMock, { type CallLog } from "fetch-mock";
 
 import type {
   AdminNotification,
@@ -14,7 +14,7 @@ import type {
 } from "metabase-types/api";
 import { createMockNotification } from "metabase-types/api/mocks";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export const setupUnsubscribeFromNotificationByEmailEndpoint = (
   response: MockResponse<UnsubscribeResponse>,
@@ -69,9 +69,9 @@ export const setupCreateNotificationEndpoint = () => {
 
 export const setupAdminNotificationCountsEndpoint = (
   response: AdminNotificationCountsResponse,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) => {
-  fetchMock.get("path:/api/notification/admin/counts", response, options);
+  fetchMock.get("path:/api/notification/admin/counts", response, opts);
 };
 
 export const setupAdminNotificationCountsErrorEndpoint = () => {
@@ -103,12 +103,12 @@ export const setupAdminListNotificationsEndpoint = (
 
 export const setupAdminNotificationDetailEndpoint = (
   notification: AdminNotification | AdminNotificationDetail,
-  options?: { delay?: number },
+  opts?: MockRequestOpts,
 ) => {
   fetchMock.get(
     `path:/api/notification/admin/${notification.id}`,
     notification,
-    options,
+    opts,
   );
 };
 

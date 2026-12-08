@@ -12,7 +12,7 @@ import {
   setupNullGetUserKeyValueEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { createMockAppState, createMockState } from "__support__/state";
@@ -100,7 +100,7 @@ type SetupOpts = {
 function setupCommonEndpoints() {
   setupBookmarksEndpoints([]);
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupNullGetUserKeyValueEndpoints();
   setupDashboardQuestionCandidatesEndpoint([]);
   setupUserMetabotPermissionsEndpoint();

@@ -13,7 +13,7 @@ import {
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateCardEndpointWithError,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
@@ -101,7 +101,7 @@ function setupPickerEndpoints({
     setupDashboardEndpoints(dashboard, { delay: dashboardResponseDelay });
     setupDashboardItemsEndpoint({ dashboard, dashboardItems: [] });
   });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUserRecipientsEndpoint({ users: [] });
 }
 

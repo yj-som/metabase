@@ -2,13 +2,14 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
 import {
+  getScopedSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupMostRecentlyViewedDashboard,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   mockGetBoundingClientRect,
@@ -38,6 +39,7 @@ import {
   createMockCollectionItem,
   createMockDashboard,
   createMockRecentCollectionItem,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -304,7 +306,7 @@ const setup = async ({
   setupCollectionByIdEndpoint({ collections, error });
   setupRecentViewsAndSelectionsEndpoints(recentItems);
   setupMostRecentlyViewedDashboard(mostRecentlyViewedDashboard);
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }));
   setupDatabasesEndpoints([]);
 
   collections.forEach((collection) => {
@@ -1045,18 +1047,18 @@ describe("AddToDashSelectDashModal search", () => {
         ],
       }),
     );
-    setupSearchEndpoints(
-      dashboards.map(({ id, name, collection }) =>
-        createMockSearchResult({
-          id,
-          name,
-          model: "dashboard",
-          can_write: true,
-          collection,
-        }),
+    setupSearchEndpoint(
+      getScopedSearchResponse(
+        dashboards.map(({ id, name, collection }) =>
+          createMockSearchResult({
+            id,
+            name,
+            model: "dashboard",
+            can_write: true,
+            collection,
+          }),
+        ),
       ),
-      undefined,
-      { filterByScope: true },
     );
     fetchMock.get("path:/api/user/recipients", { data: [] });
 

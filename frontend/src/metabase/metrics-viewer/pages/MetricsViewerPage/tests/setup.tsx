@@ -12,7 +12,7 @@ import fetchMock from "fetch-mock";
 
 import {
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSegmentsEndpoints,
 } from "__support__/server-mocks";
 import {
@@ -43,6 +43,7 @@ import type {
 import {
   createMockColumn,
   createMockMeasure,
+  createMockSearchResponse,
   createMockSearchResult,
 } from "metabase-types/api/mocks";
 
@@ -625,23 +626,27 @@ export function setupEndpoints({
     ...measures.flatMap((measure) => measure.dimensions ?? []),
   ];
 
-  setupSearchEndpoints([
-    ...metrics.map((metric) =>
-      createMockSearchResult({
-        id: metric.id,
-        model: "metric",
-        name: metric.name,
-      }),
-    ),
-    ...measures.map((measure) =>
-      createMockSearchResult({
-        id: measure.id,
-        model: "measure",
-        name: measure.name,
-        table_id: measure.table_id,
-      }),
-    ),
-  ]);
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: [
+        ...metrics.map((metric) =>
+          createMockSearchResult({
+            id: metric.id,
+            model: "metric",
+            name: metric.name,
+          }),
+        ),
+        ...measures.map((measure) =>
+          createMockSearchResult({
+            id: measure.id,
+            model: "measure",
+            name: measure.name,
+            table_id: measure.table_id,
+          }),
+        ),
+      ],
+    }),
+  );
   setupSegmentsEndpoints(segments);
   setupRecentViewsAndSelectionsEndpoints([]);
   metrics.forEach((metric) => {

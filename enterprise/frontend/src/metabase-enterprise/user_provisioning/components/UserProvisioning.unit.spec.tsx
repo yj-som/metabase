@@ -61,11 +61,13 @@ const setup = async ({
   });
   const settingsStore = setupStatefulSettingsEndpoints(settings);
   setupSettingsEndpoints(settingDefinitions);
-  const scimStore = setupStatefulScimEndpoints({
-    hasToken: hasScimToken,
-    failGeneration: tokenGenerationFails,
-    delay: scimDelay,
-  });
+  const scimStore = setupStatefulScimEndpoints(
+    {
+      hasToken: hasScimToken,
+      failGeneration: tokenGenerationFails,
+    },
+    { delay: scimDelay },
+  );
 
   if (throughSettingsPage) {
     // the page shows the OSS cards, API key count included, until it knows about SSO

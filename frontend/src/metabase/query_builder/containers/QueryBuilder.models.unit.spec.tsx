@@ -741,7 +741,7 @@ describe("QueryBuilder > structured models", () => {
       });
       // The picker stays disabled until the ID fields arrive. `setup` registers
       // this endpoint without a delay, so the delayed one comes after it.
-      setupDatabaseIdFieldsEndpoints({ database: SAMPLE_DB, delay: 1500 });
+      setupDatabaseIdFieldsEndpoints({ database: SAMPLE_DB }, { delay: 1500 });
 
       const productIdHeader = (
         await screen.findAllByTestId("header-cell")

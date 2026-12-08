@@ -14,7 +14,7 @@ import {
   setupDashboardStoreEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserAttributesEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueriesEndpoint } from "__support__/server-mocks/dashcard";
@@ -66,6 +66,7 @@ import {
   createMockDatetimeColumn,
   createMockNumericColumn,
   createMockParameter,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -377,14 +378,18 @@ function setup({
 }
 
 function setupMetricSearchEndpoint() {
-  setupSearchEndpoints([
-    createMockSearchResult({
-      id: TIMESERIES_METRIC.id,
-      name: TIMESERIES_METRIC.name,
-      model: "metric",
-      display: "line",
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: [
+        createMockSearchResult({
+          id: TIMESERIES_METRIC.id,
+          name: TIMESERIES_METRIC.name,
+          model: "metric",
+          display: "line",
+        }),
+      ],
     }),
-  ]);
+  );
 }
 
 function createDashcard(id: number, card: Card, row: number) {

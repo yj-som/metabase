@@ -3,7 +3,7 @@ import fetchMock from "fetch-mock";
 
 import {
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTablesEndpoints,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -80,7 +80,7 @@ async function setup({
 }: SetupOpts = {}) {
   setupDatabasesEndpoints([mockDatabase]);
   setupTablesEndpoints([mockTable]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   renderWithProviders(
     <PythonTransformEditor

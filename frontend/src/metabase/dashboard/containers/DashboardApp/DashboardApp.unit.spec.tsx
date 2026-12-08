@@ -17,7 +17,7 @@ import {
   setupEntityRevisionsEndpoint,
   setupGetDashboardEndpoint,
   setupRevisionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
   setupUserEndpoints,
   setupUsersEndpoints,
@@ -64,7 +64,6 @@ import type {
 import {
   createMockCard,
   createMockCollection,
-  createMockCollectionItem,
   createMockColumn,
   createMockDashboard,
   createMockDashboardCard,
@@ -75,6 +74,8 @@ import {
   createMockHeadingDashboardCard,
   createMockParameter,
   createMockParameterMapping,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockTable,
   createMockTextDashboardCard,
   createMockUser,
@@ -100,7 +101,7 @@ const TEST_DATABASE_WITH_ACTIONS = createMockDatabase({
   settings: { "database-enable-actions": true },
 });
 
-const TEST_COLLECTION_ITEM = createMockCollectionItem({
+const TEST_COLLECTION_ITEM = createMockSearchResult({
   collection: TEST_COLLECTION,
   model: "dataset",
 });
@@ -162,7 +163,9 @@ function renderDashboardApp({
     collection: TEST_COLLECTION,
     collectionItems: [],
   });
-  setupSearchEndpoints([TEST_COLLECTION_ITEM]);
+  setupSearchEndpoint(
+    createMockSearchResponse({ data: [TEST_COLLECTION_ITEM] }),
+  );
   setupCardsEndpoints([TEST_CARD]);
   setupTableEndpoints(TEST_TABLE);
 

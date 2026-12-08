@@ -6,7 +6,7 @@ import {
   setupDatabasesEndpoints,
   setupParameterSearchValuesEndpoint,
   setupParameterValuesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   createMockQueryBuilderState,
@@ -79,7 +79,7 @@ const setup = ({
   const metadata = createMockMetadataFromState(state);
 
   setupDatabasesEndpoints([database]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupParameterValuesEndpoints(parameterValues);
 
   const setTemplateTag = jest.fn();

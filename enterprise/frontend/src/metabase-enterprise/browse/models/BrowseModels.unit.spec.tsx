@@ -2,7 +2,7 @@ import { setupEnterprisePlugins } from "__support__/enterprise";
 import {
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSettingsEndpoints,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -17,6 +17,7 @@ import type { RecentCollectionItem } from "metabase-types/api";
 import {
   createMockCollection,
   createMockDatabase,
+  createMockSearchResponse,
   createMockTokenFeatures,
 } from "metabase-types/api/mocks";
 
@@ -33,7 +34,7 @@ const setup = (modelCount: number, recentModelCount = 5) => {
   );
   setupRecentViewsEndpoints(mockRecentModels);
   setupDatabasesEndpoints(databases);
-  setupSearchEndpoints(models);
+  setupSearchEndpoint(createMockSearchResponse({ data: models }));
   setupSettingsEndpoints([]);
   setupEnterprisePlugins();
   return renderWithProviders(<BrowseModels />, {

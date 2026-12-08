@@ -8,7 +8,7 @@ import {
   setupLlmProvidersEndpoint,
   setupPropertiesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSettingsEndpoints,
   setupSetupGuideChecklistEndpoint,
   setupTokenStatusEndpoint,
@@ -65,7 +65,7 @@ function setup({
 
   setupPropertiesEndpoints(settings);
   setupSettingsEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabaseListEndpoint([]);
   setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
   setupTokenStatusEndpoint({ valid: true });

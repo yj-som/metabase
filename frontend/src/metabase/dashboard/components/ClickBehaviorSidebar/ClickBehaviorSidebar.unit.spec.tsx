@@ -9,7 +9,7 @@ import {
   setupDashboardEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   createMockDashboardState,
@@ -374,7 +374,7 @@ function setupQuestionPickerEndpoints() {
       }),
     ),
   });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsAndSelectionsEndpoints([]);
   setupCardEndpoints(OTHER_CARD);
   setupCardQueryMetadataEndpoint(

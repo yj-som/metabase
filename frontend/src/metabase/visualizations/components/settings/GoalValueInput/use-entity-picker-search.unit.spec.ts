@@ -1,8 +1,11 @@
 import fetchMock from "fetch-mock";
 
-import { setupSearchEndpoints } from "__support__/server-mocks";
+import { setupSearchEndpoint } from "__support__/server-mocks";
 import { renderHookWithProviders, waitFor } from "__support__/ui";
-import { createMockSearchResult } from "metabase-types/api/mocks";
+import {
+  createMockSearchResponse,
+  createMockSearchResult,
+} from "metabase-types/api/mocks";
 
 import { useEntityPickerSearch } from "./use-entity-picker-search";
 
@@ -22,7 +25,7 @@ function setup({ enabled = true }: SetupOpts = {}) {
 
 describe("useEntityPickerSearch", () => {
   it("does not probe for measures and metrics until enabled", () => {
-    setupSearchEndpoints([MEASURE]);
+    setupSearchEndpoint(createMockSearchResponse({ data: [MEASURE] }));
 
     setup({ enabled: false });
 
@@ -30,7 +33,7 @@ describe("useEntityPickerSearch", () => {
   });
 
   it("probes with a count-only measure and metric search", async () => {
-    setupSearchEndpoints([MEASURE]);
+    setupSearchEndpoint(createMockSearchResponse({ data: [MEASURE] }));
 
     setup();
 
@@ -41,7 +44,7 @@ describe("useEntityPickerSearch", () => {
   });
 
   it("offers measures, metrics, and questions, but not models", () => {
-    setupSearchEndpoints([MEASURE]);
+    setupSearchEndpoint(createMockSearchResponse({ data: [MEASURE] }));
 
     const { result } = setup();
 

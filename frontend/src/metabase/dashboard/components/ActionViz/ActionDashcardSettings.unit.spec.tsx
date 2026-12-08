@@ -5,7 +5,7 @@ import {
   setupActionsEndpoints,
   setupCardsEndpoints,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   createMockDashboardState,
@@ -30,7 +30,6 @@ import {
   createMockActionDashboardCard,
   createMockActionParameter,
   createMockCard,
-  createMockCollectionItem,
   createMockDashboard,
   createMockDashboardCard,
   createMockDatabase,
@@ -38,6 +37,8 @@ import {
   createMockImplicitCUDActions,
   createMockParameter,
   createMockQueryAction,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
 
@@ -108,11 +109,16 @@ const setup = ({
   ...options
 }: SetupOpts = {}) => {
   const searchItems = models.map((model) =>
-    createMockCollectionItem({ ...model, model: "dataset" }),
+    createMockSearchResult({
+      id: model.id,
+      name: model.name,
+      model: "dataset",
+      database_id: model.database_id,
+    }),
   );
   const closeSpy = jest.fn();
 
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchItems }));
   setupCardsEndpoints(models);
   setupActionsEndpoints(
     [...actions1, ...actions2, ...implicitActions].map((action) => ({
@@ -674,10 +680,17 @@ describe("ActionViz > ActionDashcardSettings > inline action edit", () => {
   }
 
   function setupInlineEdit() {
-    setupSearchEndpoints(
-      models.map((model) =>
-        createMockCollectionItem({ ...model, model: "dataset" }),
-      ),
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: models.map((model) =>
+          createMockSearchResult({
+            id: model.id,
+            name: model.name,
+            model: "dataset",
+            database_id: model.database_id,
+          }),
+        ),
+      }),
     );
     setupCardsEndpoints(models);
     setupDatabasesEndpoints([

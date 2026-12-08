@@ -16,7 +16,7 @@ import {
   setupMostRecentlyViewedDashboard,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTenantCollectionItemsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -48,6 +48,7 @@ import {
   createMockCollection,
   createMockCollectionItem,
   createMockDashboard,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTokenFeatures,
   createMockUser,
@@ -171,20 +172,24 @@ function setupEnvironment({ useTenants = true }: SetupEnvironmentOpts = {}) {
     collectionItems: [],
   });
   // The search endpoint mock only returns the items whose name matches `q`.
-  setupSearchEndpoints([
-    createMockSearchResult({
-      id: Number(TENANT_COLLECTION.id),
-      name: TENANT_COLLECTION.name,
-      model: "collection",
-      collection: ROOT,
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: [
+        createMockSearchResult({
+          id: Number(TENANT_COLLECTION.id),
+          name: TENANT_COLLECTION.name,
+          model: "collection",
+          collection: ROOT,
+        }),
+        createMockSearchResult({
+          id: Number(REGULAR_COLLECTION.id),
+          name: REGULAR_COLLECTION.name,
+          model: "collection",
+          collection: ROOT,
+        }),
+      ],
     }),
-    createMockSearchResult({
-      id: Number(REGULAR_COLLECTION.id),
-      name: REGULAR_COLLECTION.name,
-      model: "collection",
-      collection: ROOT,
-    }),
-  ]);
+  );
   fetchMock.get("path:/api/user/recipients", { data: [] });
 
   // `mockSettings` sets the token features that the plugin reads when it

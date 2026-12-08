@@ -1,7 +1,7 @@
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { setupSearchEndpoints } from "__support__/server-mocks";
+import { setupSearchEndpoint } from "__support__/server-mocks";
 import { renderWithProviders } from "__support__/ui";
 import type {
   MetricsViewerDefinitionEntry,
@@ -31,7 +31,7 @@ function setup({
   isDisabled?: boolean;
   onRemove?: jest.Mock;
 }) {
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   renderWithProviders(
     <MetricPill
       metric={metric}

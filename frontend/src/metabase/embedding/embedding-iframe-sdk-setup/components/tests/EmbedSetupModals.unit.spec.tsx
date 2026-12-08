@@ -8,7 +8,7 @@ import {
   setupDatabasesEndpoints,
   setupEmbedThemesEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateSettingEndpoint,
 } from "__support__/server-mocks";
 import { screen, waitFor } from "__support__/ui";
@@ -30,7 +30,7 @@ import { EmbedSetupModals } from "../EmbedSetupModals";
 function setupEmbedWizardEndpoints(dashboard: Dashboard) {
   const database = createMockDatabase();
   setupRecentViewsAndSelectionsEndpoints([], ["selections", "views"]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabasesEndpoints([database]);
   setupCollectionByIdEndpoint({
     collections: [createMockCollection({ id: "root", name: "Our analytics" })],

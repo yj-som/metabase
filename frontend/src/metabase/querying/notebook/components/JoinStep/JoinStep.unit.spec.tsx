@@ -11,7 +11,7 @@ import {
   setupDatabasesEndpoints,
   setupGetCardEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableQueryMetadataEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -40,6 +40,7 @@ import type {
   Card,
   CollectionItem,
   RecentItem,
+  SearchResult,
   Table,
   TableId,
   TestColumnWithBinningSpec,
@@ -53,6 +54,8 @@ import {
   createMockDatabase,
   createMockField,
   createMockRecentCollectionItem,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockTable,
 } from "metabase-types/api/mocks";
 import {
@@ -399,14 +402,14 @@ function setup({
   step?: NotebookStep;
   readOnly?: boolean;
   recentItems?: RecentItem[];
-  searchItems?: CollectionItem[];
+  searchItems?: SearchResult[];
   rootCollectionItems?: CollectionItem[];
 } = {}) {
   const updateQuery = jest.fn();
   const mockWindowOpen = jest.spyOn(window, "open").mockImplementation();
 
   setupDatabasesEndpoints(DATABASES);
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchItems }));
   setupRecentViewsAndSelectionsEndpoints(recentItems, ["selections"]);
   setupCollectionByIdEndpoint({
     collections: [ROOT_COLLECTION, PERSONAL_COLLECTION],
@@ -629,8 +632,18 @@ describe("Notebook Editor > Join Step", () => {
         }),
       ],
       searchItems: [
-        createMockCollectionItem({ ...MODEL, model: "dataset" }),
-        createMockCollectionItem(QUESTION),
+        createMockSearchResult({
+          id: MODEL.id,
+          name: MODEL.name,
+          model: "dataset",
+          database_id: MODEL.database_id,
+        }),
+        createMockSearchResult({
+          id: QUESTION.id,
+          name: QUESTION.name,
+          model: "card",
+          database_id: QUESTION.database_id,
+        }),
       ],
     });
 

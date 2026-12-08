@@ -1,6 +1,6 @@
 import {
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import { renderWithProviders, screen } from "__support__/ui";
@@ -45,7 +45,7 @@ function setup({
   const onDatabaseChange = jest.fn();
 
   setupDatabasesEndpoints([mockDatabase]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   renderWithProviders(
     <Route

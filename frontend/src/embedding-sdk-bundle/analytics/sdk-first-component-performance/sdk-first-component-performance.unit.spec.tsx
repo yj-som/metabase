@@ -16,7 +16,7 @@ import {
   setupDatabasesEndpoints,
   setupEmbeddingDataPickerDecisionEndpoints,
   setupNotFoundCardEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueryEndpoints } from "__support__/server-mocks/dashcard";
 import {
@@ -394,7 +394,7 @@ describe("embedding_sdk_first_component_performance", () => {
           collections: [createMockCollection({ id: 1 })],
         });
         setupEmbeddingDataPickerDecisionEndpoints("flat");
-        setupSearchEndpoints([]);
+        setupSearchEndpoint();
 
         renderSdkComponent(<InteractiveQuestion questionId="new" />);
 

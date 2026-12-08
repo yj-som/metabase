@@ -2,9 +2,10 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
 import {
+  getMatchingSearchResponse,
   setupCollectionsEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
 import { createMockSettingsState, createMockState } from "__support__/state";
@@ -15,14 +16,16 @@ import {
   waitForLoaderToBeRemoved,
   within,
 } from "__support__/ui";
+import { ROOT_COLLECTION } from "metabase/common/collections/constants";
 import { SearchBar } from "metabase/nav/components/search/SearchBar";
 import { Route } from "metabase/router";
 import * as iframeUtils from "metabase/utils/iframe";
 import { checkNotNull } from "metabase/utils/types";
-import type { CollectionItem, RecentItem } from "metabase-types/api";
+import type { RecentItem, SearchResult } from "metabase-types/api";
 import {
-  createMockCollectionItem,
+  createMockCollection,
   createMockRecentTableItem,
+  createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
 
@@ -33,15 +36,16 @@ jest.mock("metabase/utils/constants", () => ({
   SEARCH_DEBOUNCE_DURATION: 0,
 }));
 
-const TEST_SEARCH_RESULTS: CollectionItem[] = [
+const TEST_SEARCH_RESULTS: SearchResult[] = [
   "Card ABC",
   "Card BCD",
   "Card CDE",
   "Card DEF",
 ].map((name, index) =>
-  createMockCollectionItem({
+  createMockSearchResult({
     name,
     id: index + 1,
+    collection: createMockCollection(ROOT_COLLECTION),
   }),
 );
 
@@ -69,7 +73,7 @@ const setup = ({
     }),
   });
 
-  setupSearchEndpoints(searchResultItems);
+  setupSearchEndpoint(getMatchingSearchResponse(searchResultItems));
   setupRecentViewsEndpoints(recentViewsItems);
   setupUserRecipientsEndpoint({ users: [createMockUser()] });
   setupCollectionsEndpoints({ collections: [] });
@@ -183,7 +187,7 @@ describe("SearchBar", () => {
     it("should only search and open full page search when a text query is entered", async () => {
       const { router } = setup({
         searchResultItems: [
-          createMockCollectionItem({ id: 11, name: "Orders in a dashboard" }),
+          createMockSearchResult({ id: 11, name: "Orders in a dashboard" }),
         ],
       });
 

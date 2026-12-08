@@ -15,7 +15,7 @@ import {
   setupNativeQuerySnippetEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import type { MockResponse } from "__support__/server-mocks/types";
 import { mockSettings } from "__support__/settings";
@@ -51,6 +51,7 @@ import {
   createMockDatabase,
   createMockNativeQuerySnippet,
   createMockQueryAction,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockSnippetDependencyNode,
   createMockSnippetDependencyNodeData,
@@ -368,26 +369,28 @@ function setupEntityTypes({ delay = 0 }: SetupEntityTypesOpts = {}) {
   setupListDataAppsEndpoint([]);
   setupDatabasesEndpoints([SAMPLE_DATABASE]);
   setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
-  setupNamespacedRootCollectionEndpoints({
-    rootCollection: ROOT_COLLECTION,
-    rootCollectionItems: ROOT_ITEMS.map(({ item }) => item),
-    namespaceRootItems: {
-      transforms: [TABLE_BASED_TRANSFORM.item],
-      snippets: [EMPTY_SNIPPET.item],
-      "data-actions": [
-        createMockCollectionItem({
-          id: DATA_ACTIONS_FOLDER_ID,
-          model: "collection",
-          name: DATA_ACTIONS_FOLDER.name,
-          namespace: "data-actions",
-          here: ["action"],
-          below: [],
-          location: "/",
-        }),
-      ],
+  setupNamespacedRootCollectionEndpoints(
+    {
+      rootCollection: ROOT_COLLECTION,
+      rootCollectionItems: ROOT_ITEMS.map(({ item }) => item),
+      namespaceRootItems: {
+        transforms: [TABLE_BASED_TRANSFORM.item],
+        snippets: [EMPTY_SNIPPET.item],
+        "data-actions": [
+          createMockCollectionItem({
+            id: DATA_ACTIONS_FOLDER_ID,
+            model: "collection",
+            name: DATA_ACTIONS_FOLDER.name,
+            namespace: "data-actions",
+            here: ["action"],
+            below: [],
+            location: "/",
+          }),
+        ],
+      },
     },
-    delay,
-  });
+    { delay },
+  );
   setupCollectionByIdEndpoint({
     collections: [PERSONAL_COLLECTION, DATA_ACTIONS_FOLDER],
   });
@@ -584,7 +587,9 @@ describe("EntryPickerModal entity search", () => {
     "finds $target.name in the picker search everywhere and picks it as the entry (responses delayed $delay ms)",
     async ({ target, model, delay }) => {
       setupEntityTypes({ delay });
-      setupSearchEndpoints(SEARCH_RESULTS, delay);
+      setupSearchEndpoint(createMockSearchResponse({ data: SEARCH_RESULTS }), {
+        delay,
+      });
       const { onChange } = renderEntityTypePicker();
 
       expect(

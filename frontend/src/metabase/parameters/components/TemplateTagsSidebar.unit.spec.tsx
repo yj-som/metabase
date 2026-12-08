@@ -7,7 +7,7 @@ import {
 import {
   setupDatabasesEndpoints,
   setupParameterValuesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import { createMockEntitiesState } from "__support__/store";
@@ -64,7 +64,7 @@ const setup = ({ canUseSampleDatabase }: SetupOpts = {}) => {
   const question = new Question(card, metadata);
 
   setupDatabasesEndpoints([sampleDatabase, writableDatabase]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupParameterValuesEndpoints({ values: [], has_more_values: false });
 
   renderWithProviders(

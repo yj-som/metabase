@@ -5,7 +5,7 @@ import {
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -15,6 +15,7 @@ import * as iframeUtils from "metabase/utils/iframe";
 import type { SearchResult } from "metabase-types/api";
 import {
   createMockCollection,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -38,7 +39,9 @@ const setup = ({
   searchResultsDelay?: number;
 } = {}) => {
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints(searchResults, searchResultsDelay);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }), {
+    delay: searchResultsDelay,
+  });
   setupRecentViewsEndpoints([]);
   setupUserMetabotPermissionsEndpoint();
   setupCollectionByIdEndpoint({

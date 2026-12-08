@@ -5,7 +5,7 @@ import {
   setupCardEndpoints,
   setupCardQueryEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSearchErrorEndpoint,
   setupSettingsEndpoints,
 } from "__support__/server-mocks";
@@ -19,6 +19,7 @@ import {
   createMockCard,
   createMockCollection,
   createMockDataset,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTokenFeatures,
   createMockUser,
@@ -268,7 +269,9 @@ export function setup({
   } else if (searchError) {
     setupSearchErrorEndpoint();
   } else {
-    setupSearchEndpoints(metrics.map(createMockSearchResult));
+    setupSearchEndpoint(
+      createMockSearchResponse({ data: metrics.map(createMockSearchResult) }),
+    );
   }
   setupRecentViewsEndpoints(recentMetrics);
 

@@ -2,6 +2,7 @@ import fetchMock from "fetch-mock";
 
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupCollectionsEndpoints,
@@ -9,7 +10,7 @@ import {
   setupListDataAppsEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -34,8 +35,8 @@ import {
   createMockDatabase,
   createMockRecentCollectionItem,
   createMockRecentTableItem,
+  createMockSearchResponse,
   createMockSearchResult,
-  createMockSearchResults,
   createMockTable,
   createMockTokenFeatures,
 } from "metabase-types/api/mocks";
@@ -45,8 +46,8 @@ import {
   type EntityPickerModalProps,
 } from "../EntityPickerModal";
 
-const mockSearchResults = createMockSearchResults({
-  items: [
+const mockSearchResults = createMockSearchResponse({
+  data: [
     createMockSearchResult({
       name: "Search Result Collection 0",
       model: "collection",
@@ -410,7 +411,7 @@ export const setup = async ({
   }
   if (dataApps) {
     setupEnterpriseOnlyPlugin("data-apps");
-    setupListDataAppsEndpoint(dataApps, dataAppsDelayMs);
+    setupListDataAppsEndpoint(dataApps, { delay: dataAppsDelayMs });
   }
   fetchMock.get(
     "path:/api/ee/library",
@@ -473,9 +474,9 @@ export const setup = async ({
   }
 
   if (searchResults) {
-    setupSearchEndpoints(searchResults);
+    setupSearchEndpoint(getMatchingSearchResponse(searchResults));
   } else {
-    fetchMock.get("path:/api/search", mockSearchResults);
+    setupSearchEndpoint(mockSearchResults);
   }
   fetchMock.get("path:/api/user/recipients", { data: [] });
   const onChange = jest.fn();

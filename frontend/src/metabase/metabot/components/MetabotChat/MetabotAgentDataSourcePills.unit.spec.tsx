@@ -572,7 +572,7 @@ describe("MetabotAgentDataSourcePills", () => {
   });
 
   it("shows a loading skeleton while loading table source details", async () => {
-    setupGetTableEndpoint(ORDERS_TABLE, { delay: 50 });
+    setupGetTableEndpoint(ORDERS_TABLE, {}, { delay: 50 });
     setupGetDatabaseEndpoint(DATABASE);
 
     renderMbqlPills({

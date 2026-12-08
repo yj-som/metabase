@@ -3,6 +3,7 @@ import fetchMock from "fetch-mock";
 
 import { createMockMetadata } from "__support__/metadata";
 import {
+  getMatchingSearchResponse,
   setupCardQueryMetadataEndpoint,
   setupCardsEndpoints,
   setupCardsUsingModelEndpoint,
@@ -12,7 +13,7 @@ import {
   setupExecuteActionEndpoint,
   setupModelActionsEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { createMockSettingsState, createMockState } from "__support__/state";
@@ -275,7 +276,7 @@ async function setup({
   setupCollectionsEndpoints({ collections });
   const withPalette = paletteSearchResults != null;
   if (withPalette) {
-    setupSearchEndpoints(paletteSearchResults);
+    setupSearchEndpoint(getMatchingSearchResponse(paletteSearchResults));
     setupRecentViewsEndpoints([]);
     setupUserMetabotPermissionsEndpoint();
     setupCollectionByIdEndpoint({

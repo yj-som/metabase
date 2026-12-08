@@ -22,7 +22,7 @@ import {
   setupPropertiesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTimelinesEndpoints,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
@@ -323,7 +323,7 @@ export const setup = async ({
   setupUserMetabotPermissionsEndpoint();
   setupDatabasesEndpoints([database]);
   setupCardDataset({ dataset });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupPropertiesEndpoints(createMockSettings(settings));
   setupCollectionsEndpoints({ collections: [] });
   setupBookmarksEndpoints(bookmarks);

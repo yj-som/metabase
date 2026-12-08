@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   DependencyCountsResponse,
@@ -8,16 +8,16 @@ import type {
   ListUnreferencedGraphNodesResponse,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export function setupDependencyCountsEndpoint(
   response: MockResponse<DependencyCountsResponse> = {
     breaking: 0,
     unreferenced: 0,
   },
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/dependencies/counts", response, options);
+  fetchMock.get("path:/api/ee/dependencies/counts", response, opts);
 }
 
 export function setupDependencyCountsErrorEndpoint() {

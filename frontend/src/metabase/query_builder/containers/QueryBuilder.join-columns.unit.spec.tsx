@@ -5,7 +5,7 @@ import {
   setupCardEndpoints,
   setupCardQueryMetadataEndpoint,
   setupCardsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockGetBoundingClientRect, screen, within } from "__support__/ui";
 import { serializeCardForUrl } from "metabase/common/utils/card";
@@ -17,7 +17,8 @@ import {
 import {
   createMockCard,
   createMockCardQueryMetadata,
-  createMockCollectionItem,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockUnsavedCard,
 } from "metabase-types/api/mocks";
 import { PRODUCTS_ID, SAMPLE_DB_ID } from "metabase-types/api/mocks/presets";
@@ -131,15 +132,17 @@ describe("QueryBuilder > notebook joins on saved questions", () => {
         cards: [Q1, Q2],
       }),
     });
-    setupSearchEndpoints(
-      CARDS.map((card) =>
-        createMockCollectionItem({
-          id: card.id,
-          name: card.name,
-          model: "card",
-          database_id: SAMPLE_DB_ID,
-        }),
-      ),
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: CARDS.map((card) =>
+          createMockSearchResult({
+            id: card.id,
+            name: card.name,
+            model: "card",
+            database_id: SAMPLE_DB_ID,
+          }),
+        ),
+      }),
     );
 
     const joinStep = await screen.findByTestId("step-join-0-0");

@@ -4,6 +4,7 @@ import fetchMock from "fetch-mock";
 import {
   getLastCheckReplaceSourceRequest,
   getLastReplaceSourceRequest,
+  getMatchingSearchResponse,
   setupCardEndpoints,
   setupCheckReplaceSourceEndpoint,
   setupCollectionByIdEndpoint,
@@ -13,7 +14,7 @@ import {
   setupListGraphNodeDependentsEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
   setupReplaceSourceEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -209,18 +210,20 @@ function setup({ dependents = DEPENDENTS, sourceErrors = [] }: SetupOpts = {}) {
     setupTableEndpoints(table),
   );
   setupCardEndpoints(QUESTION_ON_SOURCE);
-  setupSearchEndpoints(
-    TARGET_TABLES.map((table) =>
-      createMockSearchResult({
-        id: table.id,
-        model: "table",
-        name: table.display_name,
-        table_id: Number(table.id),
-        table_schema: "public",
-        database_id: DATABASE.id,
-        database_name: DATABASE.name,
-        collection: ROOT_COLLECTION,
-      }),
+  setupSearchEndpoint(
+    getMatchingSearchResponse(
+      TARGET_TABLES.map((table) =>
+        createMockSearchResult({
+          id: table.id,
+          model: "table",
+          name: table.display_name,
+          table_id: Number(table.id),
+          table_schema: "public",
+          database_id: DATABASE.id,
+          database_name: DATABASE.name,
+          collection: ROOT_COLLECTION,
+        }),
+      ),
     ),
   );
 

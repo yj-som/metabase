@@ -12,7 +12,7 @@ import {
   setupErrorParameterValuesEndpoints,
   setupParameterValuesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUnauthorizedCardsEndpoints,
   setupUnauthorizedCollectionsEndpoints,
 } from "__support__/server-mocks";
@@ -1159,7 +1159,7 @@ const setup = async ({
   const onClose = jest.fn();
 
   setupDatabasesEndpoints(databases);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsAndSelectionsEndpoints([]);
   setupCollectionByIdEndpoint({
     collections: [rootCollection, personalCollection],

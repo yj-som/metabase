@@ -8,7 +8,7 @@ import {
   setupCollectionItemsEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSegmentsEndpoints,
 } from "__support__/server-mocks";
 import {
@@ -81,7 +81,7 @@ interface SetupOpts {
 const setup = ({ initialRoute = FORM_URL, segments = [] }: SetupOpts = {}) => {
   mockGetBoundingClientRect();
   setupDatabasesEndpoints([createSampleDatabase()]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCardDataset({
     dataset: {
       data: {

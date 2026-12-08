@@ -39,7 +39,7 @@ const setup = ({
 }: SetupOpts): {
   clickNextParameterButton: () => Promise<void>;
 } => {
-  setupSubscriptionsEndpoint(subscriptions, { delay: subscriptionsDelay });
+  setupSubscriptionsEndpoint(subscriptions, {}, { delay: subscriptionsDelay });
 
   const NEXT_PARAMETER_BUTTON_ID = "parameter-sidebar-test-change";
 

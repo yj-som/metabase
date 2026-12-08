@@ -6,7 +6,7 @@ import {
   setupDatabasesEndpoints,
   setupParameterValuesEndpoints,
   setupSchemaEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -54,7 +54,7 @@ const setup = ({ query, templateTags = [], loadedTableIds }: SetupOpts) => {
   const metadata = createMockMetadataFromState(state);
   const question = new Question(card, metadata);
 
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupParameterValuesEndpoints({ values: [], has_more_values: false });
 
   const setTemplateTag = jest.fn<void, [TemplateTag]>();

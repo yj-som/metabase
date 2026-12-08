@@ -24,6 +24,8 @@ import {
   createMockUpdateRemoteSyncSettingsResponse,
 } from "metabase-types/api/mocks";
 
+import type { MockRequestOpts } from "./types";
+
 export function setupRemoteSyncBranchesEndpoint(
   response: GetBranchesResponse = createMockGetBranchesResponse(),
 ) {
@@ -61,11 +63,9 @@ export function setupRemoteSyncHasRemoteChangesEndpoint(
 
 export function setupRemoteSyncCurrentTaskEndpoint(
   task: RemoteSyncTask | null = null,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/remote-sync/current-task", task ?? 204, {
-    delay,
-  });
+  fetchMock.get("path:/api/ee/remote-sync/current-task", task ?? 204, opts);
 }
 
 export function setupRemoteSyncCurrentTaskEndpointError() {
@@ -78,12 +78,9 @@ export function setupRemoteSyncCancelTaskEndpoint() {
 
 export function setupRemoteSyncExportPreflightEndpoint(
   response: ExportPreflightResponse = createMockExportPreflightResponse(),
-  { delay, repeat }: { delay?: number; repeat?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/remote-sync/export-preflight", response, {
-    delay,
-    repeat,
-  });
+  fetchMock.get("path:/api/ee/remote-sync/export-preflight", response, opts);
 }
 
 export function setupRemoteSyncExportPreflightEndpointError() {

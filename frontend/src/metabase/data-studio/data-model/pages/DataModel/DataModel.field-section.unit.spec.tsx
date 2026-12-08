@@ -15,7 +15,7 @@ import {
   setupGetDatabaseEndpoint,
   setupLibraryEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTablesBulkEndpoints,
   setupUserAcknowledgementEndpoints,
   setupUserMetabotPermissionsEndpoint,
@@ -264,7 +264,7 @@ function setupRootCollectionEndpoint() {
 }
 
 function setupCommandPaletteEndpoints() {
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsEndpoints([]);
   setupUserMetabotPermissionsEndpoint();
   setupRootCollectionEndpoint();

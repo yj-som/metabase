@@ -7,7 +7,7 @@ import {
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
   setupFieldValuesEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { renderWithProviders, screen } from "__support__/ui";
 import * as Lib from "metabase-lib";
@@ -87,7 +87,7 @@ function setup({
     ),
   };
   setupDatabasesEndpoints([database]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupFieldValuesEndpoint(
     createMockFieldValues({ field_id: ORDERS.QUANTITY, values: [] }),
   );

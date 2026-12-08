@@ -19,7 +19,7 @@ import {
 } from "metabase-types/api/mocks";
 
 import { PERMISSION_ERROR } from "./constants";
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 import { parseObjectRequestBody } from "./util";
 
 const mockTrashCollection = createMockCollection({
@@ -461,21 +461,22 @@ export function setupRootCollectionItemsEndpoint({
  * `setupCollectionByIdEndpoint`: fetch-mock answers with the first route that
  * matches.
  */
-export function setupNamespacedRootCollectionEndpoints({
-  rootCollection,
-  rootCollectionItems,
-  namespaceRootItems = {},
-  forbiddenNamespaces = [],
-  delay,
-}: {
-  rootCollection: Collection;
-  rootCollectionItems: CollectionItem[];
-  namespaceRootItems?: Partial<
-    Record<NonNullable<CollectionNamespace>, CollectionItem[]>
-  >;
-  forbiddenNamespaces?: NonNullable<CollectionNamespace>[];
-  delay?: number;
-}) {
+export function setupNamespacedRootCollectionEndpoints(
+  {
+    rootCollection,
+    rootCollectionItems,
+    namespaceRootItems = {},
+    forbiddenNamespaces = [],
+  }: {
+    rootCollection: Collection;
+    rootCollectionItems: CollectionItem[];
+    namespaceRootItems?: Partial<
+      Record<NonNullable<CollectionNamespace>, CollectionItem[]>
+    >;
+    forbiddenNamespaces?: NonNullable<CollectionNamespace>[];
+  },
+  opts?: MockRequestOpts,
+) {
   const getNamespace = (url: string) =>
     new URL(url).searchParams.get("namespace");
   const itemsByNamespace = new Map<string, CollectionItem[]>(
@@ -493,7 +494,7 @@ export function setupNamespacedRootCollectionEndpoints({
         ? { status: 403, body: PERMISSION_ERROR }
         : { ...rootCollection, namespace };
     },
-    { name: "namespaced-collection-root", delay },
+    { name: "namespaced-collection-root", ...opts },
   );
   fetchMock.get(
     "path:/api/collection/root/items",
@@ -511,7 +512,7 @@ export function setupNamespacedRootCollectionEndpoints({
         offset: null,
       };
     },
-    { name: "namespaced-root-collection-items", delay },
+    { name: "namespaced-root-collection-items", ...opts },
   );
 }
 
@@ -873,12 +874,11 @@ export function setupCollectionTreeEndpoint(
   collections: Collection[],
   {
     namespace,
-    delay,
   }: {
     /** When set, other namespaces get an empty tree. */
     namespace?: NonNullable<CollectionNamespace>;
-    delay?: number;
   } = {},
+  opts?: MockRequestOpts,
 ) {
   fetchMock.removeRoute("collection-tree-simple");
   fetchMock.get(
@@ -891,6 +891,6 @@ export function setupCollectionTreeEndpoint(
         ? collections
         : [];
     },
-    { name: "collection-tree-simple", delay },
+    { name: "collection-tree-simple", ...opts },
   );
 }

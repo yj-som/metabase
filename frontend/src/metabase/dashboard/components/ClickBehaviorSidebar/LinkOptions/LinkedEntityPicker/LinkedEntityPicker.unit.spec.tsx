@@ -8,7 +8,7 @@ import {
   setupDashboardEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockDashboardState } from "__support__/state";
 import {
@@ -35,6 +35,7 @@ import {
   createMockDashboard,
   createMockDashboardCard,
   createMockDashboardTab,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -102,7 +103,7 @@ function setup({
   }
   setupCollectionsEndpoints({ collections: COLLECTIONS });
   setupCollectionByIdEndpoint({ collections: COLLECTIONS });
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }));
   setupCollectionItemsEndpoint({
     collection: ROOT_COLLECTION,
     collectionItems,

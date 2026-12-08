@@ -6,7 +6,7 @@ import {
   setupCollectionItemsEndpoint,
   setupDatabaseListEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import {
@@ -22,6 +22,7 @@ import {
   createMockCollectionItem,
   createMockDatabase,
   createMockMeasure,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockSettings,
   createMockTable,
@@ -55,18 +56,22 @@ function setup() {
     collection: LIBRARY_COLLECTION,
     collectionItems: [LIBRARY_METRICS_COLLECTION],
   });
-  setupSearchEndpoints([
-    createMockSearchResult({
-      id: 1,
-      model: "metric",
-      name: "Revenue",
-      collection: {
-        id: LIBRARY_METRICS_COLLECTION.id,
-        name: LIBRARY_METRICS_COLLECTION.name,
-        archived: false,
-      },
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: [
+        createMockSearchResult({
+          id: 1,
+          model: "metric",
+          name: "Revenue",
+          collection: {
+            id: LIBRARY_METRICS_COLLECTION.id,
+            name: LIBRARY_METRICS_COLLECTION.name,
+            archived: false,
+          },
+        }),
+      ],
     }),
-  ]);
+  );
 
   const settings = mockSettings(
     createMockSettings({
@@ -170,14 +175,18 @@ describe("MetricSearchDropdown > browsing measures", () => {
       collection: createMockCollection({ id: 1 }),
       collectionItems: [],
     });
-    setupSearchEndpoints([
-      createMockSearchResult({
-        id: TEST_MEASURE.id,
-        model: "measure",
-        name: TEST_MEASURE.name,
-        table_id: ORDERS_TABLE.id,
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: [
+          createMockSearchResult({
+            id: TEST_MEASURE.id,
+            model: "measure",
+            name: TEST_MEASURE.name,
+            table_id: ORDERS_TABLE.id,
+          }),
+        ],
       }),
-    ]);
+    );
 
     renderWithProviders(
       <MetricSearchDropdown

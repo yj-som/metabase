@@ -12,7 +12,7 @@ import {
   setupListSyncableDatabaseSchemasEndpoint,
   setupNativeQuerySnippetEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSnippetCollectionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -164,7 +164,7 @@ function setup({
   setupNativeQuerySnippetEndpoints();
   setupSnippetCollectionsEndpoint();
   setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCollectionByIdEndpoint({ collections: [ROOT] });
   setupCollectionItemsEndpoint({
     collection: ROOT,

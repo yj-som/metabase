@@ -11,7 +11,7 @@ import {
   setupDatabasesEndpoints,
   setupDeleteBookmarkEndpoint,
   setupNullGetUserKeyValueEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupStatefulBookmarksEndpoints,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
@@ -144,7 +144,7 @@ async function setup({
     setupBookmarksEndpoints(bookmarks);
   }
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupNullGetUserKeyValueEndpoints();
   setupDashboardQuestionCandidatesEndpoint([]);
   setupUserMetabotPermissionsEndpoint();

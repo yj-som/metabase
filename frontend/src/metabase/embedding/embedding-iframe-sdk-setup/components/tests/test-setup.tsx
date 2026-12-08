@@ -9,7 +9,7 @@ import {
   setupDatabasesEndpoints,
   setupNotificationChannelsEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateSettingEndpoint,
   setupUpdateSettingsEndpoint,
 } from "__support__/server-mocks";
@@ -80,7 +80,7 @@ export const setup = (options?: {
   });
 
   setupRecentViewsAndSelectionsEndpoints([], ["selections", "views"]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabasesEndpoints([mockDatabase]);
   setupCollectionByIdEndpoint({
     collections: [createMockCollection({ id: "root", name: "Our analytics" })],

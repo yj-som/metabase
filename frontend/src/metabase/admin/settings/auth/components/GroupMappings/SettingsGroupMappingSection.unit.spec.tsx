@@ -113,8 +113,8 @@ const setup = async ({
     ...toDefinitions(settingValues).filter(({ key }) => !listedKeys.has(key)),
   ]);
   const settingsStore = setupStatefulSettingsEndpoints(settings, {
-    updateDelay,
-    readDelay,
+    readOpts: { delay: readDelay },
+    updateOpts: { delay: updateDelay },
   });
   if (groupsStatus == null) {
     setupGroupsEndpoint(GROUPS, { delay: groupsDelay });

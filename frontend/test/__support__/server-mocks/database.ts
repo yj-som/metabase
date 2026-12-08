@@ -17,13 +17,11 @@ import type {
 
 import { PERMISSION_ERROR } from "./constants";
 import { setupTableEndpoints } from "./table";
+import type { MockRequestOpts } from "./types";
 import { parseObjectRequestBody } from "./util";
 
-export function setupGetDatabaseEndpoint(
-  db: Database,
-  { delay }: { delay?: number } = {},
-) {
-  fetchMock.get(`path:/api/database/${db.id}`, db, { delay });
+export function setupGetDatabaseEndpoint(db: Database, opts?: MockRequestOpts) {
+  fetchMock.get(`path:/api/database/${db.id}`, db, opts);
 }
 
 export function setupDatabaseEndpoints(db: Database) {
@@ -160,22 +158,19 @@ export function setupUpdateDatabaseEndpointError(databaseId: Database["id"]) {
   fetchMock.put(`path:/api/database/${databaseId}`, { status: 500 });
 }
 
-export function setupDeleteDatabaseEndpointError({
-  databaseId,
-  status,
-  body,
-  delay = 0,
-}: {
-  databaseId: DatabaseId;
-  status: number;
-  body: Record<string, unknown>;
-  delay?: number;
-}) {
-  fetchMock.delete(
-    `path:/api/database/${databaseId}`,
-    { status, body },
-    { delay },
-  );
+export function setupDeleteDatabaseEndpointError(
+  {
+    databaseId,
+    status,
+    body,
+  }: {
+    databaseId: DatabaseId;
+    status: number;
+    body: Record<string, unknown>;
+  },
+  opts?: MockRequestOpts,
+) {
+  fetchMock.delete(`path:/api/database/${databaseId}`, { status, body }, opts);
 }
 
 export function setupDatabaseNotFoundEndpoint(databaseId: DatabaseId) {
@@ -315,14 +310,14 @@ export const setupListDatabaseSchemasEndpoint = (
   });
 };
 
-export function setupDatabaseIdFieldsEndpoints({
-  database: { id, tables = [] },
-  delay,
-}: {
-  database: Database;
-  /** Holds the response for this many milliseconds */
-  delay?: number;
-}) {
+export function setupDatabaseIdFieldsEndpoints(
+  {
+    database: { id, tables = [] },
+  }: {
+    database: Database;
+  },
+  opts?: MockRequestOpts,
+) {
   const fields = tables.flatMap((table) =>
     (table.fields ?? [])
       .filter((field) => isTypePK(field.semantic_type))
@@ -334,7 +329,7 @@ export function setupDatabaseIdFieldsEndpoints({
 
   fetchMock.get(`path:/api/database/${id}/idfields`, fields, {
     name,
-    delay,
+    ...opts,
   });
 }
 

@@ -18,7 +18,7 @@ import {
   setupDatabasesEndpoints,
   setupEmbeddingDataPickerDecisionEndpoints,
   setupNotificationChannelsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
@@ -62,6 +62,7 @@ import {
   createMockDataset,
   createMockDatasetData,
   createMockModelResult,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTokenFeatures,
   createMockUser,
@@ -177,7 +178,7 @@ const setup = async ({
    * These endpoints are used in query editor, we don't care about their values,
    * we just need to mock them to not fail fetch-mock's unmocked responses error.
    */
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabaseListEndpoint([]);
 
   renderWithSDKProviders(
@@ -363,17 +364,21 @@ describe('questionId: "new"', () => {
       collections: [createMockCollection({ id: 1 })],
     });
     setupEmbeddingDataPickerDecisionEndpoints("flat");
-    setupSearchEndpoints([
-      createMockModelResult({
-        id: 1,
-        name: "Orders model",
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: [
+          createMockModelResult({
+            id: 1,
+            name: "Orders model",
+          }),
+          createMockSearchResult({
+            id: 2,
+            name: "Revenue",
+            model: "metric",
+          }),
+        ],
       }),
-      createMockSearchResult({
-        id: 2,
-        name: "Revenue",
-        model: "metric",
-      }),
-    ]);
+    );
 
     renderWithSDKProviders(
       <InteractiveQuestion questionId={questionId} dataPicker={dataPicker} />,
@@ -446,7 +451,7 @@ describe("native query prop (Metabot SQL editor)", () => {
     setupCollectionByIdEndpoint({
       collections: [createMockCollection({ id: 1 })],
     });
-    setupSearchEndpoints([]);
+    setupSearchEndpoint();
 
     renderWithSDKProviders(
       <InteractiveQuestionInternal query={NATIVE_QUERY_PATH} />,

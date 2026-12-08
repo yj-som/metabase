@@ -1,13 +1,13 @@
 import { VisualState, useKBar } from "kbar";
 import { useEffect } from "react";
-import _ from "underscore";
 
 import { setupEnterprisePlugins } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -17,12 +17,12 @@ import {
   createMockState,
 } from "__support__/state";
 import { renderWithProviders } from "__support__/ui";
+import { ROOT_COLLECTION } from "metabase/common/collections/constants";
 import { useCommandPalette } from "metabase/palette/hooks/useCommandPalette";
 import { useCommandPaletteBasicActions } from "metabase/palette/hooks/useCommandPaletteBasicActions";
 import { Route, useLocation, useParams } from "metabase/router";
 import { parseSearchQuery } from "metabase/utils/browser";
 import type {
-  CollectionItem,
   Database,
   RecentItem,
   SearchResult,
@@ -31,9 +31,9 @@ import type {
 } from "metabase-types/api";
 import {
   createMockCollection,
-  createMockCollectionItem,
   createMockDatabase,
   createMockRecentCollectionItem,
+  createMockSearchResult,
   createMockTokenFeatures,
   createMockUser,
   createMockUserMetabotPermissions,
@@ -91,21 +91,22 @@ const collection_1 = createMockCollection({
 });
 
 //Verified, but no collection details present
-const model_1 = createMockCollectionItem({
+const model_1 = createMockSearchResult({
   model: "dataset",
   name: "Foo Question",
   moderated_status: "verified",
   id: 1,
+  collection: createMockCollection(ROOT_COLLECTION),
 });
 
-const model_2 = createMockCollectionItem({
+const model_2 = createMockSearchResult({
   model: "dataset",
   name: "Bar Question",
   collection: collection_1,
   id: 2,
 });
 
-const dashboard = createMockCollectionItem({
+const dashboard = createMockSearchResult({
   model: "dashboard",
   name: "Bar Dashboard",
   collection: collection_1,
@@ -113,7 +114,8 @@ const dashboard = createMockCollectionItem({
 });
 
 const recents_1 = createMockRecentCollectionItem({
-  ..._.pick(model_1, "id", "name"),
+  id: 1,
+  name: "Foo Question",
   model: "dataset",
   moderated_status: "verified",
   parent_collection: {
@@ -122,7 +124,8 @@ const recents_1 = createMockRecentCollectionItem({
   },
 });
 const recents_2 = createMockRecentCollectionItem({
-  ..._.pick(dashboard, "id", "name"),
+  id: 1,
+  name: "Bar Dashboard",
   model: "dashboard",
   parent_collection: {
     // Unjustified type cast. FIXME
@@ -140,7 +143,7 @@ export interface CommonSetupProps {
   query?: string;
   settings?: Partial<Settings>;
   recents?: RecentItem[];
-  searchItems?: (CollectionItem | SearchResult)[];
+  searchItems?: SearchResult[];
   isEE?: boolean;
   isAdmin?: boolean;
   databases?: Database[];
@@ -161,7 +164,7 @@ export const commonSetup = ({
   setupUserMetabotPermissionsEndpoint(
     createMockUserMetabotPermissions(metabotPermissions),
   );
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(getMatchingSearchResponse(searchItems));
   setupRecentViewsEndpoints(recents);
   setupCollectionByIdEndpoint({
     collections: [createMockCollection({ id: "root", can_write: true })],

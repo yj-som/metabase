@@ -4,7 +4,7 @@ import {
   setupDatabasesEndpoints,
   setupPopularItemsEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import {
@@ -39,7 +39,7 @@ const setup = async ({ dashboardId, dashboardResponse }: SetupOpts = {}) => {
   });
 
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsEndpoints([]);
   setupPopularItemsEndpoints([]);
   if (dashboardId !== undefined) {

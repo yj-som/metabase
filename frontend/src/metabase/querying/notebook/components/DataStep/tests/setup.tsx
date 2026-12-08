@@ -2,10 +2,12 @@ import { useState } from "react";
 
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
+  getScopedSearchResponse,
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { renderWithProviders, waitForLoaderToBeRemoved } from "__support__/ui";
 import { ROOT_COLLECTION } from "metabase/common/collections/constants";
@@ -15,6 +17,7 @@ import type { Database, SearchResult } from "metabase-types/api";
 import {
   createMockCollection,
   createMockModelResult,
+  createMockSearchResponse,
 } from "metabase-types/api/mocks";
 import { createSampleDatabase } from "metabase-types/api/mocks/presets";
 
@@ -61,16 +64,22 @@ export const setup = async ({
 
   // In embedding SDK we call a different endpoint because we use a different data picker (metabase#52889)
   if (isEmbeddingSdk) {
-    setupSearchEndpoints([
-      createMockModelResult({
-        id: 0,
-        name: "Products",
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: [
+          createMockModelResult({
+            id: 0,
+            name: "Products",
+          }),
+        ],
       }),
-    ]);
+    );
   } else {
-    setupSearchEndpoints(searchItems, undefined, {
-      filterByScope: filterSearchByScope,
-    });
+    setupSearchEndpoint(
+      filterSearchByScope
+        ? getScopedSearchResponse(searchItems)
+        : getMatchingSearchResponse(searchItems),
+    );
   }
 
   renderWithProviders(

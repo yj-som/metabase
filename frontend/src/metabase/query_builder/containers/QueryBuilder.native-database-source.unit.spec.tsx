@@ -11,7 +11,7 @@ import {
   setupNativeQuerySnippetEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTimelinesEndpoints,
   setupUpdateSettingEndpoint,
   setupUserMetabotPermissionsEndpoint,
@@ -82,7 +82,7 @@ const setup = async ({
   setupAdhocQueryMetadataEndpoint(createMockCardQueryMetadata({ databases }));
   setupCollectionsEndpoints({ collections: [] });
   setupNativeQuerySnippetEndpoints();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupBookmarksEndpoints([]);
   setupTimelinesEndpoints([]);
   setupRecentViewsEndpoints([]);

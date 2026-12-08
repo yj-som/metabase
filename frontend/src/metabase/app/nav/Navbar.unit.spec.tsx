@@ -8,7 +8,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupGdriveGetFolderEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSettingEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
@@ -78,7 +78,7 @@ async function setup({
   setupCollectionByIdEndpoint({ collections });
   setupUserMetabotPermissionsEndpoint();
   setupDatabasesEndpoints([createMockDatabase()]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCollectionItemsEndpoint({
     collection: createMockCollection(ROOT_COLLECTION),
     collectionItems: collections.map(createMockCollectionItemFromCollection),

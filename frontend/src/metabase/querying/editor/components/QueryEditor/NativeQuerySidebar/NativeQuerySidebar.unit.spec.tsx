@@ -1,7 +1,7 @@
 import { createMockMetadata } from "__support__/metadata";
 import {
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   renderWithProviders,
@@ -49,7 +49,7 @@ function setup({
   const onToggleTemplateTagsSidebar = jest.fn();
 
   setupDatabasesEndpoints([database]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   renderWithProviders(
     <NativeQuerySidebar

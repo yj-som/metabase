@@ -5,7 +5,7 @@ import {
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -28,7 +28,7 @@ type SetupOpts = {
 
 const setup = async ({ isAdmin = true }: SetupOpts = {}) => {
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsEndpoints([]);
   setupUserMetabotPermissionsEndpoint();
   setupCollectionByIdEndpoint({

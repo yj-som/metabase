@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   CardQueryMetadata,
@@ -13,14 +13,14 @@ import type { MockDatasetOpts } from "metabase-types/api/mocks";
 import { createMockDataset } from "metabase-types/api/mocks";
 import { isObject } from "metabase-types/guards";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 import { parseRequestBody } from "./util";
 
 export function setupAdhocQueryEndpoint(
   response: MockResponse<Dataset | Response>,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.post("path:/api/dataset", response, options);
+  fetchMock.post("path:/api/dataset", response, opts);
 }
 
 export function setupAdhocPivotQueryEndpoint(

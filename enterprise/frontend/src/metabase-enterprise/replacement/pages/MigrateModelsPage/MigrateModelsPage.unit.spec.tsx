@@ -10,7 +10,7 @@ import {
   setupListSourceReplacementRunsEndpoint,
   setupListTransformTagsEndpoint,
   setupReplaceModelWithTransformEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -27,6 +27,7 @@ import {
   createMockCard,
   createMockCollection,
   createMockDatabase,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTable,
   createMockTokenFeatures,
@@ -79,10 +80,14 @@ function createModelSearchResult(card: Card, database: Database) {
 }
 
 function setup() {
-  setupSearchEndpoints([
-    createModelSearchResult(SAMPLE_DB_MODEL, SAMPLE_DATABASE),
-    createModelSearchResult(TARGET_MODEL, WRITABLE_DATABASE),
-  ]);
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: [
+        createModelSearchResult(SAMPLE_DB_MODEL, SAMPLE_DATABASE),
+        createModelSearchResult(TARGET_MODEL, WRITABLE_DATABASE),
+      ],
+    }),
+  );
   setupCardEndpoints(SAMPLE_DB_MODEL);
   setupCardEndpoints(TARGET_MODEL);
   setupDatabaseEndpoints(SAMPLE_DATABASE);

@@ -25,7 +25,7 @@ import {
   setupRecentViewsAndSelectionsEndpoints,
   setupRecentViewsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSettingEndpoint,
   setupSettingsEndpoints,
   setupTimelinesEndpoints,
@@ -91,7 +91,7 @@ const setup = ({
     settingValue: createMockVersionInfo(),
   });
   setupDatabasesEndpoints(databases);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUserMetabotPermissionsEndpoint();
   setupBookmarksEndpoints([]);
   setupCollectionsEndpoints({ collections: [] });

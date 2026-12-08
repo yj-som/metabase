@@ -1,5 +1,5 @@
 import type { SearchRequest, SearchResponse } from "metabase-types/api";
-import { createMockSearchResults } from "metabase-types/api/mocks";
+import { createMockSearchResponse } from "metabase-types/api/mocks";
 
 import { registerSearchStarted, trackFulfilledSearch } from "./analytics";
 
@@ -31,7 +31,7 @@ const makeRequest = (
   ...overrides,
 });
 
-const makeResponse = (): SearchResponse => createMockSearchResults();
+const makeResponse = (): SearchResponse => createMockSearchResponse();
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -40,10 +40,11 @@ type SetupOpts = {
 async function setup({ collections, transforms, delay }: SetupOpts) {
   mockGetBoundingClientRect({ width: 1000, height: 40 });
   setupEnterprisePlugins();
-  setupCollectionTreeEndpoint(collections, {
-    namespace: "transforms",
-    delay,
-  });
+  setupCollectionTreeEndpoint(
+    collections,
+    { namespace: "transforms" },
+    { delay },
+  );
   setupListTransformsEndpoint(transforms, { delay });
   setupDatabaseListEndpoint([
     createMockDatabase({ id: 1, transforms_permissions: "write" }),

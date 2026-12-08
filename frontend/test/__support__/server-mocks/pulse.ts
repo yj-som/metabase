@@ -9,7 +9,7 @@ import type {
   UnsubscribeResponse,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export const setupNotificationChannelsEndpoints = (
   channelData: DeepPartial<Required<ChannelApiResponse["channels"]>>,
@@ -59,13 +59,11 @@ export const setupUnsubscribeFromSubscriptionEndpoint = (
 
 export const setupSubscriptionsEndpoint = (
   subscriptions: DashboardSubscription[],
-  {
-    delay,
-    query,
-  }: { delay?: number; query?: Partial<ListSubscriptionsRequest> } = {},
+  { query }: { query?: Partial<ListSubscriptionsRequest> } = {},
+  opts?: MockRequestOpts,
 ) => {
   fetchMock.get("path:/api/pulse", subscriptions, {
-    delay,
+    ...opts,
     ...(query && { query: toQueryStrings(query) }),
   });
 };

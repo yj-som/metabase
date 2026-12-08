@@ -6,7 +6,7 @@ import {
   setupDashboardEndpoints,
   setupDashboardQueryMetadataEndpoint,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupNotificationChannelsEndpoints } from "__support__/server-mocks/pulse";
 import { mockSettings } from "__support__/settings";
@@ -60,7 +60,7 @@ async function setup({ hash = "" }: { hash?: string } = {}) {
     createMockDashboardQueryMetadata({ databases: [database] }),
   );
   setupCollectionsEndpoints({ collections: [] });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCardsEndpoints([]);
   setupBookmarksEndpoints([]);
   setupActionsEndpoints([]);

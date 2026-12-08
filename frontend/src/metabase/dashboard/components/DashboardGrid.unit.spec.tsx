@@ -1,6 +1,7 @@
 import userEvent from "@testing-library/user-event";
 
 import {
+  getScopedSearchResponse,
   setupCardEndpoints,
   setupCardQueryMetadataEndpoint,
   setupCollectionByIdEndpoint,
@@ -9,7 +10,7 @@ import {
   setupDatabasesEndpoints,
   setupLastDownloadFormatEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   setupDashcardQueryEndpoints,
@@ -389,9 +390,9 @@ describe("DashboardGrid placeholder question picker", () => {
         collectionItems: getCollectionItems(PICKER_CARDS, collection),
       }),
     );
-    setupSearchEndpoints(createCardSearchResults(PICKER_CARDS), undefined, {
-      filterByScope: true,
-    });
+    setupSearchEndpoint(
+      getScopedSearchResponse(createCardSearchResults(PICKER_CARDS)),
+    );
     PICKER_CARDS.forEach(({ id, name }) => {
       const card = createMockCard({ id, name, display: "scalar" });
       setupCardEndpoints(card);

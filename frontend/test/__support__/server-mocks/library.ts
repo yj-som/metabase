@@ -40,7 +40,7 @@ export const setupLibraryEndpoints = ({
 
 /**
  * Answers searches scoped to the Library from `setupLibraryEndpoints`, with the
- * results of the requested models. Set it up before `setupSearchEndpoints`,
+ * results of the requested models. Set it up before `setupSearchEndpoint`,
  * which answers every other search.
  */
 export function setupLibrarySearchEndpoint(searchResults: SearchResult[]) {

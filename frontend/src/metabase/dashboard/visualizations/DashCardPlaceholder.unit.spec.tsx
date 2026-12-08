@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
 import {
+  getScopedSearchResponse,
   setupCardEndpoints,
   setupCardQueryEndpoints,
   setupCardQueryMetadataEndpoint,
@@ -10,7 +11,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockDashboardState, createMockState } from "__support__/state";
 import {
@@ -122,9 +123,7 @@ const setup = async ({
       ],
     }),
   );
-  setupSearchEndpoints(createCardSearchResults(cards), undefined, {
-    filterByScope: true,
-  });
+  setupSearchEndpoint(getScopedSearchResponse(createCardSearchResults(cards)));
   cards.forEach(({ id, name }) => {
     const card = createMockCard({ id, name });
     setupCardEndpoints(card);

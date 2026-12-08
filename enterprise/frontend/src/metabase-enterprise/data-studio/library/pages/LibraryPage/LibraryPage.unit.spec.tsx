@@ -9,7 +9,7 @@ import {
   setupDatabasesEndpoints,
   setupLibraryEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
   setupUnauthorizedCollectionEndpoints,
 } from "__support__/server-mocks";
@@ -410,7 +410,7 @@ function setupSections({
   setupCollectionsEndpoints({ collections: [SECTION_LIBRARY] });
   setupItems(SECTION_DATA_COLLECTION, dataItems);
   setupItems(SECTION_METRICS_COLLECTION, metricItems);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   const state = createMockState({
     settings: mockSettings({
       "remote-sync-type": remoteSyncType,

@@ -12,7 +12,7 @@ import {
   setupNullGetUserKeyValueEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -121,7 +121,7 @@ function renderCollectionLanding({
   });
   setupBookmarksEndpoints([]);
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupNullGetUserKeyValueEndpoints();
   setupDashboardQuestionCandidatesEndpoint([]);
   setupUserMetabotPermissionsEndpoint();

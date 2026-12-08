@@ -12,7 +12,7 @@ import {
   setupDatabaseEndpoints,
   setupDatabaseListEndpoint,
   setupNotificationChannelsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
 } from "__support__/server-mocks";
 import {
@@ -104,7 +104,7 @@ function setup({
     ],
   });
   setupNotificationChannelsEndpoints({ email: { configured: false } });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabaseListEndpoint([]);
 
   const { state } = setupSdkState();

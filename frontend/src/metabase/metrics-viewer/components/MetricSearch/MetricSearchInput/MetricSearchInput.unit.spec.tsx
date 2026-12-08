@@ -1,7 +1,7 @@
 import { fireEvent, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { setupSearchEndpoints } from "__support__/server-mocks";
+import { setupSearchEndpoint } from "__support__/server-mocks";
 import { renderWithProviders, screen, waitFor } from "__support__/ui";
 import type {
   ExpressionDefinitionEntry,
@@ -106,7 +106,7 @@ type SetupOptions = {
 };
 
 function setup(options: SetupOptions = {}) {
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   const revenue = makeMetric(1, "Revenue");
   const costs = makeMetric(2, "Costs");

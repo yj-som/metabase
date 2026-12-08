@@ -6,7 +6,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   mockGetBoundingClientRect,
@@ -28,6 +28,8 @@ import {
   createMockCollectionItem,
   createMockRecentCollectionItem,
   createMockRecentTableItem,
+  createMockSearchResponse,
+  createMockSearchResult,
 } from "metabase-types/api/mocks";
 import {
   ORDERS_ID,
@@ -140,7 +142,17 @@ function setup({
     }),
   );
 
-  setupSearchEndpoints(collectionItems);
+  setupSearchEndpoint(
+    createMockSearchResponse({
+      data: TEST_ENTITY_TYPES.map((entityType) =>
+        createMockSearchResult({
+          model: entityType,
+          collection: TEST_COLLECTION,
+          name: entityType,
+        }),
+      ),
+    }),
+  );
   setupCollectionsEndpoints({ collections: [TEST_COLLECTION] });
   setupCollectionByIdEndpoint({ collections: [TEST_COLLECTION] });
   setupCollectionItemsEndpoint({

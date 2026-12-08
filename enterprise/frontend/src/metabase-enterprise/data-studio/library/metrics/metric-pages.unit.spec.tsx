@@ -20,7 +20,7 @@ import {
   setupMetricEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableQueryMetadataEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
@@ -164,7 +164,7 @@ function setup({
       SAMPLE_DB.tables?.find(({ id }) => id === ORDERS_ID),
     );
     setupGetDatabaseEndpoint(SAMPLE_DB, { delay: detailsResponseDelayMs });
-    setupGetTableEndpoint(ordersTable, { delay: detailsResponseDelayMs });
+    setupGetTableEndpoint(ordersTable, {}, { delay: detailsResponseDelayMs });
   }
   setupDatabasesEndpoints([SAMPLE_DB]);
   const cardStore = setupCardStore(card, collections);
@@ -311,7 +311,7 @@ async function waitForGraphResponse(cardId: number) {
 // nothing in jsdom without element sizes.
 function setupPickerEndpoints() {
   mockGetBoundingClientRect();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupTableQueryMetadataEndpoint(createOrdersTable());
   setupRootCollectionItemsEndpoint({
     rootCollectionItems: [

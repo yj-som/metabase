@@ -4,7 +4,7 @@ import fetchMock from "fetch-mock";
 import {
   setupPropertiesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSearchErrorEndpoint,
   setupSettingsEndpoints,
   setupUpdateSettingEndpoint,
@@ -15,6 +15,7 @@ import { Route } from "metabase/router";
 import { settingsApi } from "metabase/settings";
 import {
   createMockCollection,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockSettings,
   createMockUser,
@@ -54,7 +55,11 @@ const setup = ({
   if (searchError) {
     setupSearchErrorEndpoint();
   } else {
-    setupSearchEndpoints(models.map((model) => createMockSearchResult(model)));
+    setupSearchEndpoint(
+      createMockSearchResponse({
+        data: models.map((model) => createMockSearchResult(model)),
+      }),
+    );
   }
   setupSettingsEndpoints([]);
   setupRecentViewsEndpoints(mockRecentModels);

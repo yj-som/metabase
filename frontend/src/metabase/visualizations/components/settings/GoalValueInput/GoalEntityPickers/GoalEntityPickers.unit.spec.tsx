@@ -8,7 +8,7 @@ import {
   setupLibraryEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   mockGetBoundingClientRect,
@@ -55,7 +55,7 @@ const METRIC = createMockCollectionItem({
 function setup() {
   mockGetBoundingClientRect();
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsAndSelectionsEndpoints([]);
   setupLibraryEndpoints();
   setupCollectionsEndpoints({

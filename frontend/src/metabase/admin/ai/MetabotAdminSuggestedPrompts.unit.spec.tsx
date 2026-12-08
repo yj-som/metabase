@@ -165,16 +165,18 @@ describe("suggested prompts", () => {
   });
 
   it("should show loading state", async () => {
-    setupMetabotPromptSuggestionsEndpoint({
-      metabotId: TEST_METABOT_IDS.INTERNAL,
-      prompts: defaultMetabotMockedPrompts,
-      paginationContext: {
-        offset: 0,
-        limit: 3,
-        total: defaultMetabotMockedPrompts.length,
+    setupMetabotPromptSuggestionsEndpoint(
+      {
+        metabotId: TEST_METABOT_IDS.INTERNAL,
+        prompts: defaultMetabotMockedPrompts,
+        paginationContext: {
+          offset: 0,
+          limit: 3,
+          total: defaultMetabotMockedPrompts.length,
+        },
       },
-      delay: 50,
-    });
+      { delay: 50 },
+    );
     await setup({ mockInitialPage: false });
     const [loadingRow] = await screen.findAllByTestId("prompt-loading-row");
     expect(loadingRow).toBeInTheDocument();

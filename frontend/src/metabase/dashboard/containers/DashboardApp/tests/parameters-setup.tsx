@@ -11,7 +11,7 @@ import {
   setupDashboardQueryMetadataEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   setupNotificationChannelsEndpoints,
@@ -471,7 +471,7 @@ export async function setup({ dashboard: dashboardOpts, settings }: SetupOpts) {
   setupCardQueryEndpoint();
   setupParameterValuesEndpoints(getDashboard);
   setupCollectionsEndpoints({ collections: [] });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsAndSelectionsEndpoints([]);
   setupCardsEndpoints(CARDS);
   CARDS.forEach((card) =>

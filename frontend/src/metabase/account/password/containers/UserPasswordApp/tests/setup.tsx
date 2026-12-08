@@ -7,6 +7,7 @@ import {
   setupDisconnectSlackEndpoint,
   setupMfaStatusEndpoint,
 } from "__support__/server-mocks";
+import type { MockRequestOpts } from "__support__/server-mocks/types";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
 import {
@@ -32,6 +33,7 @@ export type SetupOpts = {
   currentUserResponse?: User;
   currentUserStatus?: number;
   disconnectResponse?: Parameters<typeof setupDisconnectSlackEndpoint>[1];
+  disconnectRequestOpts?: MockRequestOpts;
   routes?: Parameters<typeof renderRoutes>[0];
   mfaStatus?: MfaStatus;
   hasMfaPlugin?: boolean;
@@ -45,6 +47,7 @@ export function setup({
   currentUserResponse = { ...user, slack_account_status: null },
   currentUserStatus = 200,
   disconnectResponse,
+  disconnectRequestOpts,
   routes,
   mfaStatus = createMockMfaStatus(),
   hasMfaPlugin = false,
@@ -67,7 +70,11 @@ export function setup({
     fetchMock.get("path:/api/user/current", { status: currentUserStatus });
   }
   setupMfaStatusEndpoint(mfaStatus);
-  setupDisconnectSlackEndpoint(user.id, disconnectResponse);
+  setupDisconnectSlackEndpoint(
+    user.id,
+    disconnectResponse,
+    disconnectRequestOpts,
+  );
 
   const state = createMockState({
     currentUser: user,

@@ -13,7 +13,7 @@ import {
   setupCollectionsEndpoints,
   setupCreateCollectionEndpoint,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupSettingEndpoint,
   setupStatefulBookmarksEndpoints,
   setupUnauthorizedCardEndpoints,
@@ -61,6 +61,7 @@ import {
   createMockDashboard,
   createMockDatabase,
   createMockModelResult,
+  createMockSearchResponse,
   createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -299,7 +300,7 @@ async function setup({
   );
   setupCollectionTreeItemsEndpoints(collections);
   setupDatabasesEndpoints(databases);
-  setupSearchEndpoints(models);
+  setupSearchEndpoint(createMockSearchResponse({ data: models }));
 
   setupSettingEndpoint({
     settingKey: "version-info",

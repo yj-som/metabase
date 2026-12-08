@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   Dashboard,
@@ -6,6 +6,8 @@ import type {
   RecentContexts,
   RecentItem,
 } from "metabase-types/api";
+
+import type { MockRequestOpts } from "./types";
 
 export function setupRecentViewsEndpoints(recentItems: RecentItem[]) {
   fetchMock.get(/\/api\/activity\/recents\?*/, {
@@ -16,7 +18,7 @@ export function setupRecentViewsEndpoints(recentItems: RecentItem[]) {
 export function setupRecentViewsAndSelectionsEndpoints(
   recentItems: RecentItem[],
   context: RecentContexts[] = ["selections", "views"],
-  routeConfig: UserRouteConfig = {},
+  opts?: MockRequestOpts,
   mockPostRequest: boolean = true,
 ) {
   fetchMock.get({
@@ -28,7 +30,7 @@ export function setupRecentViewsAndSelectionsEndpoints(
       status: 200,
       body: { recents: recentItems },
     },
-    ...routeConfig,
+    ...opts,
   });
 
   if (mockPostRequest) {

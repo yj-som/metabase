@@ -3,12 +3,14 @@ import fetchMock from "fetch-mock";
 
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableEndpoints,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
+import type { MockResponse } from "__support__/server-mocks/types";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
 import {
@@ -26,12 +28,14 @@ import { SearchApp } from "metabase/search/containers/SearchApp";
 import { checkNotNull } from "metabase/utils/types";
 import type {
   EnabledSearchModel,
+  SearchResponse,
   SearchResult,
   UserListResult,
 } from "metabase-types/api";
 import {
   createMockCollection,
   createMockDatabase,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTable,
   createMockTokenFeatures,
@@ -109,17 +113,15 @@ const TEST_COLLECTION = createMockCollection();
 const setup = async ({
   searchText,
   searchFilters = {},
-  searchItems = TEST_SEARCH_RESULTS,
+  searchResponse = getMatchingSearchResponse(TEST_SEARCH_RESULTS),
   users = TEST_USER_LIST,
   hasContentVerification = false,
-  nativeQueryContents,
 }: {
   searchText: string;
   searchFilters?: SearchFilters;
-  searchItems?: SearchResult[];
+  searchResponse?: MockResponse<SearchResponse>;
   users?: UserListResult[];
   hasContentVerification?: boolean;
-  nativeQueryContents?: ReadonlyMap<SearchResult["id"], string>;
 }) => {
   const settings = mockSettings({
     "token-features": createMockTokenFeatures({
@@ -131,7 +133,7 @@ const setup = async ({
   }
 
   setupDatabasesEndpoints([TEST_DATABASE]);
-  setupSearchEndpoints(searchItems, undefined, { nativeQueryContents });
+  setupSearchEndpoint(searchResponse);
   setupTableEndpoints(TEST_TABLE);
   setupUserRecipientsEndpoint({ users });
   setupCollectionByIdEndpoint({
@@ -251,7 +253,7 @@ describe("SearchApp", () => {
     it("links to the parent dashboard inside a dashboard question's result row", async () => {
       await setup({
         searchText: "Total Orders",
-        searchItems: [
+        searchResponse: getMatchingSearchResponse([
           createMockSearchResult({
             model: "card",
             name: "Total Orders Dashboard Question",
@@ -261,7 +263,7 @@ describe("SearchApp", () => {
               moderation_status: null,
             },
           }),
-        ],
+        ]),
       });
 
       const row = within(screen.getByTestId("search-result-item"));
@@ -369,7 +371,7 @@ describe("SearchApp", () => {
       async ({ name, model }) => {
         await setup({
           searchText: name,
-          searchItems: TYPE_HYDRATION_RESULTS,
+          searchResponse: getMatchingSearchResponse(TYPE_HYDRATION_RESULTS),
           // Unjustified type cast. FIXME
           searchFilters: { type: [model as EnabledSearchModel] },
         });
@@ -572,7 +574,7 @@ describe("SearchApp", () => {
     it("should filter the results to metrics and open a metric", async () => {
       const { router } = await setup({
         searchText: "Count of orders",
-        searchItems: [
+        searchResponse: getMatchingSearchResponse([
           createMockSearchResult({
             id: 1,
             model: "card",
@@ -583,7 +585,7 @@ describe("SearchApp", () => {
             model: "metric",
             name: "Count of orders",
           }),
-        ],
+        ]),
       });
 
       const searchApp = within(screen.getByTestId("search-app"));
@@ -637,16 +639,25 @@ describe("SearchApp", () => {
     });
 
     it("should hydrate the native query filter from the URL and turn it off", async () => {
-      const searchItems = [
-        createMockSearchResult({ id: 1, name: "Customer reviews" }),
-        createMockSearchResult({ id: 2, name: "Native query" }),
-        createMockSearchResult({ id: 3, name: "Unrelated question" }),
-      ];
+      const customerReviews = createMockSearchResult({
+        id: 1,
+        name: "Customer reviews",
+      });
+      const nativeQuery = createMockSearchResult({
+        id: 2,
+        name: "Native query",
+      });
       const { router } = await setup({
         searchText: "reviews",
         searchFilters: { search_native_query: true },
-        searchItems,
-        nativeQueryContents: new Map([[2, "select * from reviews"]]),
+        searchResponse: (call) =>
+          createMockSearchResponse({
+            data:
+              new URL(call.url).searchParams.get("search_native_query") ===
+              "true"
+                ? [customerReviews, nativeQuery]
+                : [customerReviews],
+          }),
       });
       const getResultNames = () =>
         screen

@@ -4,7 +4,7 @@ import fetchMock from "fetch-mock";
 import {
   setupCollectionItemsEndpoint,
   setupEmbeddingDataPickerDecisionEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { screen, waitFor, within } from "__support__/ui";
 import { ROOT_COLLECTION } from "metabase/common/collections/constants";
@@ -248,5 +248,5 @@ function setupSimpleDataPickerEndpoints() {
     collectionItems: [],
   });
   setupEmbeddingDataPickerDecisionEndpoints("flat");
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 }

@@ -11,7 +11,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupTableQueryMetadataEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
@@ -38,6 +38,7 @@ import {
   createMockCollectionItem,
   createMockColumn,
   createMockDataset,
+  createMockSearchResponse,
   createMockSearchResult,
 } from "metabase-types/api/mocks";
 import {
@@ -102,7 +103,7 @@ function setup() {
   mockGetBoundingClientRect();
   setupDatabasesEndpoints([SAMPLE_DB]);
   setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCollectionsEndpoints({ collections: [ROOT] });
   setupCollectionByIdEndpoint({ collections: [ROOT] });
   setupCollectionItemsEndpoint({
@@ -153,7 +154,7 @@ function BrowseMetricsPage() {
 
 function setupFromBrowsePage() {
   setupDatabasesEndpoints([SAMPLE_DB]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
   setupCollectionByIdEndpoint({ collections: [ROOT] });
   setupAdhocQueryMetadataEndpoint(
@@ -295,22 +296,26 @@ describe("NewMetricPage", () => {
     it("saves a metric on a table found by search and tracks metric_created", async () => {
       const trackSimpleEvent = jest.spyOn(Analytics, "trackSimpleEvent");
       setup();
-      setupSearchEndpoints([
-        createMockSearchResult({
-          id: PEOPLE_ID,
-          table_id: PEOPLE_ID,
-          name: "People",
-          model: "table",
-          database_id: SAMPLE_DB_ID,
+      setupSearchEndpoint(
+        createMockSearchResponse({
+          data: [
+            createMockSearchResult({
+              id: PEOPLE_ID,
+              table_id: PEOPLE_ID,
+              name: "People",
+              model: "table",
+              database_id: SAMPLE_DB_ID,
+            }),
+            createMockSearchResult({
+              id: ORDERS_ID,
+              table_id: ORDERS_ID,
+              name: "Orders",
+              model: "table",
+              database_id: SAMPLE_DB_ID,
+            }),
+          ],
         }),
-        createMockSearchResult({
-          id: ORDERS_ID,
-          table_id: ORDERS_ID,
-          name: "Orders",
-          model: "table",
-          database_id: SAMPLE_DB_ID,
-        }),
-      ]);
+      );
       fetchMock.post(
         "path:/api/card",
         async (call) => {

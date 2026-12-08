@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   ListTaskRunsResponse,
@@ -9,11 +9,13 @@ import type {
   TaskRunExtended,
 } from "metabase-types/api";
 
+import type { MockRequestOpts } from "./types";
+
 export function setupTaskCountsEndpoint(
   response: TaskCountsResponse = { tasks: 0, runs: 0 },
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/task/counts", response, options);
+  fetchMock.get("path:/api/task/counts", response, opts);
 }
 
 export function setupTaskCountsErrorEndpoint() {
@@ -22,41 +24,41 @@ export function setupTaskCountsErrorEndpoint() {
 
 export function setupTasksEndpoints(
   response: ListTasksResponse,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/task", response, options);
+  fetchMock.get("path:/api/task", response, opts);
   response.data.forEach((task) => setupTaskEndpoint(task));
 }
 
-export function setupTaskEndpoint(task: Task, options?: UserRouteConfig) {
-  fetchMock.get(`path:/api/task/${task.id}`, task, options);
+export function setupTaskEndpoint(task: Task, opts?: MockRequestOpts) {
+  fetchMock.get(`path:/api/task/${task.id}`, task, opts);
 }
 
 export function setupUniqueTasksEndpoint(
   tasks: string[],
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get(`path:/api/task/unique-tasks`, tasks, options);
+  fetchMock.get(`path:/api/task/unique-tasks`, tasks, opts);
 }
 
 export function setupTasksInfoEndpoint(
   taskInfo: TaskInfo,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/task/info", taskInfo, options);
+  fetchMock.get("path:/api/task/info", taskInfo, opts);
 }
 
 export function setupTaskRunsEndpoints(
   response: ListTaskRunsResponse,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/task/runs", response, options);
+  fetchMock.get("path:/api/task/runs", response, opts);
   fetchMock.get("path:/api/task/runs/entities", []);
 }
 
 export function setupTaskRunEndpoint(
   taskRun: TaskRunExtended,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get(`path:/api/task/runs/${taskRun.id}`, taskRun, options);
+  fetchMock.get(`path:/api/task/runs/${taskRun.id}`, taskRun, opts);
 }

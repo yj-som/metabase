@@ -12,7 +12,7 @@ import {
   setupDatabasesEndpoints,
   setupNullGetUserKeyValueEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
@@ -203,7 +203,7 @@ function setup() {
   setupInstance();
   setupBookmarksEndpoints([]);
   setupDatabasesEndpoints([createMockDatabase()]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupNullGetUserKeyValueEndpoints();
   setupDashboardQuestionCandidatesEndpoint([]);
   setupUserMetabotPermissionsEndpoint();

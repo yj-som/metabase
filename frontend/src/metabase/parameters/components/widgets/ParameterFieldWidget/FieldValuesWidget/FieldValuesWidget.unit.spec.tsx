@@ -149,15 +149,17 @@ describe("FieldValuesWidget", () => {
         values_source_config: { card_id: 1, value_field: ["field", 1, null] },
         values_query_type: "list",
       });
-      setupDashboardParameterValuesEndpoint({
-        dashboardId: 1,
-        parameterId: parameter.id,
-        parameterValues: createMockParameterValues({
-          values: [["Gizmo"], ["Widget"]],
-          has_more_values: true,
-        }),
-        delay: 1000,
-      });
+      setupDashboardParameterValuesEndpoint(
+        {
+          dashboardId: 1,
+          parameterId: parameter.id,
+          parameterValues: createMockParameterValues({
+            values: [["Gizmo"], ["Widget"]],
+            has_more_values: true,
+          }),
+        },
+        { delay: 1000 },
+      );
       setupDashboardParameterSearchEndpoint({
         dashboardId: 1,
         parameterId: parameter.id,

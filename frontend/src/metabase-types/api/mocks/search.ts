@@ -58,24 +58,21 @@ export const createMockModelResult = (
   // Unjustified type cast. FIXME
   createMockSearchResult({ ...model, model: "dataset" }) as ModelResult;
 
-export const createMockSearchResults = ({
-  items = [createMockSearchResult()],
-  options = {},
-}: {
-  items?: SearchResult[];
-  options?: Partial<SearchResponse>;
-} = {}): SearchResponse => {
-  const uniqueModels = _.uniq(items.map((item) => item.model));
+export const createMockSearchResponse = (
+  opts?: Partial<SearchResponse>,
+): SearchResponse => {
+  const data = opts?.data ?? [];
+  const models = _.uniq(data.map((item) => item.model));
 
   return {
-    available_models: uniqueModels,
-    data: items,
-    limit: 10,
-    models: uniqueModels,
-    offset: 0,
+    data,
+    models,
+    available_models: models,
+    limit: null,
+    offset: null,
+    total: data.length,
     table_db_id: null,
-    total: items.length,
     engine: "search.engine/appdb",
-    ...options,
+    ...opts,
   };
 };

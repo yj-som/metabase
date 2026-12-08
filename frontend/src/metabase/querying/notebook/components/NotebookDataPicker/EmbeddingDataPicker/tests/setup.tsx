@@ -3,12 +3,13 @@ import { configureStore } from "@reduxjs/toolkit";
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import { createMockMetadata } from "__support__/metadata";
 import {
+  getMatchingSearchResponse,
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupEmbeddingDataPickerDecisionEndpoints,
   setupLibraryEndpoints,
   setupLibrarySearchEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -85,12 +86,14 @@ export function setup({
 
   setupEmbeddingDataPickerDecisionEndpoints(dataPicker);
 
-  setupSearchEndpoints([
-    ...(hasModels ? createModelSearchResults() : []),
-    ...(hasMetrics ? createMetricSearchResults() : []),
-    // The general search finds published tables and metrics too
-    ...(hasLibrary ? createLibrarySearchResults() : []),
-  ]);
+  setupSearchEndpoint(
+    getMatchingSearchResponse([
+      ...(hasModels ? createModelSearchResults() : []),
+      ...(hasMetrics ? createMetricSearchResults() : []),
+      // The general search finds published tables and metrics too
+      ...(hasLibrary ? createLibrarySearchResults() : []),
+    ]),
+  );
   setupDatabasesEndpoints([createDatabase()]);
 
   const picker = (

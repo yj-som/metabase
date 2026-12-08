@@ -3,7 +3,7 @@ import type { JSONContent, Editor as TiptapEditor } from "@tiptap/react";
 import {
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -38,7 +38,7 @@ type SetupOpts = {
 
 const setup = async ({ canUseMetabot = false }: SetupOpts = {}) => {
   setupDatabasesEndpoints([createMockDatabase({ id: 1, name: "QA Postgres" })]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUserMetabotPermissionsEndpoint();
   setupRecentViewsEndpoints([
     createMockRecentCollectionItem({ id: 1, name: "Recent Card" }),

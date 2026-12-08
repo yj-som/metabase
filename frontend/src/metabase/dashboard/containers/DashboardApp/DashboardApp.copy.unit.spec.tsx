@@ -9,7 +9,7 @@ import {
   setupDashboardEndpoints,
   setupDashboardQueryMetadataEndpoint,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupNotificationChannelsEndpoints } from "__support__/server-mocks/pulse";
 import { mockSettings } from "__support__/settings";
@@ -62,7 +62,7 @@ async function setup() {
   setupCollectionByIdEndpoint({
     collections: [READ_ONLY_ROOT, PERSONAL_COLLECTION],
   });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCardsEndpoints([]);
   setupBookmarksEndpoints([]);
   setupActionsEndpoints([]);

@@ -10,7 +10,7 @@ import {
   setupNullGetUserKeyValueEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import {
@@ -60,7 +60,7 @@ function setup({
   setupDatabasesEndpoints([createMockDatabase()]);
   setupBookmarksEndpoints([]);
   setupNullGetUserKeyValueEndpoints();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUserMetabotPermissionsEndpoint();
   setupCollectionsEndpoints({ collections: [collection] });
   setupCollectionByIdEndpoint({ collections: [collection] });

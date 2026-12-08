@@ -1,8 +1,10 @@
 import {
+  getMatchingSearchResponse,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { renderHookWithProviders, waitFor } from "__support__/ui";
+import type { SearchResult } from "metabase-types/api";
 import {
   createMockRecentCollectionItem,
   createMockSearchResult,
@@ -15,10 +17,10 @@ const setup = ({
   searchItems = [],
 }: {
   recents?: Parameters<typeof setupRecentViewsEndpoints>[0];
-  searchItems?: Parameters<typeof setupSearchEndpoints>[0];
+  searchItems?: SearchResult[];
 } = {}) => {
   setupRecentViewsEndpoints(recents);
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(getMatchingSearchResponse(searchItems));
 
   return renderHookWithProviders(() => useDefaultPreviewResource(), {});
 };

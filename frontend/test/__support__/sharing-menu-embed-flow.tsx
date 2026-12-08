@@ -12,7 +12,7 @@ import {
   setupParameterValuesEndpoints,
   setupPublicLinkRefusalEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateSettingEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -248,7 +248,7 @@ export function setupSharingMenuEmbedFlow({
 
   setupUpdateSettingEndpoint();
   setupRecentViewsAndSelectionsEndpoints([], ["selections", "views"]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabasesEndpoints([database]);
   setupCollectionByIdEndpoint({
     collections: [createMockCollection({ id: "root", name: "Our analytics" })],

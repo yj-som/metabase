@@ -2,11 +2,14 @@ import userEvent from "@testing-library/user-event";
 
 import {
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { renderWithProviders, screen } from "__support__/ui";
 import type { DependencyEntry, SearchResult } from "metabase-types/api";
-import { createMockSearchResult } from "metabase-types/api/mocks";
+import {
+  createMockSearchResponse,
+  createMockSearchResult,
+} from "metabase-types/api/mocks";
 
 import { SEARCH_MODELS } from "../constants";
 
@@ -30,7 +33,7 @@ type SetupOpts = {
 
 function setup({ searchResults = [BIRD_CARD, BIRD_APP] }: SetupOpts = {}) {
   setupRecentViewsEndpoints([]);
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }));
   const onEntryChange = jest.fn<void, [DependencyEntry]>();
 
   renderWithProviders(

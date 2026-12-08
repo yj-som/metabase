@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -72,7 +72,7 @@ interface SetupOpts {
 }
 
 const setup = ({ permissions }: SetupOpts) => {
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupRecentViewsEndpoints([RECENT_CARD]);
   setupDatabasesEndpoints([
     createMockDatabase({ native_permissions: "write" }),

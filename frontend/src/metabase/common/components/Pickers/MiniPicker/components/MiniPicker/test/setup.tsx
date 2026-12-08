@@ -1,10 +1,11 @@
 import { setupEnterprisePlugins } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import {
@@ -224,59 +225,69 @@ export const setup = async (
     models: ["card", "dataset", "document", "dashboard", "collection"],
   });
 
-  setupSearchEndpoints([
-    createMockSearchResult({ id: 301, model: "card", name: "Lucas" }),
-    createMockSearchResult({ id: 302, model: "dataset", name: "Forster" }),
-    createMockSearchResult({
-      id: 303,
-      model: "metric",
-      name: "Bingley",
-      collection: {
-        id: 789,
-        name: "Misc Metrics",
-        archived: false,
-      },
-    }),
-    createMockSearchResult({
-      id: 303,
-      model: "table",
-      name: "Kitty",
-      database_name: "big_secret",
-      table_schema: "also_secret",
-      collection: {
-        id: 7891,
-        name: "Misc Tables",
-        archived: false,
-      },
-    }),
-    createMockSearchResult({ id: 304, model: "document", name: "Wickham" }),
-    createMockSearchResult({ id: 305, model: "collection", name: "Reynolds" }),
-    createMockSearchResult({
-      id: 306,
-      model: "metric",
-      name: "Fanny",
-      collection: {
-        // @ts-expect-error - can be null in search results
-        id: null,
-        // @ts-expect-error - can be null in search results
-        name: null,
-      },
-    }),
-    createMockSearchResult({
-      id: 401,
-      model: "table",
-      name: "wickham",
-      table_schema: "lydia",
-      database_name: "london",
-      collection: {
-        // @ts-expect-error - can be null in search results
-        id: null,
-        // @ts-expect-error - can be null in search results
-        name: null,
-      },
-    }),
-    createMockSearchResult({ id: 501, model: "database", name: "Pemberley" }),
-  ]);
+  setupSearchEndpoint(
+    getMatchingSearchResponse([
+      createMockSearchResult({ id: 301, model: "card", name: "Lucas" }),
+      createMockSearchResult({ id: 302, model: "dataset", name: "Forster" }),
+      createMockSearchResult({
+        id: 303,
+        model: "metric",
+        name: "Bingley",
+        collection: {
+          id: 789,
+          name: "Misc Metrics",
+          archived: false,
+        },
+      }),
+      createMockSearchResult({
+        id: 303,
+        model: "table",
+        name: "Kitty",
+        database_name: "big_secret",
+        table_schema: "also_secret",
+        collection: {
+          id: 7891,
+          name: "Misc Tables",
+          archived: false,
+        },
+      }),
+      createMockSearchResult({ id: 304, model: "document", name: "Wickham" }),
+      createMockSearchResult({
+        id: 305,
+        model: "collection",
+        name: "Reynolds",
+      }),
+      createMockSearchResult({
+        id: 306,
+        model: "metric",
+        name: "Fanny",
+        collection: {
+          // @ts-expect-error - can be null in search results
+          id: null,
+          // @ts-expect-error - can be null in search results
+          name: null,
+        },
+      }),
+      createMockSearchResult({
+        id: 401,
+        model: "table",
+        name: "wickham",
+        table_schema: "lydia",
+        database_name: "london",
+        collection: {
+          // @ts-expect-error - can be null in search results
+          id: null,
+          // @ts-expect-error - can be null in search results
+          name: null,
+        },
+      }),
+      createMockSearchResult({
+        id: 501,
+        model: "database",
+        name: "Pemberley",
+      }),
+    ]),
+  );
 
   setupRecentViewsAndSelectionsEndpoints([], ["selections", "views"], {}, true);
 

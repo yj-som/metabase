@@ -9,7 +9,7 @@ import { lazyLoaders } from "__support__/lazy-routes";
 import {
   setupDatabasesEndpoints,
   setupGetPythonLibraryEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -57,7 +57,7 @@ describe("python transform routes", () => {
       setupDatabasesEndpoints([
         createMockDatabase({ id: 1, transforms_permissions: "write" }),
       ]);
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
       setupGetPythonLibraryEndpoint({
         path: "common.py",
         source: "# shared code\n",

@@ -1,7 +1,7 @@
 import { setupEnterprisePlugins } from "__support__/enterprise";
 import {
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -11,8 +11,9 @@ import CollectionEmptyState from "metabase/collections/components/CollectionEmpt
 import type { Collection } from "metabase-types/api";
 import {
   createMockCollection,
-  createMockCollectionItem,
   createMockDatabase,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -23,7 +24,7 @@ console.error = jest.fn();
 const TEST_DATABASE = createMockDatabase();
 
 const TEST_COLLECTION = createMockCollection();
-const TEST_COLLECTION_ITEM = createMockCollectionItem({
+const TEST_COLLECTION_ITEM = createMockSearchResult({
   collection: TEST_COLLECTION,
   model: "dataset",
 });
@@ -43,7 +44,9 @@ async function setup({
 
   setupUserMetabotPermissionsEndpoint();
   setupDatabasesEndpoints([TEST_DATABASE]);
-  setupSearchEndpoints([TEST_COLLECTION_ITEM]);
+  setupSearchEndpoint(
+    createMockSearchResponse({ data: [TEST_COLLECTION_ITEM] }),
+  );
 
   const state = createMockState({
     settings: mockSettings({

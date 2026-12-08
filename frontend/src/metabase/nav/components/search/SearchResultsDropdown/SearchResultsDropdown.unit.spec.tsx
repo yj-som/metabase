@@ -1,8 +1,9 @@
 import userEvent from "@testing-library/user-event";
 
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
 import {
@@ -63,7 +64,7 @@ const setup = async ({
   const onSearchItemSelect = jest.fn();
   const goToSearchApp = jest.fn();
 
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(getMatchingSearchResponse(searchResults));
   setupUserRecipientsEndpoint({ users: [createMockUser()] });
   setupCollectionByIdEndpoint({
     collections: [TEST_COLLECTION],

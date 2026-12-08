@@ -17,14 +17,14 @@ import type {
 import { createMockDashboard } from "metabase-types/api/mocks";
 import { isObject } from "metabase-types/guards";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 import { getRouteRequestBodies, parseObjectRequestBody } from "./util";
 
 export function setupDashboardEndpoints(
   dashboard: Dashboard,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get(`path:/api/dashboard/${dashboard.id}`, dashboard, { delay });
+  fetchMock.get(`path:/api/dashboard/${dashboard.id}`, dashboard, opts);
   fetchMock.put(`path:/api/dashboard/${dashboard.id}`, async (call) => {
     const lastCall = fetchMock.callHistory.lastCall(call.url);
     return createMockDashboard(await lastCall?.request?.json());
@@ -216,14 +216,12 @@ export function setupDashboardCreateEndpoint(dashboard: Partial<Dashboard>) {
 export function setupDashboardQueryMetadataEndpoint(
   dashboard: Dashboard,
   metadata: MockResponse<DashboardQueryMetadata>,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
   fetchMock.get(
     `path:/api/dashboard/${dashboard.id}/query_metadata`,
     metadata,
-    {
-      delay,
-    },
+    opts,
   );
 }
 
@@ -269,24 +267,25 @@ type DashboardParameterBasePathOpts = {
   basePath?: string;
 };
 
-export function setupDashboardParameterValuesEndpoint({
-  dashboardId,
-  parameterId,
-  parameterValues,
-  basePath = "/api/dashboard",
-  delay,
-}: {
-  dashboardId: DashboardId;
-  parameterId?: ParameterId;
-  parameterValues: ParameterValues;
-  delay?: number;
-} & DashboardParameterBasePathOpts) {
+export function setupDashboardParameterValuesEndpoint(
+  {
+    dashboardId,
+    parameterId,
+    parameterValues,
+    basePath = "/api/dashboard",
+  }: {
+    dashboardId: DashboardId;
+    parameterId?: ParameterId;
+    parameterValues: ParameterValues;
+  } & DashboardParameterBasePathOpts,
+  opts?: MockRequestOpts,
+) {
   fetchMock.get(
     parameterId != null
       ? `path:${basePath}/${dashboardId}/params/${parameterId}/values`
       : `express:${basePath}/${dashboardId}/params/:parameterId/values`,
     parameterValues,
-    { delay },
+    opts,
   );
 }
 

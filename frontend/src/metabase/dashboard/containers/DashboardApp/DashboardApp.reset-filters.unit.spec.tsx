@@ -13,7 +13,7 @@ import {
   setupDashboardStoreEndpoints,
   setupDatabasesEndpoints,
   setupFieldParameterValuesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueryEndpoints } from "__support__/server-mocks/dashcard";
 import {
@@ -223,7 +223,7 @@ async function renderDashboard({
     );
   });
   setupCollectionsEndpoints({ collections: [] });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCardsEndpoints(cards);
   setupBookmarksEndpoints([]);
   setupActionsEndpoints([]);

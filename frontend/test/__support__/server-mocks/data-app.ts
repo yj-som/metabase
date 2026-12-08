@@ -8,13 +8,13 @@ import type {
   GroupId,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export function setupListDataAppsEndpoint(
   apps: MockResponse<DataApp[]>,
-  delay?: number,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/apps", apps, { delay });
+  fetchMock.get("path:/api/ee/apps", apps, opts);
 }
 
 export function setupListDataAppsEndpointWithError() {

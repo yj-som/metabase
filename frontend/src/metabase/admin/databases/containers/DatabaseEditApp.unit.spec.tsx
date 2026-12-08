@@ -380,12 +380,14 @@ describe("DatabaseEditApp", () => {
   it("does not show removal error on reopen when removal fails after cancel (metabase#69309)", async () => {
     const database = createMockDatabase({ name: "Test Database" });
     setup({ database });
-    setupDeleteDatabaseEndpointError({
-      databaseId: database.id,
-      status: 400,
-      body: { message: "Cannot remove this database" },
-      delay: 300,
-    });
+    setupDeleteDatabaseEndpointError(
+      {
+        databaseId: database.id,
+        status: 400,
+        body: { message: "Cannot remove this database" },
+      },
+      { delay: 300 },
+    );
 
     await submitDatabaseRemoval(database.name);
     await cancelDatabaseRemoval();

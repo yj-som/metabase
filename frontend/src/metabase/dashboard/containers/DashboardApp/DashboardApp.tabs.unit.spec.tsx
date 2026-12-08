@@ -10,7 +10,7 @@ import {
   setupDashboardQueryMetadataEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueryEndpoints } from "__support__/server-mocks/dashcard";
 import { setupNotificationChannelsEndpoints } from "__support__/server-mocks/pulse";
@@ -128,7 +128,7 @@ async function setup({
     }
   });
   setupCollectionsEndpoints({ collections: [] });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupCardsEndpoints([ORDERS_CARD, ORDERS_BY_YEAR_CARD]);
   setupBookmarksEndpoints([]);
   setupActionsEndpoints([]);

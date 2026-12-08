@@ -8,6 +8,8 @@ import type {
 } from "metabase-types/api";
 import { createMockGroup } from "metabase-types/api/mocks/group";
 
+import type { MockRequestOpts } from "./types";
+
 // The request body is whatever the spec under test just posted, so the shape is
 // known here even though `JSON.parse` cannot say so.
 const readRequestBody = (body: unknown): Record<string, unknown> => {
@@ -22,11 +24,11 @@ const readRequestBody = (body: unknown): Record<string, unknown> => {
 
 export const setupGroupsEndpoint = (
   groups: Omit<Group, "members">[],
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) => {
   // Resolved on each call, so a spec that pairs this with
   // `setupCreateGroupEndpoint` sees the new group when the list is refetched.
-  fetchMock.get("path:/api/permissions/group", () => groups, { delay });
+  fetchMock.get("path:/api/permissions/group", () => groups, opts);
 };
 
 export const setupGroupsEndpointWithError = ({

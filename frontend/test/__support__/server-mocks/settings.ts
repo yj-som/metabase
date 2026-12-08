@@ -12,6 +12,7 @@ import type {
 } from "metabase-types/api";
 
 import { setupPropertiesEndpoints } from "./session";
+import type { MockRequestOpts } from "./types";
 import { parseObjectRequestBody } from "./util";
 
 export function setupSettingsEndpoints(settings: SettingDefinition[]) {
@@ -55,14 +56,17 @@ export function setupUpdateSettingEndpoint(
  */
 export function setupStatefulSettingsEndpoints(
   initialSettings: Partial<EnterpriseSettings> | Record<string, unknown>,
-  { updateDelay, readDelay }: { updateDelay?: number; readDelay?: number } = {},
+  {
+    readOpts,
+    updateOpts,
+  }: { readOpts?: MockRequestOpts; updateOpts?: MockRequestOpts } = {},
 ) {
   const store: Record<string, unknown> = { ...initialSettings };
 
   fetchMock.removeRoute("get-session-properties");
   fetchMock.get("path:/api/session/properties", () => ({ ...store }), {
     name: "get-session-properties",
-    delay: readDelay,
+    ...readOpts,
   });
 
   fetchMock.removeRoute("update-setting");
@@ -74,10 +78,10 @@ export function setupStatefulSettingsEndpoints(
       store[key] = value;
       return { status: 204 };
     },
-    { name: "update-setting", delay: updateDelay },
+    { name: "update-setting", ...updateOpts },
   );
 
-  registerUpdateSettingsRoute(store, { delay: updateDelay });
+  registerUpdateSettingsRoute(store, {}, updateOpts);
 
   return store;
 }
@@ -89,10 +93,8 @@ export function setupStatefulSettingsEndpoints(
  */
 function registerUpdateSettingsRoute(
   store: Record<string, unknown>,
-  {
-    delay,
-    successfulWrites = Infinity,
-  }: { delay?: number; successfulWrites?: number },
+  { successfulWrites = Infinity }: { successfulWrites?: number },
+  opts?: MockRequestOpts,
 ) {
   let writeCount = 0;
   fetchMock.removeRoute("update-settings");
@@ -106,7 +108,7 @@ function registerUpdateSettingsRoute(
       Object.assign(store, parseObjectRequestBody(call));
       return { status: 204 };
     },
-    { name: "update-settings", delay },
+    { name: "update-settings", ...opts },
   );
 }
 
@@ -161,15 +163,16 @@ export function setupScimEndpoints(
  * own `mb_<n>…` prefix and stores it inside the handler, or answers 500 while
  * `store.failGeneration` is set. Returns the store for assertions.
  */
-export function setupStatefulScimEndpoints({
-  hasToken = false,
-  failGeneration = false,
-  delay,
-}: {
-  hasToken?: boolean;
-  failGeneration?: boolean;
-  delay?: number;
-} = {}) {
+export function setupStatefulScimEndpoints(
+  {
+    hasToken = false,
+    failGeneration = false,
+  }: {
+    hasToken?: boolean;
+    failGeneration?: boolean;
+  } = {},
+  opts?: MockRequestOpts,
+) {
   const store: {
     token: UnmaskedScimApiKey | null;
     issuedTokens: number;
@@ -209,7 +212,7 @@ export function setupStatefulScimEndpoints({
       const { unmasked_key: _unmaskedKey, ...maskedToken } = store.token;
       return maskedToken;
     },
-    { name: "get-scim-token", delay },
+    { name: "get-scim-token", ...opts },
   );
 
   fetchMock.post(
@@ -221,7 +224,7 @@ export function setupStatefulScimEndpoints({
       store.token = issueToken();
       return store.token;
     },
-    { name: "generate-scim-token", delay },
+    { name: "generate-scim-token", ...opts },
   );
 
   return store;

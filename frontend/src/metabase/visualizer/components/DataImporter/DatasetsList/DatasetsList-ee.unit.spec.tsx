@@ -1,7 +1,7 @@
 import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -10,6 +10,7 @@ import { checkNotNull } from "metabase/utils/types";
 import type { RecentItem, SearchResult } from "metabase-types/api";
 import {
   createMockRecentCollectionItem,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTokenFeatures,
 } from "metabase-types/api/mocks";
@@ -31,7 +32,7 @@ const setup = ({ search, searchResults = [], recentItems = [] }: SetupOpts) => {
     }),
   });
   setupEnterpriseOnlyPlugin("content_verification");
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }));
   setupRecentViewsEndpoints(recentItems);
 
   renderWithProviders(

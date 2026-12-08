@@ -7,7 +7,7 @@ import {
   setupDatabaseListEndpoint,
   setupEnginesEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -52,7 +52,7 @@ const setup = ({ isAdmin = true, checklist = {} } = {}) => {
     ["selections"],
   );
 
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupDatabaseListEndpoint([]);
   setupCollectionByIdEndpoint({
     collections: [

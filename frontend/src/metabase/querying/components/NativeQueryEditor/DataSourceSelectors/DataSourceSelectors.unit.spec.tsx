@@ -1,7 +1,7 @@
 import { createMockMetadata } from "__support__/metadata";
 import {
   setupDatabaseListEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { renderWithProviders, screen, within } from "__support__/ui";
 import Question from "metabase-lib/v1/Question";
@@ -20,7 +20,7 @@ interface SetupOpts {
 
 function setup({ databases }: SetupOpts) {
   setupDatabaseListEndpoint(databases);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   const metadata = createMockMetadata({ databases });
   const question = Question.create({

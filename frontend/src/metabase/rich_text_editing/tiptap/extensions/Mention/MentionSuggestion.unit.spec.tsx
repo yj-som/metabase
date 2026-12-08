@@ -7,7 +7,7 @@ import { createRef } from "react";
 import {
   setupListMentionsEndpoint,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import { act, renderWithProviders, screen } from "__support__/ui";
@@ -16,6 +16,7 @@ import { checkNotNull } from "metabase/utils/types";
 import type { MentionableUser } from "metabase-types/api";
 import {
   createMockRecentCollectionItem,
+  createMockSearchResponse,
   createMockSearchResult,
 } from "metabase-types/api/mocks";
 
@@ -105,7 +106,9 @@ const setup = (props: SetupProps = {}) => {
     chain: jest.fn().mockReturnValue(mockChain),
   } as unknown as Editor;
 
-  setupSearchEndpoints(props.searchItems ?? SEARCH_ITEMS);
+  setupSearchEndpoint(
+    createMockSearchResponse({ data: props.searchItems ?? SEARCH_ITEMS }),
+  );
   setupRecentViewsEndpoints(props.recentItems ?? RECENT_ITEMS);
   setupListMentionsEndpoint(props.mentionableUsers ?? []);
 

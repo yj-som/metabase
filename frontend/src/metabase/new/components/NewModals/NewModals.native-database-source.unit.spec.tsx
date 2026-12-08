@@ -7,7 +7,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupNativeQuerySnippetEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateSettingEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -41,7 +41,7 @@ async function setup() {
   setupCardsEndpoints([]);
   setupCollectionsEndpoints({ collections: [] });
   setupNativeQuerySnippetEndpoints();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUpdateSettingEndpoint();
 
   const { store } = renderWithProviders(

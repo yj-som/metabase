@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   ContentDiagnosticsCountsResponse,
@@ -9,7 +9,7 @@ import type {
   ListStaleFindingsResponse,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export function setupContentDiagnosticsCountsEndpoint(
   response: MockResponse<ContentDiagnosticsCountsResponse> = {
@@ -20,9 +20,9 @@ export function setupContentDiagnosticsCountsEndpoint(
     sparse: 0,
     crowded: 0,
   },
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/content-diagnostics/counts", response, options);
+  fetchMock.get("path:/api/ee/content-diagnostics/counts", response, opts);
 }
 
 export function setupContentDiagnosticsCountsErrorEndpoint() {

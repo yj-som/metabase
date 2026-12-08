@@ -11,7 +11,7 @@ import {
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupNativeQuerySnippetEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -124,7 +124,7 @@ const setup = async ({
   fetchMock.get("path:/api/table", database.tables ?? []);
   setupCollectionsEndpoints({ collections: [ROOT_COLLECTION] });
   setupNativeQuerySnippetEndpoints();
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
 
   const storeInitialState = createMockState({
     currentUser: createMockUser(),

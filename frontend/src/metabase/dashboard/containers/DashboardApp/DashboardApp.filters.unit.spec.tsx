@@ -17,7 +17,7 @@ import {
   setupParameterRemappingEndpoint,
   setupParameterSearchValuesEndpoint,
   setupParameterValuesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueryEndpoints } from "__support__/server-mocks/dashcard";
 import {
@@ -418,7 +418,7 @@ async function setup({
     { column: resultColumn, unfilteredTotal, lastUsedValues },
   );
   setupCollectionsEndpoints({ collections: [] });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   otherDashcards.forEach((dashcard) =>
     setupDashcardQueryEndpoints(DASHBOARD_ID, dashcard, createMockDataset()),
   );
@@ -1754,15 +1754,17 @@ describe("DashboardApp > filters", () => {
         type: "string/=",
         sectionId: "location",
       });
-      setupDashboardParameterValuesEndpoint({
-        dashboardId: DASHBOARD_ID,
-        parameterId: parameter.id,
-        parameterValues: {
-          values: [["AK"], ["AL"], ["AR"]],
-          has_more_values: false,
+      setupDashboardParameterValuesEndpoint(
+        {
+          dashboardId: DASHBOARD_ID,
+          parameterId: parameter.id,
+          parameterValues: {
+            values: [["AK"], ["AL"], ["AR"]],
+            has_more_values: false,
+          },
         },
-        delay: 300,
-      });
+        { delay: 300 },
+      );
       await setup({
         parameters: [parameter],
         targets: { [parameter.id]: STATE_TARGET },

@@ -14,7 +14,7 @@ import {
   setupDatabasesEndpoints,
   setupGetDashboardEndpoint,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateDashboardEndpoint,
 } from "__support__/server-mocks";
 import { setupDashcardQueriesEndpoint } from "__support__/server-mocks/dashcard";
@@ -283,7 +283,7 @@ async function setup({
   });
   setupRecentViewsAndSelectionsEndpoints([]);
   setupSubscriptionsEndpoint([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupBookmarksEndpoints([]);
   setupActionsEndpoints([]);
 

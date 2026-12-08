@@ -16,7 +16,7 @@ import {
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUpdateCardEndpointWithError,
   setupUpdateDashboardEndpointWithError,
   setupUserRecipientsEndpoint,
@@ -239,7 +239,7 @@ function setupMovePickerEndpoints() {
     collection: destinationCollection,
     collectionItems: [],
   });
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupUserRecipientsEndpoint({ users: [] });
 }
 

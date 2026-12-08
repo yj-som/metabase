@@ -1,88 +1,80 @@
-import fetchMock from "fetch-mock";
+import fetchMock, { type CallLog } from "fetch-mock";
 import { match } from "ts-pattern";
+import _ from "underscore";
 
 import type { EmbeddingDataPicker } from "metabase/redux/store/embedding-data-picker";
-import type { CollectionItem, SearchResult } from "metabase-types/api";
+import type { SearchResponse, SearchResult } from "metabase-types/api";
+import { createMockSearchResponse } from "metabase-types/api/mocks";
 
-export function setupSearchEndpoints(
-  items: (CollectionItem | SearchResult)[],
-  delay?: number,
-  {
-    nativeQueryContents,
-    filterByScope = false,
-  }: {
-    nativeQueryContents?: ReadonlyMap<SearchResult["id"], string>;
-    /**
-     * Filter on the `collection` and `include_dashboard_questions` params:
-     * a scoped search returns the scoped collection and the items in it or in
-     * its descendants (read from the result collection's `effective_ancestors`
-     * or `location`), and dashboard questions only on request. It does not
-     * check permissions.
-     */
-    filterByScope?: boolean;
-  } = {},
+import type { MockRequestOpts, MockResponse } from "./types";
+
+export function setupSearchEndpoint(
+  response: MockResponse<SearchResponse> = createMockSearchResponse(),
+  opts: MockRequestOpts = {},
 ) {
   const name = "search";
   fetchMock.removeRoute(name);
-  fetchMock.get(
-    "path:/api/search",
-    (call) => {
-      const url = new URL(call.url);
-      const models = url.searchParams.getAll("models");
-      const limit = Number(url.searchParams.get("limit")) || 50;
-      const offset = Number(url.searchParams.get("offset"));
-      const table_db_id = url.searchParams.get("table_db_id") || null;
-      // the backend trims `q` (metabase.search.api)
-      const queryText = url.searchParams.get("q")?.trim().toLowerCase();
-      const searchNativeQuery =
-        url.searchParams.get("search_native_query") === "true";
+  fetchMock.get("path:/api/search", response, { name, ...opts });
+}
 
-      let matchedItems = items.filter(
-        ({ id, name }) =>
-          !queryText ||
-          name.toLowerCase().includes(queryText) ||
-          (searchNativeQuery &&
-            nativeQueryContents?.get(id)?.toLowerCase().includes(queryText)),
-      );
+export function getMatchingSearchResponse(items: SearchResult[]) {
+  return (call: CallLog): SearchResponse => {
+    const searchParams = new URL(call.url).searchParams;
+    return getPaginatedSearchResponse(
+      getItemsMatchingName(items, searchParams),
+      searchParams,
+    );
+  };
+}
 
-      if (filterByScope) {
-        const collectionId = url.searchParams.get("collection");
-        const includeDashboardQuestions =
-          url.searchParams.get("include_dashboard_questions") === "true";
-        matchedItems = matchedItems.filter(
-          (item) =>
-            (collectionId == null || isInCollection(item, collectionId)) &&
-            (includeDashboardQuestions ||
-              !("dashboard" in item) ||
-              item.dashboard == null),
-        );
-      }
+export function getScopedSearchResponse(items: SearchResult[]) {
+  return (call: CallLog): SearchResponse => {
+    const searchParams = new URL(call.url).searchParams;
+    const collectionId = searchParams.get("collection");
+    const includeDashboardQuestions =
+      searchParams.get("include_dashboard_questions") === "true";
+    const scopedItems = getItemsMatchingName(items, searchParams).filter(
+      (item) =>
+        (collectionId == null || isInCollection(item, collectionId)) &&
+        (includeDashboardQuestions || item.dashboard == null),
+    );
+    return getPaginatedSearchResponse(scopedItems, searchParams);
+  };
+}
 
-      const availableModels = [
-        ...new Set(matchedItems.map(({ model }) => model)),
-      ];
-
-      matchedItems = matchedItems.filter(
-        ({ model }) => !models.length || models.includes(model),
-      );
-      return {
-        data: matchedItems.slice(offset, offset + limit),
-        total: matchedItems.length,
-        models,
-        available_models: availableModels,
-        limit,
-        offset,
-        table_db_id,
-      };
-    },
-    { name, delay },
+function getItemsMatchingName(
+  items: SearchResult[],
+  searchParams: URLSearchParams,
+) {
+  // the backend trims `q` (metabase.search.api)
+  const queryText = searchParams.get("q")?.trim().toLowerCase();
+  return items.filter(
+    ({ name }) => !queryText || name.toLowerCase().includes(queryText),
   );
 }
 
-function isInCollection(
-  item: CollectionItem | SearchResult,
-  collectionId: string,
-) {
+function getPaginatedSearchResponse(
+  items: SearchResult[],
+  searchParams: URLSearchParams,
+): SearchResponse {
+  const models = searchParams.getAll("models");
+  const limit = Number(searchParams.get("limit")) || 50;
+  const offset = Number(searchParams.get("offset"));
+  const modelItems = items.filter(
+    ({ model }) => models.length === 0 || models.includes(model),
+  );
+  return createMockSearchResponse({
+    data: modelItems.slice(offset, offset + limit),
+    total: modelItems.length,
+    models: _.uniq(modelItems.map(({ model }) => model)),
+    available_models: _.uniq(items.map(({ model }) => model)),
+    limit,
+    offset,
+    table_db_id: Number(searchParams.get("table_db_id")) || null,
+  });
+}
+
+function isInCollection(item: SearchResult, collectionId: string) {
   if (item.model === "collection" && String(item.id) === collectionId) {
     return true;
   }

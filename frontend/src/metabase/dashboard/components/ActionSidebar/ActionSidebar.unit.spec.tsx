@@ -4,7 +4,7 @@ import {
   setupActionsEndpoints,
   setupCardsEndpoints,
   setupDatabasesEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import {
@@ -18,11 +18,12 @@ import type { DashCardId } from "metabase-types/api";
 import {
   createMockActionDashboardCard,
   createMockCard,
-  createMockCollectionItem,
   createMockDashboard,
   createMockDashboardCard,
   createMockDatabase,
   createMockQueryAction,
+  createMockSearchResponse,
+  createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
 
@@ -35,7 +36,7 @@ const actionDashcardWithAction = createMockActionDashboardCard({
   action: createMockQueryAction(),
 });
 
-const collectionItem = createMockCollectionItem({
+const collectionItem = createMockSearchResult({
   model: "dataset",
 });
 const modelCard = createMockCard();
@@ -52,7 +53,7 @@ const setup = ({
   dashcardId?: DashCardId;
 } = {}) => {
   setupDatabasesEndpoints([actionsDatabase]);
-  setupSearchEndpoints([collectionItem]);
+  setupSearchEndpoint(createMockSearchResponse({ data: [collectionItem] }));
   setupActionsEndpoints([]);
   setupCardsEndpoints([modelCard]);
 

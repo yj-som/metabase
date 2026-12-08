@@ -2,13 +2,14 @@ import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
 import {
+  getScopedSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { createMockState } from "__support__/state";
 import {
@@ -611,7 +612,7 @@ describe("MoveModal search", () => {
           ),
       }),
     );
-    setupSearchEndpoints(searchResults, undefined, { filterByScope: true });
+    setupSearchEndpoint(getScopedSearchResponse(searchResults));
     fetchMock.get("path:/api/user/recipients", { data: [] });
 
     const onMove = jest.fn();

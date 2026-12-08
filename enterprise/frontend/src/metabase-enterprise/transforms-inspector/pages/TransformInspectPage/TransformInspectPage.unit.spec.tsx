@@ -458,7 +458,7 @@ function setup({
       TRANSFORM_ID,
       lens.id,
       queryResponder(queryRowsByLens[lens.id] ?? {}),
-      { delayMs: queryDelayMsByLens[lens.id] },
+      { delay: queryDelayMsByLens[lens.id] },
     ),
   );
 

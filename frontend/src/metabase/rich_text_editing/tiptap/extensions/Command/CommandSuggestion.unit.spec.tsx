@@ -3,11 +3,12 @@ import type { Editor } from "@tiptap/core";
 import { createRef, forwardRef, useState } from "react";
 
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -162,7 +163,7 @@ const setup = ({
     isActive: jest.fn(),
   };
 
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(getMatchingSearchResponse(searchItems));
   setupRecentViewsEndpoints(recentItems);
   setupDatabasesEndpoints([MOCK_DATABASE]);
 
@@ -370,7 +371,7 @@ describe("CommandSuggestion", () => {
 
   it("should auto-open the Browse all modal when clicking Chart with no recent items and no New Question", async () => {
     // Setup with empty recent items to reproduce the bug
-    setupSearchEndpoints(SEARCH_ITEMS);
+    setupSearchEndpoint(getMatchingSearchResponse(SEARCH_ITEMS));
     setupRecentViewsEndpoints([]);
     setupCollectionByIdEndpoint({ collections: [] });
     setupCollectionItemsEndpoint({
@@ -419,7 +420,7 @@ describe("CommandSuggestion", () => {
 
   it("should not show redundant divider when no recent items exist", async () => {
     // Setup with empty recent items to reproduce the bug
-    setupSearchEndpoints(SEARCH_ITEMS);
+    setupSearchEndpoint(getMatchingSearchResponse(SEARCH_ITEMS));
     setupRecentViewsEndpoints([]);
     setupCollectionByIdEndpoint({ collections: [] });
     setupCollectionItemsEndpoint({

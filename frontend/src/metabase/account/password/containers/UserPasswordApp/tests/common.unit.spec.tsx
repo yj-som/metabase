@@ -27,7 +27,7 @@ describe("UserPasswordApp (OSS)", () => {
     });
     const { router, disconnect } = setup({
       user,
-      disconnectResponse: { delay: 50 },
+      disconnectRequestOpts: { delay: 50 },
     });
 
     expect(screen.getByText("Slack")).toBeInTheDocument();

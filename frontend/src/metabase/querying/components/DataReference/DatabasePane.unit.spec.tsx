@@ -2,7 +2,7 @@ import userEvent from "@testing-library/user-event";
 
 import {
   setupDatabaseEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   renderWithProviders,
@@ -14,6 +14,7 @@ import { checkNotNull } from "metabase/utils/types";
 import {
   createMockCollection,
   createMockDatabase,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTable,
 } from "metabase-types/api/mocks";
@@ -56,7 +57,7 @@ const defaultProps: DatabasePaneProps = {
 const setup = (options?: Partial<DatabasePaneProps>) => {
   const props = { ...defaultProps, ...options };
   setupDatabaseEndpoints(mockDatabaseApi);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   return renderWithProviders(<DatabasePane {...props} />);
 };
 
@@ -64,7 +65,9 @@ describe("DatabasePane", () => {
   describe("table sync status", () => {
     it("should show tables with initial_sync_status='incomplete' as non-interactive (disabled)", async () => {
       setup();
-      setupSearchEndpoints([incompleteTableSearchResult]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [incompleteTableSearchResult] }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -78,7 +81,9 @@ describe("DatabasePane", () => {
 
     it("should show tables with initial_sync_status='aborted' as non-interactive (disabled)", async () => {
       setup();
-      setupSearchEndpoints([abortedTableSearchResult]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [abortedTableSearchResult] }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -92,7 +97,9 @@ describe("DatabasePane", () => {
 
     it("should show tables with initial_sync_status='complete' as interactive (enabled)", async () => {
       setup();
-      setupSearchEndpoints([completeTableSearchResult]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [completeTableSearchResult] }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -106,11 +113,15 @@ describe("DatabasePane", () => {
 
     it("should handle mix of complete, incomplete, and aborted tables in same list", async () => {
       setup();
-      setupSearchEndpoints([
-        incompleteTableSearchResult,
-        abortedTableSearchResult,
-        completeTableSearchResult,
-      ]);
+      setupSearchEndpoint(
+        createMockSearchResponse({
+          data: [
+            incompleteTableSearchResult,
+            abortedTableSearchResult,
+            completeTableSearchResult,
+          ],
+        }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -154,7 +165,7 @@ describe("DatabasePane", () => {
 
       setup({ id: singleSchemaDb.id });
       setupDatabaseEndpoints(singleSchemaDb);
-      setupSearchEndpoints([table1]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [table1] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -198,7 +209,7 @@ describe("DatabasePane", () => {
 
       setup({ id: multiSchemaDb.id });
       setupDatabaseEndpoints(multiSchemaDb);
-      setupSearchEndpoints([table1, table2]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [table1, table2] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -213,7 +224,7 @@ describe("DatabasePane", () => {
 
       setup({ id: emptySchemasDb.id });
       setupDatabaseEndpoints(emptySchemasDb);
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
 
       await waitForLoaderToBeRemoved();
 
@@ -243,7 +254,9 @@ describe("DatabasePane", () => {
       });
 
       setup();
-      setupSearchEndpoints([table1, table2, table3]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [table1, table2, table3] }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -289,7 +302,7 @@ describe("DatabasePane", () => {
 
       setup({ id: multiSchemaDb.id });
       setupDatabaseEndpoints(multiSchemaDb);
-      setupSearchEndpoints([table1, table2]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [table1, table2] }));
 
       await waitForLoaderToBeRemoved();
       expect(screen.getByText("2 tables in 2 schemas")).toBeInTheDocument();
@@ -310,7 +323,7 @@ describe("DatabasePane", () => {
       });
 
       setup();
-      setupSearchEndpoints([model1]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [model1] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -350,7 +363,9 @@ describe("DatabasePane", () => {
       });
 
       setup();
-      setupSearchEndpoints([model1, model2, model3]);
+      setupSearchEndpoint(
+        createMockSearchResponse({ data: [model1, model2, model3] }),
+      );
 
       await waitForLoaderToBeRemoved();
 
@@ -376,7 +391,7 @@ describe("DatabasePane", () => {
       });
 
       setup();
-      setupSearchEndpoints([table1]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [table1] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -396,7 +411,7 @@ describe("DatabasePane", () => {
       });
 
       setup({ onItemClick });
-      setupSearchEndpoints([table1]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [table1] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -423,7 +438,7 @@ describe("DatabasePane", () => {
       });
 
       setup({ onItemClick });
-      setupSearchEndpoints([model1]);
+      setupSearchEndpoint(createMockSearchResponse({ data: [model1] }));
 
       await waitForLoaderToBeRemoved();
 
@@ -443,7 +458,7 @@ describe("DatabasePane", () => {
       const onBack = jest.fn();
 
       setup({ onBack });
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
 
       await waitForLoaderToBeRemoved();
 
@@ -457,7 +472,7 @@ describe("DatabasePane", () => {
       const onClose = jest.fn();
 
       setup({ onClose });
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
 
       await waitForLoaderToBeRemoved();
 
@@ -471,7 +486,7 @@ describe("DatabasePane", () => {
   describe("component structure", () => {
     it("should display database name as SidebarContent title", async () => {
       setup();
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
 
       await waitForLoaderToBeRemoved();
 
@@ -480,7 +495,7 @@ describe("DatabasePane", () => {
 
     it("should display 'database' icon in SidebarContent", async () => {
       setup();
-      setupSearchEndpoints([]);
+      setupSearchEndpoint();
 
       await waitForLoaderToBeRemoved();
 

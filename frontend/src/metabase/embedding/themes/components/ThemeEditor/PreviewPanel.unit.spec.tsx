@@ -1,10 +1,12 @@
 import {
+  getMatchingSearchResponse,
   setupRecentViewsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
 import { renderWithProviders, screen } from "__support__/ui";
+import type { SearchResult } from "metabase-types/api";
 import { createMockSearchResult } from "metabase-types/api/mocks";
 
 import { PreviewPanel } from "./PreviewPanel";
@@ -25,10 +27,10 @@ jest.mock("./ResourcePreview", () => ({
 const setup = ({
   searchItems = [],
 }: {
-  searchItems?: Parameters<typeof setupSearchEndpoints>[0];
+  searchItems?: SearchResult[];
 } = {}) => {
   setupRecentViewsEndpoints([]);
-  setupSearchEndpoints(searchItems);
+  setupSearchEndpoint(getMatchingSearchResponse(searchItems));
 
   const storeInitialState = createMockState({
     settings: mockSettings({

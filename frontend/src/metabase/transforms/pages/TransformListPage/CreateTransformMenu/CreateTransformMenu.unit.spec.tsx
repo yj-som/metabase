@@ -6,7 +6,7 @@ import {
   setupCollectionItemsEndpoint,
   setupDatabasesEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -108,7 +108,7 @@ describe("CreateTransformMenu", () => {
     mockGetBoundingClientRect();
     setupDatabasesEndpoints([sampleDatabase, writableDatabase]);
     setupRecentViewsAndSelectionsEndpoints([], ["selections"]);
-    setupSearchEndpoints([]);
+    setupSearchEndpoint();
     setupCollectionByIdEndpoint({ collections: [root] });
     setupCollectionItemsEndpoint({
       collection: root,

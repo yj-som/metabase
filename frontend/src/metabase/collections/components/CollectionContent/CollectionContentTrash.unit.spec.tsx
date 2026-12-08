@@ -13,7 +13,7 @@ import {
   setupRecentViewsAndSelectionsEndpoints,
   setupRestoreTrashedCardEndpoints,
   setupRootCollectionItemsEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import {
@@ -85,7 +85,7 @@ async function setup({
   setupRecentViewsAndSelectionsEndpoints([]);
   setupBookmarksEndpoints([]);
   setupDatabasesEndpoints([]);
-  setupSearchEndpoints([]);
+  setupSearchEndpoint();
   setupNullGetUserKeyValueEndpoints();
   setupDashboardQuestionCandidatesEndpoint([]);
   setupUserMetabotPermissionsEndpoint();

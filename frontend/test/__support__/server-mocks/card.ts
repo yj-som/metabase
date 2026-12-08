@@ -16,7 +16,7 @@ import type {
 import { createMockCard } from "metabase-types/api/mocks";
 
 import { PERMISSION_ERROR } from "./constants";
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 import {
   getRouteRequests,
   parseObjectRequestBody,
@@ -41,16 +41,15 @@ export function setupCardEndpoints(card: Card) {
 /**
  * Answers `GET /api/card/:id` with `response`. A function can hold the answer
  * until the test resolves a promise, and a number answers with that status.
- * With `delay`, it answers after that many milliseconds.
  */
 export function setupGetCardEndpoint(
   cardId: CardId,
   response: MockResponse<Card | number>,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
   fetchMock.get(`path:/api/card/${cardId}`, response, {
     name: `card-${cardId}-get-response`,
-    ...(delay != null ? { delay } : {}),
+    ...opts,
   });
 }
 

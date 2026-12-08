@@ -1,7 +1,4 @@
-import fetchMock, {
-  type RouteResponse,
-  type UserRouteConfig,
-} from "fetch-mock";
+import fetchMock, { type RouteResponse } from "fetch-mock";
 
 import { createMockMetadata } from "__support__/metadata";
 import type { MetabotConversationDetail } from "metabase/metabot/api";
@@ -39,6 +36,8 @@ import type {
 import { createMockDatabase, createMockTable } from "metabase-types/api/mocks";
 import { createMockLlmProviderConnection } from "metabase-types/api/mocks/llm";
 import { createMockUserMetabotPermissions } from "metabase-types/api/mocks/metabot";
+
+import type { MockRequestOpts } from "./types";
 
 const METABASE_MANAGED_AI_PRODUCT_TYPE: PurchaseCloudAddOnRequest["product_type"] =
   "metabase-ai-managed";
@@ -284,15 +283,12 @@ type SuggestionsEndpointOptions = {
     limit: number;
     total: number;
   };
-  delay?: UserRouteConfig["delay"];
 };
 
-export function setupMetabotPromptSuggestionsEndpoint({
-  metabotId,
-  prompts,
-  paginationContext,
-  delay,
-}: SuggestionsEndpointOptions) {
+export function setupMetabotPromptSuggestionsEndpoint(
+  { metabotId, prompts, paginationContext }: SuggestionsEndpointOptions,
+  opts?: MockRequestOpts,
+) {
   const { total, limit, offset } = paginationContext;
 
   const page = prompts.slice(offset, offset + limit);
@@ -306,7 +302,7 @@ export function setupMetabotPromptSuggestionsEndpoint({
       body,
     },
     name: `metabot-${metabotId}-prompt-suggestions-get`,
-    delay,
+    ...opts,
   });
 
   return {
@@ -327,7 +323,7 @@ export function setupRemoveMetabotPromptSuggestionEndpoint(
 
 export function setupRegenerateMetabotPromptSuggestionsEndpoint(
   metabotId: MetabotId,
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
   body: RegenerateSuggestedMetabotPromptsResponse = {
     status: "generated",
     prompt_count: 1,
@@ -336,7 +332,7 @@ export function setupRegenerateMetabotPromptSuggestionsEndpoint(
   fetchMock.post(
     `path:/api/metabot/metabot/${metabotId}/prompt-suggestions/regenerate`,
     { status: 200, body },
-    options,
+    opts,
   );
 }
 
@@ -379,9 +375,9 @@ export function setupMetabotSourceFeedbackEndpoint() {
  */
 export function setupExtractSourcesEndpoint(
   response: ExtractSourcesResponse,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.post("path:/api/llm/extract-sources", response, { delay });
+  fetchMock.post("path:/api/llm/extract-sources", response, opts);
 }
 
 const LLM_PROVIDER_TYPES_ROUTE_NAME = "llm-provider-types";

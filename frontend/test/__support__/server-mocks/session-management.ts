@@ -1,4 +1,4 @@
-import fetchMock, { type UserRouteConfig } from "fetch-mock";
+import fetchMock from "fetch-mock";
 
 import type {
   RevokeSessionsResponse,
@@ -8,11 +8,13 @@ import type {
 } from "metabase-types/api";
 import { createMockRevokeSessionsResponse } from "metabase-types/api/mocks";
 
+import type { MockRequestOpts } from "./types";
+
 export function setupSessionCountsEndpoint(
   response: SessionCountsResponse = { active: 0, ended: 0 },
-  options?: UserRouteConfig,
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get("path:/api/ee/session-management/counts", response, options);
+  fetchMock.get("path:/api/ee/session-management/counts", response, opts);
 }
 
 export function setupSessionCountsErrorEndpoint() {

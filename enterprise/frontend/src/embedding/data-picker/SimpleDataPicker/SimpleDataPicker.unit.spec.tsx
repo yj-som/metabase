@@ -4,7 +4,7 @@ import { setupEnterpriseOnlyPlugin } from "__support__/enterprise";
 import {
   setupLibraryEndpoints,
   setupLibrarySearchEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -14,6 +14,7 @@ import type { EmbeddingEntityType } from "metabase/redux/store/embedding-data-pi
 import type { DatabaseId, SearchResult } from "metabase-types/api";
 import {
   createMockModelResult,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockTokenFeatures,
 } from "metabase-types/api/mocks";
@@ -66,7 +67,9 @@ function setup(opts?: SetupOpts) {
     setupLibraryEndpoints({ hasLibrary: true });
     setupLibrarySearchEndpoint(LIBRARY_SEARCH_RESULTS);
   }
-  setupSearchEndpoints(opts?.searchResults ?? SEARCH_RESULTS);
+  setupSearchEndpoint(
+    createMockSearchResponse({ data: opts?.searchResults ?? SEARCH_RESULTS }),
+  );
 
   const onClick = jest.fn();
   renderWithProviders(

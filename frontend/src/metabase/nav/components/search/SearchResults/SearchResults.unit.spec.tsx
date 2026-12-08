@@ -3,7 +3,7 @@ import fetchMock from "fetch-mock";
 
 import {
   setupCollectionByIdEndpoint,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserRecipientsEndpoint,
 } from "__support__/server-mocks";
 import {
@@ -18,6 +18,7 @@ import { checkNotNull } from "metabase/utils/types";
 import type { SearchResult } from "metabase-types/api";
 import {
   createMockCollection,
+  createMockSearchResponse,
   createMockSearchResult,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -56,7 +57,7 @@ const setup = async ({
   footer = null,
 }: SearchResultsSetupProps = {}) => {
   setupUserRecipientsEndpoint({ users: [createMockUser()] });
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(createMockSearchResponse({ data: searchResults }));
   setupCollectionByIdEndpoint({
     collections: [createMockCollection()],
   });

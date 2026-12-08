@@ -3,6 +3,7 @@ import fetchMock from "fetch-mock";
 import { useState } from "react";
 
 import {
+  getMatchingSearchResponse,
   setupCardEndpoints,
   setupForbiddenCardEndpoints,
   setupForbiddenMeasureEndpoint,
@@ -11,7 +12,7 @@ import {
   setupMeasureEndpoint,
   setupNotFoundCardEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
 } from "__support__/server-mocks";
 import {
   act,
@@ -2238,7 +2239,7 @@ function createDeletedSourceResults(): GoalSourceResults {
 
 function setupEntityPicker(searchResults: SearchResult[]) {
   mockGetBoundingClientRect();
-  setupSearchEndpoints(searchResults);
+  setupSearchEndpoint(getMatchingSearchResponse(searchResults));
   setupRecentViewsAndSelectionsEndpoints([]);
 }
 

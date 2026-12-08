@@ -24,7 +24,7 @@ import type {
   TransformTagId,
 } from "metabase-types/api";
 
-import type { MockResponse } from "./types";
+import type { MockRequestOpts, MockResponse } from "./types";
 
 export function setupListTransformRunsEndpoint(
   response: MockResponse<ListTransformRunsResponse>,
@@ -40,17 +40,17 @@ export function setupListTransformGraphRunsEndpoint(
 
 export function setupListTransformsEndpoint(
   transforms: Transform[],
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get(`path:/api/transform`, transforms, { delay });
+  fetchMock.get(`path:/api/transform`, transforms, opts);
 }
 
 export function setupGetTransformEndpoint(
   transform: Transform,
   response: MockResponse<Transform> = transform,
-  { delay }: { delay?: number } = {},
+  opts?: MockRequestOpts,
 ) {
-  fetchMock.get(`path:/api/transform/${transform.id}`, response, { delay });
+  fetchMock.get(`path:/api/transform/${transform.id}`, response, opts);
 }
 
 export function setupCreateTransformEndpoint(
@@ -112,12 +112,12 @@ export function setupListTransformJobsEndpoint(
 export function setupListTransformJobTransformsEndpoint(
   jobId: TransformJobId,
   transforms: Transform[],
-  options?: { delay?: number },
+  opts?: MockRequestOpts,
 ) {
   fetchMock.get(
     `path:/api/transform-job/${jobId}/transforms`,
     transforms,
-    options,
+    opts,
   );
 }
 
@@ -253,12 +253,12 @@ export function setupRunInspectorQueryEndpoint(
   transformId: TransformId,
   lensId: InspectorLensId,
   response: MockResponse<Dataset>,
-  { delayMs }: { delayMs?: number } = {},
+  opts?: MockRequestOpts,
 ) {
   fetchMock.post(
     `path:/api/ee/transforms/${transformId}/inspect/${lensId}/query`,
     response,
-    { delay: delayMs },
+    opts,
   );
 }
 

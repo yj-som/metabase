@@ -3,13 +3,14 @@ import fetchMock from "fetch-mock";
 
 import { setupEnterprisePlugins } from "__support__/enterprise";
 import {
+  getMatchingSearchResponse,
   setupCollectionByIdEndpoint,
   setupCollectionItemsEndpoint,
   setupCollectionsEndpoints,
   setupDatabasesEndpoints,
   setupLibraryEndpoints,
   setupRecentViewsAndSelectionsEndpoints,
-  setupSearchEndpoints,
+  setupSearchEndpoint,
   setupUserMetabotPermissionsEndpoint,
 } from "__support__/server-mocks";
 import { mockSettings } from "__support__/settings";
@@ -35,6 +36,7 @@ import {
   createMockCollection,
   createMockCollectionItemFromCollection,
   createMockDashboard,
+  createMockSearchResult,
   createMockUser,
   createMockUserMetabotPermissions,
   createMockUserPermissions,
@@ -343,12 +345,19 @@ describe("NewItemMenu > new dashboard default collection", () => {
       collection: PERSONAL_COLLECTION,
       collectionItems: [],
     });
-    setupSearchEndpoints(
-      collections
-        .filter(({ id }) => id !== "root")
-        .map((collection) =>
-          createMockCollectionItemFromCollection(collection),
-        ),
+    setupSearchEndpoint(
+      getMatchingSearchResponse(
+        collections
+          .filter(({ id }) => id !== "root")
+          .map(({ id, name, can_write }) =>
+            createMockSearchResult({
+              id,
+              name,
+              model: "collection",
+              can_write,
+            }),
+          ),
+      ),
     );
 
     renderWithProviders(
