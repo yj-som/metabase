@@ -58,7 +58,7 @@ export function AllowHttpActionModal({
           }
         />
       }
-      message={t`Anyone who can open the app will be able to run it.`}
+      message={t`A viewer can run it when one of their groups can view its folder in Data actions. The app's Permissions tab lists the groups that can't.`}
       confirmButtonText={t`Allow`}
       confirmButtonProps={{
         color: "brand",
