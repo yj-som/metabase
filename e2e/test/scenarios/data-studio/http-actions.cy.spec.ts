@@ -59,10 +59,9 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .findByRole("button", { name: "crm_base_url options" })
       .click();
     cy.findByRole("menuitem", { name: /Set value/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByLabelText("Name").should("have.value", "crm_base_url");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Variables");
     cy.findByRole("row", { name: /crm_base_url/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
@@ -73,13 +72,10 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .findByRole("button", { name: "crm_api_token options" })
       .click();
     cy.findByRole("menuitem", { name: /Set value/ }).click();
-    H.modal().within(() => {
-      cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
-      cy.findByLabelText("Allowed origins").type(
-        H.HTTP_ACTIONS_TEST_BACKEND_URL,
-      );
-      cy.findByRole("button", { name: "Create" }).click();
-    });
+    cy.findByLabelText("Name").should("have.value", "crm_api_token");
+    cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
+    cy.findByLabelText("Allowed origins").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
+    saveValuePageAndGoBackTo("Secrets");
     cy.findByRole("row", { name: /crm_api_token/ }).should(
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
@@ -97,3 +93,14 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       .should("not.exist");
   });
 });
+
+/** Saves a new secret or variable on its page, waits for the saved one's page, and goes back to the list `listName`. */
+function saveValuePageAndGoBackTo(listName: "Secrets" | "Variables") {
+  cy.findByTestId("http-request-value-header")
+    .findByRole("button", { name: "Save" })
+    .click();
+  cy.location("pathname").should("match", /\/\d+$/);
+  cy.findByTestId("http-request-value-header")
+    .findByRole("link", { name: listName })
+    .click();
+}

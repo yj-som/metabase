@@ -59,6 +59,10 @@ function getItemEndpoints<K extends keyof HttpRequestItemTypes>(
       query: () => ({ method: "GET", url }),
       providesTags: (items = []) => provideHttpRequestItemListTags(type, items),
     }),
+    get: builder.query<Types["stored"], Types["update"]["id"]>({
+      query: (id) => ({ method: "GET", url: `${url}/${id}` }),
+      providesTags: (_item, _error, id) => [idTag(type, id)],
+    }),
     create: builder.mutation<Types["stored"], Types["create"]>({
       query: (body) => ({ method: "POST", url, body }),
       invalidatesTags: (_item, error) =>
@@ -87,10 +91,12 @@ export const httpRequestApi = EnterpriseApi.injectEndpoints({
     const env = getItemEndpoints(builder, "env");
     return {
       listHttpRequestSecrets: secret.list,
+      getHttpRequestSecret: secret.get,
       createHttpRequestSecret: secret.create,
       updateHttpRequestSecret: secret.update,
       deleteHttpRequestSecret: secret.delete,
       listHttpRequestEnvs: env.list,
+      getHttpRequestEnv: env.get,
       createHttpRequestEnv: env.create,
       updateHttpRequestEnv: env.update,
       deleteHttpRequestEnv: env.delete,
@@ -100,10 +106,12 @@ export const httpRequestApi = EnterpriseApi.injectEndpoints({
 
 export const {
   useListHttpRequestSecretsQuery,
+  useGetHttpRequestSecretQuery,
   useCreateHttpRequestSecretMutation,
   useUpdateHttpRequestSecretMutation,
   useDeleteHttpRequestSecretMutation,
   useListHttpRequestEnvsQuery,
+  useGetHttpRequestEnvQuery,
   useCreateHttpRequestEnvMutation,
   useUpdateHttpRequestEnvMutation,
   useDeleteHttpRequestEnvMutation,

@@ -6,15 +6,12 @@ import {
   useDeleteHttpRequestEnvMutation,
   useListHttpRequestEnvsQuery,
 } from "metabase-enterprise/api";
-import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type { HttpRequestEnv, StoredHttpRequestEnv } from "metabase-types/api";
 
-import { HttpRequestEnvModal } from "../../components/HttpRequestEnvModal";
 import {
   HttpRequestValueList,
   type HttpRequestValueRow,
   getNameColumn,
-  getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
 import { getUrlWithoutScheme } from "../../utils";
 
@@ -33,7 +30,6 @@ export function HttpRequestEnvListPage() {
       isLoading={isLoading}
       error={error}
       columns={columns}
-      Modal={HttpRequestEnvModal}
       onDelete={(env) => deleteEnv(env.id).unwrap()}
     />
   );
@@ -72,8 +68,5 @@ function getColumns(
         );
       },
     },
-    ...(hasPremiumFeature("dependencies")
-      ? [getUsedByColumn<StoredHttpRequestEnv>("env")]
-      : []),
   ];
 }

@@ -6,17 +6,14 @@ import {
   useDeleteHttpRequestSecretMutation,
   useListHttpRequestSecretsQuery,
 } from "metabase-enterprise/api";
-import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type { StoredHttpRequestSecret } from "metabase-types/api";
 
 import { getStatusColumn } from "../../components/HttpListTable";
-import { HttpRequestSecretModal } from "../../components/HttpRequestSecretModal";
 import {
   HttpRequestValueList,
   type HttpRequestValueRow,
   HttpRequestValueStatusBadge,
   getNameColumn,
-  getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
 
 export function HttpRequestSecretListPage() {
@@ -31,7 +28,6 @@ export function HttpRequestSecretListPage() {
       isLoading={isLoading}
       error={error}
       columns={columns}
-      Modal={HttpRequestSecretModal}
       onDelete={(secret) => deleteSecret(secret.id).unwrap()}
     />
   );
@@ -59,9 +55,6 @@ function getColumns(): TreeTableColumnDef<
       ),
       100,
     ),
-    ...(hasPremiumFeature("dependencies")
-      ? [getUsedByColumn<StoredHttpRequestSecret>("secret")]
-      : []),
     {
       id: "creator",
       accessorFn: (row) => row.stored?.creator?.common_name ?? "",

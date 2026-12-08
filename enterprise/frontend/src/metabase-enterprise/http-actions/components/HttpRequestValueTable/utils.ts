@@ -1,11 +1,8 @@
 import { match } from "ts-pattern";
 import { t } from "ttag";
 
-import type {
-  HttpRequestEnv,
-  HttpRequestSecret,
-  HttpRequestUsage,
-} from "metabase-types/api";
+import * as Urls from "metabase/urls";
+import type { HttpRequestEnv, HttpRequestSecret } from "metabase-types/api";
 
 export type HttpRequestValueKind = "secret" | "env";
 
@@ -20,8 +17,6 @@ export type HttpRequestValueRow<Stored> = {
   /** The name: a stored name never matches a name that isn't set exactly. */
   id: string;
   name: string;
-  /** The actions that use a name that isn't set; undefined for a stored one, whose users the dependency graph holds. */
-  usedBy: HttpRequestUsage[] | undefined;
   /** Undefined for a name that isn't set. */
   stored: Stored | undefined;
   /** For a name that isn't set, a stored name that differs from it only in case. */
@@ -46,7 +41,6 @@ export function getHttpRequestValueRows<Stored extends StoredHttpRequestValue>(
   return items.map((item) => ({
     id: item.name,
     name: item.name,
-    usedBy: item.set ? undefined : item.used_by,
     stored: isStored(item) ? item : undefined,
     caseClashName: isStored(item)
       ? undefined
@@ -65,17 +59,33 @@ export function getSetNames(
     : new Set(items.filter((item) => item.set).map(({ name }) => name));
 }
 
-/** What the list page and the modals of a kind of value say, and the page's test id. */
+/** The pages of a kind of value: its list, a stored value's page, and the page that creates one, named or not. */
+export function getHttpRequestValueUrls(kind: HttpRequestValueKind) {
+  return match(kind)
+    .with("secret", () => ({
+      list: Urls.dataStudioHttpActionSecrets(),
+      page: Urls.dataStudioHttpActionSecret,
+      create: Urls.newDataStudioHttpActionSecret,
+    }))
+    .with("env", () => ({
+      list: Urls.dataStudioHttpActionVariables(),
+      page: Urls.dataStudioHttpActionVariable,
+      create: Urls.newDataStudioHttpActionVariable,
+    }))
+    .exhaustive();
+}
+
+/** What the pages of a kind of value say, its icon, and the list page's test id. */
 export function getHttpRequestValueCopy(kind: HttpRequestValueKind) {
   return match(kind)
     .with("secret", () => ({
       testId: "http-action-secrets-page",
+      icon: "lock" as const,
       pageTitle: t`Secrets`,
       newLabel: t`New secret`,
       emptyMessage: t`No secrets yet`,
       notFoundMessage: t`No secrets found`,
       createTitle: t`Create secret`,
-      editTitle: t`Edit secret`,
       usage: t`Use it in a request as {{secrets.name}}.`,
       created: t`Secret created`,
       updated: t`Secret updated`,
@@ -84,12 +94,12 @@ export function getHttpRequestValueCopy(kind: HttpRequestValueKind) {
     }))
     .with("env", () => ({
       testId: "http-action-variables-page",
+      icon: "variable" as const,
       pageTitle: t`Variables`,
       newLabel: t`New variable`,
       emptyMessage: t`No variables yet`,
       notFoundMessage: t`No variables found`,
       createTitle: t`Create variable`,
-      editTitle: t`Edit variable`,
       usage: t`Use it in a request as {{env.name}}.`,
       created: t`Variable created`,
       updated: t`Variable updated`,

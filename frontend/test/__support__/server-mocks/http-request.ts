@@ -20,7 +20,7 @@ const createStoredItem = {
 
 /**
  * `/api/ee/http-request/:kind`: the list answers `items`, a `POST` answers with a stored item of the name it's sent,
- * and each stored item answers its `PUT` with itself and its `DELETE` with 204. Their routes are named
+ * and each stored item answers its `GET` and `PUT` with itself and its `DELETE` with 204. Their routes are named
  * `http-request-<kind>-post`, `http-request-<kind>-<id>-put` and `http-request-<kind>-<id>-delete`.
  */
 export function setupHttpRequestItemsEndpoints<
@@ -38,6 +38,7 @@ export function setupHttpRequestItemsEndpoints<
   );
   items.forEach((item) => {
     if (item.set) {
+      fetchMock.get(`${url}/${item.id}`, item);
       fetchMock.put(`${url}/${item.id}`, item, {
         name: `http-request-${kind}-${item.id}-put`,
       });

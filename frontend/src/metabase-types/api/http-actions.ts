@@ -238,11 +238,6 @@ export type ActionTestResult = {
   };
 };
 
-export type HttpRequestUsage = {
-  id: number;
-  name: string;
-};
-
 /**
  * A secret or env value: a stored one, whose users are its dependents in the dependency graph, or a name that actions
  * use and that isn't set.
@@ -257,7 +252,7 @@ type HttpRequestItem<TStoredFields> =
       created_at: string;
       updated_at: string;
     })
-  | { name: string; set: false; used_by: HttpRequestUsage[] };
+  | { name: string; set: false };
 
 export type HttpRequestSecretId = number;
 

@@ -20,6 +20,8 @@ import { Outlet, Route } from "metabase/router";
 import * as Urls from "metabase/urls";
 import { defer } from "metabase/utils/promise";
 import {
+  createMockHttpRequestEnv,
+  createMockHttpRequestSecret,
   createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -175,9 +177,9 @@ function setupDataStudioRoute({
       "data-apps": hasDataAppsFeature,
     }),
   });
-  // the pages of the Secrets, Variables and Identity tabs
-  setupHttpRequestItemsEndpoints("secret", []);
-  setupHttpRequestItemsEndpoints("env", []);
+  // the pages of the Secrets, Variables and Identity tabs, and of a secret and a variable
+  setupHttpRequestItemsEndpoints("secret", [createMockHttpRequestSecret()]);
+  setupHttpRequestItemsEndpoints("env", [createMockHttpRequestEnv()]);
   setupStatefulSettingsEndpoints(settings.values);
   setupSettingsEndpoints([]);
   if (hasDataAppsPlugin) {
@@ -221,6 +223,22 @@ describe("Data Studio HTTP action routes under Data actions", () => {
     {
       route: "/data-studio/actions/identity",
       testId: "http-action-identity-page",
+    },
+    {
+      route: "/data-studio/actions/secrets/1",
+      testId: "http-request-value-page",
+    },
+    {
+      route: "/data-studio/actions/secrets/new",
+      testId: "http-request-value-page",
+    },
+    {
+      route: "/data-studio/actions/variables/1",
+      testId: "http-request-value-page",
+    },
+    {
+      route: "/data-studio/actions/variables/new",
+      testId: "http-request-value-page",
     },
   ];
 

@@ -258,17 +258,17 @@ describe("getNodeLink", () => {
       },
     },
     {
-      node: createMockHttpRequestSecretDependencyNode(),
+      node: createMockHttpRequestSecretDependencyNode({ id: 2 }),
       expectedLink: {
-        label: "View the secrets",
-        url: "/data-studio/actions/secrets",
+        label: "View this secret",
+        url: "/data-studio/actions/secrets/2",
       },
     },
     {
-      node: createMockHttpRequestEnvDependencyNode(),
+      node: createMockHttpRequestEnvDependencyNode({ id: 3 }),
       expectedLink: {
-        label: "View the variables",
-        url: "/data-studio/actions/variables",
+        label: "View this variable",
+        url: "/data-studio/actions/variables/3",
       },
     },
   ])("should get the $node.type node link", ({ node, expectedLink }) => {

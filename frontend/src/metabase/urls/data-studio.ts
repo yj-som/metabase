@@ -130,6 +130,51 @@ export function dataStudioHttpActionVariables() {
   return `${dataStudioActions()}/variables`;
 }
 
+/** The tabs of a secret's or a variable's page besides its definition, by their URL segment. */
+export type DataStudioHttpRequestValueTab = "dependencies";
+
+function withHttpRequestValueTab(
+  url: string,
+  tab?: DataStudioHttpRequestValueTab,
+) {
+  return tab === undefined ? url : `${url}/${tab}`;
+}
+
+/** The page that creates a secret or a variable under `listUrl`, with `name` filled in when given. */
+function newHttpRequestValue(listUrl: string, name?: string) {
+  const query =
+    name === undefined ? "" : `?${new URLSearchParams({ name }).toString()}`;
+  return `${listUrl}/new${query}`;
+}
+
+export function dataStudioHttpActionSecret(
+  secretId: number,
+  tab?: DataStudioHttpRequestValueTab,
+) {
+  return withHttpRequestValueTab(
+    `${dataStudioHttpActionSecrets()}/${secretId}`,
+    tab,
+  );
+}
+
+export function newDataStudioHttpActionSecret(name?: string) {
+  return newHttpRequestValue(dataStudioHttpActionSecrets(), name);
+}
+
+export function dataStudioHttpActionVariable(
+  envId: number,
+  tab?: DataStudioHttpRequestValueTab,
+) {
+  return withHttpRequestValueTab(
+    `${dataStudioHttpActionVariables()}/${envId}`,
+    tab,
+  );
+}
+
+export function newDataStudioHttpActionVariable(name?: string) {
+  return newHttpRequestValue(dataStudioHttpActionVariables(), name);
+}
+
 export function dataStudioHttpActionIdentity() {
   return `${dataStudioActions()}/identity`;
 }

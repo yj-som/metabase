@@ -262,13 +262,13 @@ export function getNodeLink(node: DependencyNode): NodeLink | null {
       };
     case "http-action-secret":
       return {
-        label: t`View the secrets`,
-        url: Urls.dataStudioHttpActionSecrets(),
+        label: t`View this secret`,
+        url: Urls.dataStudioHttpActionSecret(node.id),
       };
     case "http-action-env":
       return {
-        label: t`View the variables`,
-        url: Urls.dataStudioHttpActionVariables(),
+        label: t`View this variable`,
+        url: Urls.dataStudioHttpActionVariable(node.id),
       };
   }
 }

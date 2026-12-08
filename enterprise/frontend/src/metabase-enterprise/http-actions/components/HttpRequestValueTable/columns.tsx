@@ -1,5 +1,6 @@
-import { msgid, ngettext, t } from "ttag";
+import { t } from "ttag";
 
+import { Link } from "metabase/common/components/Link";
 import {
   Ellipsified,
   FixedSizeIcon,
@@ -12,17 +13,12 @@ import {
 
 import { getRowMenuColumn } from "../HttpListTable";
 
-import { useHttpRequestValueUsages } from "./use-http-request-value-usages";
 import {
   type HttpRequestValueKind,
   type HttpRequestValueRow,
   getHttpRequestValueCopy,
+  getHttpRequestValueUrls,
 } from "./utils";
-
-export type HttpRequestValueModalState<Stored> =
-  | { type: "create"; name: string }
-  | { type: "edit"; stored: Stored }
-  | { type: "delete"; stored: Stored };
 
 export function getNameColumn<Stored>(
   kind: HttpRequestValueKind,
@@ -60,61 +56,55 @@ export function getNameColumn<Stored>(
   };
 }
 
-/** How many actions use each row; a stored row's come from the dependency graph, so callers need its feature. */
-export function getUsedByColumn<Stored extends { id: number }>(
+/**
+ * The page a row opens: a stored value's own, or the one that creates a value of a name that isn't set. A name that
+ * clashes with a stored one has none, as names are unique ignoring case and it can't be created.
+ */
+export function getRowUrl<Stored extends { id: number }>(
   kind: HttpRequestValueKind,
-): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return {
-    id: "used-by",
-    header: t`Used by`,
-    minWidth: 100,
-    cell: ({ row }) => <UsedByCount kind={kind} row={row.original} />,
-  };
+  { name, stored, caseClashName }: HttpRequestValueRow<Stored>,
+): string | undefined {
+  const urls = getHttpRequestValueUrls(kind);
+  if (stored !== undefined) {
+    return urls.page(stored.id);
+  }
+  return caseClashName === undefined ? urls.create(name) : undefined;
 }
 
-function UsedByCount({
-  kind,
-  row,
-}: {
-  kind: HttpRequestValueKind;
-  row: HttpRequestValueRow<{ id: number }>;
-}) {
-  const count = useHttpRequestValueUsages(kind, row)?.length;
-  return count === undefined
-    ? null
-    : ngettext(msgid`${count} action`, `${count} actions`, count);
-}
-
-export function getActionsColumn<Stored>(
-  onOpenModal: (modal: HttpRequestValueModalState<Stored>) => void,
+export function getActionsColumn<Stored extends { id: number }>(
+  kind: HttpRequestValueKind,
+  onDelete: (stored: Stored) => void,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return getRowMenuColumn(({ name, stored, caseClashName }) => {
+  return getRowMenuColumn((row) => {
+    const { stored } = row;
     if (stored !== undefined) {
       return (
         <>
           <Menu.Item
+            component={Link}
+            to={getHttpRequestValueUrls(kind).page(stored.id)}
             leftSection={<FixedSizeIcon name="pencil" />}
-            onClick={() => onOpenModal({ type: "edit", stored })}
           >
             {t`Edit`}
           </Menu.Item>
           <Menu.Item
             leftSection={<FixedSizeIcon name="trash" />}
-            onClick={() => onOpenModal({ type: "delete", stored })}
+            onClick={() => onDelete(stored)}
           >
             {t`Delete`}
           </Menu.Item>
         </>
       );
     }
-    // names are unique ignoring case, so one that clashes with a stored name can't be created
-    return caseClashName === undefined ? (
+    const url = getRowUrl(kind, row);
+    return url === undefined ? undefined : (
       <Menu.Item
+        component={Link}
+        to={url}
         leftSection={<FixedSizeIcon name="add" />}
-        onClick={() => onOpenModal({ type: "create", name })}
       >
         {t`Set value`}
       </Menu.Item>
-    ) : undefined;
+    );
   });
 }

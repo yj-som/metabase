@@ -59,26 +59,34 @@ type HttpRequestSecretValues = Yup.InferType<
   ReturnType<typeof getValidationSchema>
 >;
 
-type HttpRequestSecretModalProps = {
-  /** The secret to edit. Without one, the modal creates a secret. */
-  stored?: StoredHttpRequestSecret;
+const getValues = (
+  secret: StoredHttpRequestSecret | undefined,
+  initialName = "",
+  initialAllowedHosts: string[] = [],
+): HttpRequestSecretValues => ({
+  name: secret?.name ?? initialName,
+  value: "",
+  allowed_hosts: (secret?.allowed_hosts ?? initialAllowedHosts).join("\n"),
+});
+
+type HttpRequestSecretFormOpts = {
+  /** The secret to edit. Without one, the form creates a secret. */
+  secret?: StoredHttpRequestSecret;
   initialName?: string;
   initialAllowedHosts?: string[];
-  onCreate?: (secret: StoredHttpRequestSecret) => void;
-  onClose: () => void;
 };
 
 /**
- * Creates a secret of this instance, starting from a name and allowed origins, such as a template slot's, or edits one.
- * The value is write-only: editing never shows it, and an empty value keeps it unless the origins change.
+ * The form of a secret of this instance, starting from a name and allowed origins, such as a template slot's, or from
+ * the secret it edits: its initial values, its validation, `submit`, which creates or updates it and resolves to it as
+ * stored, and `getValues`, which gives what a saved secret shows. The value is write-only: editing never shows it, and
+ * an empty value keeps it unless the origins change.
  */
-export function HttpRequestSecretModal({
-  stored: secret,
-  initialName = "",
-  initialAllowedHosts = [],
-  onCreate,
-  onClose,
-}: HttpRequestSecretModalProps) {
+export function useHttpRequestSecretForm({
+  secret,
+  initialName,
+  initialAllowedHosts,
+}: HttpRequestSecretFormOpts) {
   const [createSecret] = useCreateHttpRequestSecretMutation();
   const [updateSecret] = useUpdateHttpRequestSecretMutation();
   const storedAllowedHosts = secret?.allowed_hosts;
@@ -87,43 +95,42 @@ export function HttpRequestSecretModal({
     [storedAllowedHosts],
   );
 
-  const handleSubmit = async ({
+  const submit = ({
     name,
     value,
     allowed_hosts,
-  }: HttpRequestSecretValues) => {
+  }: HttpRequestSecretValues): Promise<StoredHttpRequestSecret> => {
     const allowedHosts = parseOrigins(allowed_hosts);
-    if (secret === undefined) {
-      const created = await createSecret({
-        name,
-        value,
-        allowed_hosts: allowedHosts,
-      }).unwrap();
-      onCreate?.(created);
-    } else {
-      await updateSecret({
-        id: secret.id,
-        name,
-        allowed_hosts: allowedHosts,
-        // an emptied field is undefined, and a blank value would keep the stored one anyway
-        ...(value !== undefined && value.trim() !== "" ? { value } : {}),
-      }).unwrap();
-    }
+    return secret === undefined
+      ? createSecret({ name, value, allowed_hosts: allowedHosts }).unwrap()
+      : updateSecret({
+          id: secret.id,
+          name,
+          allowed_hosts: allowedHosts,
+          // an emptied field is undefined, and a blank value would keep the stored one anyway
+          ...(value !== undefined && value.trim() !== "" ? { value } : {}),
+        }).unwrap();
   };
 
+  return {
+    initialValues: getValues(secret, initialName, initialAllowedHosts),
+    validationSchema,
+    submit,
+    getValues: (saved: StoredHttpRequestSecret) => getValues(saved),
+  };
+}
+
+type HttpRequestSecretFieldsProps = {
+  /** The allowed origins of the secret being edited, none for a new one. */
+  storedAllowedHosts: string[] | undefined;
+};
+
+/** The fields of a secret under its name: its write-only value and its allowed origins. */
+export function HttpRequestSecretFields({
+  storedAllowedHosts,
+}: HttpRequestSecretFieldsProps) {
   return (
-    <HttpRequestValueModal<HttpRequestSecretValues>
-      kind="secret"
-      isEditing={secret !== undefined}
-      initialValues={{
-        name: secret?.name ?? initialName,
-        value: "",
-        allowed_hosts: (storedAllowedHosts ?? initialAllowedHosts).join("\n"),
-      }}
-      validationSchema={validationSchema}
-      onSubmit={handleSubmit}
-      onClose={onClose}
-    >
+    <>
       <SecretValueInput storedAllowedHosts={storedAllowedHosts} />
       <FormTextarea
         name="allowed_hosts"
@@ -131,6 +138,38 @@ export function HttpRequestSecretModal({
         description={t`One per line, such as https://api.example.com. The secret is only sent to these origins.`}
         minRows={3}
       />
+    </>
+  );
+}
+
+type HttpRequestSecretModalProps = {
+  initialName: string;
+  initialAllowedHosts: string[];
+  onCreate: (secret: StoredHttpRequestSecret) => void;
+  onClose: () => void;
+};
+
+/** Creates a secret of this instance from a name and allowed origins, such as a template slot's. */
+export function HttpRequestSecretModal({
+  initialName,
+  initialAllowedHosts,
+  onCreate,
+  onClose,
+}: HttpRequestSecretModalProps) {
+  const { initialValues, validationSchema, submit } = useHttpRequestSecretForm({
+    initialName,
+    initialAllowedHosts,
+  });
+
+  return (
+    <HttpRequestValueModal<HttpRequestSecretValues>
+      kind="secret"
+      initialValues={initialValues}
+      validationSchema={validationSchema}
+      onSubmit={async (values) => onCreate(await submit(values))}
+      onClose={onClose}
+    >
+      <HttpRequestSecretFields storedAllowedHosts={undefined} />
     </HttpRequestValueModal>
   );
 }

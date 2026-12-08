@@ -1,1 +1,5 @@
-export { HttpRequestSecretModal } from "./HttpRequestSecretModal";
+export {
+  HttpRequestSecretFields,
+  HttpRequestSecretModal,
+  useHttpRequestSecretForm,
+} from "./HttpRequestSecretModal";
