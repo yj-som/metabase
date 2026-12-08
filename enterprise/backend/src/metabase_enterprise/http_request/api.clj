@@ -16,12 +16,6 @@
 
 (set! *warn-on-reflection* true)
 
-(mr/def ::used-by
-  "The items that use a name, as the consumers of [[http-request/usages]] list them."
-  [:sequential [:map {:closed true}
-                [:id   ms/PositiveInt]
-                [:name :string]]])
-
 (mr/def ::stored
   "What a response adds to the columns of a stored secret or env value: that it is set, and its creator. The items that
   use it are its dependents in the dependency graph."
@@ -30,11 +24,11 @@
    [:creator {:optional true} [:maybe :metabase.users.schema/user]]])
 
 (mr/def ::not-set
-  "A name that items use and no stored secret or env value has."
+  "A name that items use and no stored secret or env value has. The items that use it are left out, as those of a stored
+  one are."
   [:map {:closed true}
-   [:name    :string]
-   [:set     [:= false]]
-   [:used_by ::used-by]])
+   [:name :string]
+   [:set  [:= false]]])
 
 (mr/def ::secret
   "A secret as the API returns it, without its value."
@@ -55,9 +49,9 @@
   [rows name->used-by]
   (let [stored (into #{} (map :name) rows)]
     (into (presented rows)
-          (for [[used-name used-by] (sort-by key name->used-by)
-                :when               (not (contains? stored used-name))]
-            {:name used-name :set false :used_by used-by}))))
+          (for [used-name (sort (keys name->used-by))
+                :when     (not (contains? stored used-name))]
+            {:name used-name :set false}))))
 
 (def ^:private secrets
   "The secrets: their model, their key in [[http-request/all-usages]], and their write functions."

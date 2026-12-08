@@ -160,10 +160,10 @@
       (do-with-usages
        {:secrets {"crm_api_token" used-by} :env {"crm_base_url" used-by}}
        (fn []
-         (testing "a used name that is not set is listed as not set"
-           (is (= {:name "crm_api_token" :set false :used_by used-by}
+         (testing "a used name that is not set is listed by its name, without the items that use it"
+           (is (= {:name "crm_api_token" :set false}
                   (listed :crowberto "ee/http-request/secret" "crm_api_token")))
-           (is (= {:name "crm_base_url" :set false :used_by used-by}
+           (is (= {:name "crm_base_url" :set false}
                   (listed :crowberto "ee/http-request/env" "crm_base_url"))))
          (testing "once set, it is listed once, without the items that use it, which the dependency graph holds"
            (let [{secret-id :id} (mt/user-http-request :crowberto :post 200 "ee/http-request/secret" secret-body)
