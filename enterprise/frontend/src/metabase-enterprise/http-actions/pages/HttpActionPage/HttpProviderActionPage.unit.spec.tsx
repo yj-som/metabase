@@ -20,8 +20,8 @@ import {
   createMockActionTestResult,
   createMockDataApp,
   createMockHttpProviderAction,
-  createMockHttpRequestEnv,
   createMockHttpRequestSecret,
+  createMockHttpRequestVariable,
 } from "metabase-types/api/mocks";
 
 import {
@@ -48,7 +48,7 @@ const SLACK_PROVIDER = createMockActionProvider({
       allowed_hosts: ["https://slack.com"],
     },
   ],
-  env: [
+  variables: [
     {
       slot: "slack_api_url",
       name: "Slack API URL",
@@ -93,7 +93,7 @@ const TRACKER_PROVIDER = createMockActionProvider({
       allowed_hosts: ["https://api.tracker.test"],
     },
   ],
-  env: [
+  variables: [
     {
       slot: "tracker_api_url",
       name: "Tracker API URL",
@@ -167,7 +167,7 @@ const READER_PROVIDER = createMockActionProvider({
       ],
       request: {
         method: "GET",
-        url: "{{env.tracker_api_url}}/projects/{{config.project}}/tickets",
+        url: "{{variables.tracker_api_url}}/projects/{{config.project}}/tickets",
         headers: { Authorization: "Bearer {{secrets.tracker_token}}" },
       },
       response: { result: { tickets: "json" }, cache: { ttl_seconds: 90 } },
@@ -204,18 +204,18 @@ const FILE_TICKET = createMockHttpProviderAction({
 /** What the backend resolves a definition of either template to, closely enough for the editor. */
 function resolve(definition: HttpActionProviderDefinition): ResolvedHttpAction {
   const isSlack = definition.template === "slack/post_message";
-  const envSlot = isSlack ? "slack_api_url" : "tracker_api_url";
+  const variableSlot = isSlack ? "slack_api_url" : "tracker_api_url";
   const secretSlot = isSlack ? "slack_bot_token" : "tracker_token";
-  const envName = definition.env?.[envSlot] ?? envSlot;
+  const variableName = definition.variables?.[variableSlot] ?? variableSlot;
   const secretName = definition.secrets?.[secretSlot] ?? secretSlot;
   const url = isSlack
-    ? `{{env.${envName}}}/chat.postMessage`
-    : `{{env.${envName}}}/projects/${definition.config?.project}/tickets`;
+    ? `{{variables.${variableName}}}/chat.postMessage`
+    : `{{variables.${variableName}}}/projects/${definition.config?.project}/tickets`;
   return {
     http_action: {
       parameters: [{ slug: "text", type: "string", required: true }],
       secrets: [secretName],
-      env: [envName],
+      variables: [variableName],
       request: {
         method: "POST",
         url,
@@ -223,8 +223,8 @@ function resolve(definition: HttpActionProviderDefinition): ResolvedHttpAction {
       },
       response: { success_status: [200] },
     },
-    env_defaults: {
-      [envName]: isSlack
+    variable_defaults: {
+      [variableName]: isSlack
         ? "https://slack.com/api"
         : "https://api.tracker.test/v1",
     },
@@ -441,8 +441,8 @@ describe("HttpProviderActionPage", () => {
 
     it("binds a variable slot to another variable", async () => {
       setup({
-        envs: [
-          createMockHttpRequestEnv({
+        variables: [
+          createMockHttpRequestVariable({
             name: "ops_slack_api_url",
             value: "https://slack.ops.test/api",
           }),
@@ -456,7 +456,7 @@ describe("HttpProviderActionPage", () => {
         name: "postUpdate",
         http_action_provider: {
           ...POST_UPDATE.http_action_provider,
-          env: { slack_api_url: "ops_slack_api_url" },
+          variables: { slack_api_url: "ops_slack_api_url" },
         },
       });
     });
@@ -468,7 +468,7 @@ describe("HttpProviderActionPage", () => {
         name: "Resolved request",
       });
       const url = await within(resolved).findByDisplayValue(
-        "{{env.tracker_api_url}}/projects/web/tickets",
+        "{{variables.tracker_api_url}}/projects/web/tickets",
       );
       expect(url).toBeDisabled();
       expect(
@@ -482,7 +482,7 @@ describe("HttpProviderActionPage", () => {
 
       expect(
         await within(resolved).findByDisplayValue(
-          "{{env.tracker_api_url}}/projects/web-app/tickets",
+          "{{variables.tracker_api_url}}/projects/web-app/tickets",
         ),
       ).toBeInTheDocument();
       expect(getResolveCount()).toBe(resolveCount + 1);
@@ -892,7 +892,7 @@ describe("HttpProviderActionPage", () => {
           template: "tracker/create_ticket",
           config: { project: "web", board: 7 },
           secrets: {},
-          env: { tracker_api_url: "tracker_api_url" },
+          variables: { tracker_api_url: "tracker_api_url" },
           parameters: { note: {}, title: { max_length: 120 } },
           timeout_ms: 5000,
           sign_identity: false,
@@ -978,7 +978,8 @@ describe("HttpProviderActionPage", () => {
     });
 
     it("keeps the last resolved request when a resolve is refused", async () => {
-      const message = "Only literals and {{env.*}} placeholders can be here.";
+      const message =
+        "Only literals and {{variables.*}} placeholders can be here.";
       setup({
         action: FILE_TICKET,
         resolution: (definition) =>
@@ -991,7 +992,7 @@ describe("HttpProviderActionPage", () => {
         name: "Resolved request",
       });
       await within(resolved).findByDisplayValue(
-        "{{env.tracker_api_url}}/projects/web/tickets",
+        "{{variables.tracker_api_url}}/projects/web/tickets",
       );
       await replaceText(
         screen.getByRole("textbox", { name: "Project" }),
@@ -1005,7 +1006,7 @@ describe("HttpProviderActionPage", () => {
       );
       expect(
         within(resolved).getByDisplayValue(
-          "{{env.tracker_api_url}}/projects/web/tickets",
+          "{{variables.tracker_api_url}}/projects/web/tickets",
         ),
       ).toBeInTheDocument();
     });
@@ -1030,15 +1031,17 @@ describe("HttpProviderActionPage", () => {
     it("offers variables in a text config value but not in a date, which the backend refuses", async () => {
       setup({
         action: FILE_TICKET,
-        envs: [createMockHttpRequestEnv({ name: "tracker_project" })],
+        variables: [createMockHttpRequestVariable({ name: "tracker_project" })],
       });
 
       const project = await screen.findByRole("textbox", { name: "Project" });
-      await replaceText(project, "{{env.");
+      await replaceText(project, "{{variables.");
       await userEvent.click(
-        await screen.findByRole("option", { name: "env.tracker_project" }),
+        await screen.findByRole("option", {
+          name: "variables.tracker_project",
+        }),
       );
-      expect(project).toHaveValue("{{env.tracker_project}}");
+      expect(project).toHaveValue("{{variables.tracker_project}}");
 
       // a date is picked natively, so it can't hold a placeholder
       expect(screen.getByLabelText("Due")).toHaveAttribute("type", "date");
@@ -1069,8 +1072,8 @@ describe("HttpProviderActionPage", () => {
   describe("detach", () => {
     it("turns the action into an HTTP request with the resolved definition, after a confirmation", async () => {
       setup({
-        envs: [
-          createMockHttpRequestEnv({
+        variables: [
+          createMockHttpRequestVariable({
             name: "slack_api_url",
             value: "https://slack.com/api",
           }),
@@ -1096,22 +1099,24 @@ describe("HttpProviderActionPage", () => {
         expect(screen.getByLabelText("Method")).toBeEnabled(),
       );
       expect(screen.getByLabelText("URL")).toHaveValue(
-        "{{env.slack_api_url}}/chat.postMessage",
+        "{{variables.slack_api_url}}/chat.postMessage",
       );
-      expect(fetchMock.callHistory.called("http-request-env-post")).toBe(false);
+      expect(fetchMock.callHistory.called("http-request-variable-post")).toBe(
+        false,
+      );
     });
 
     it.each([
       {
         checkboxClicks: 0,
-        createdEnvs: [
+        createdVariables: [
           { name: "slack_api_url", value: "https://slack.com/api" },
         ],
       },
-      { checkboxClicks: 1, createdEnvs: [] },
+      { checkboxClicks: 1, createdVariables: [] },
     ])(
-      "lists the variables whose default applies, and detaches creating them with their defaults or not: $createdEnvs",
-      async ({ checkboxClicks, createdEnvs }) => {
+      "lists the variables whose default applies, and detaches creating them with their defaults or not: $createdVariables",
+      async ({ checkboxClicks, createdVariables }) => {
         setup();
 
         await detach();
@@ -1134,8 +1139,8 @@ describe("HttpProviderActionPage", () => {
             { type: "http_action" },
           ]),
         );
-        expect(getRouteRequestBodies("http-request-env-post")).toEqual(
-          createdEnvs,
+        expect(getRouteRequestBodies("http-request-variable-post")).toEqual(
+          createdVariables,
         );
       },
     );
@@ -1353,7 +1358,7 @@ describe("HttpProviderActionPage", () => {
       setup({ action: FILE_TICKET, isRemoteSyncReadOnly: true });
 
       await screen.findByDisplayValue(
-        "{{env.tracker_api_url}}/projects/web/tickets",
+        "{{variables.tracker_api_url}}/projects/web/tickets",
       );
       const textboxes = screen.getAllByRole("textbox");
       expect(textboxes.length).toBeGreaterThan(0);

@@ -8,7 +8,7 @@ secrets:
     name: Slack bot token
     description: A bot token (xoxb-) with the chat:write scope, from a bot that is a member of the channel
     allowed_hosts: [https://slack.com]
-env:
+variables:
   - slot: slack_api_url
     name: Slack API URL
     description: The Web API root
@@ -27,7 +27,7 @@ templates:
       - { slug: thread_ts, type: string, description: The ts of the message to reply to }
     request:
       method: POST
-      url: "{{env.slack_api_url}}/chat.postMessage"
+      url: "{{variables.slack_api_url}}/chat.postMessage"
       headers:
         Authorization: "Bearer {{secrets.slack_bot_token}}"
         Content-Type: application/json; charset=utf-8

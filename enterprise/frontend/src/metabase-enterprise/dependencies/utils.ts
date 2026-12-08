@@ -75,7 +75,7 @@ export function getNodeDescription(node: DependencyNode): string | null {
     case "document":
     case "sandbox":
     case "http-action-secret":
-    case "http-action-env":
+    case "http-action-variable":
       return null;
     default:
       return node.data.description ?? "";
@@ -136,7 +136,7 @@ export function getNodeIconWithType(
       return "app";
     case "http-action-secret":
       return "lock";
-    case "http-action-env":
+    case "http-action-variable":
       return "variable";
   }
 }
@@ -265,7 +265,7 @@ export function getNodeLink(node: DependencyNode): NodeLink | null {
         label: t`View this secret`,
         url: Urls.dataStudioHttpActionSecret(node.id),
       };
-    case "http-action-env":
+    case "http-action-variable":
       return {
         label: t`View this variable`,
         url: Urls.dataStudioHttpActionVariable(node.id),
@@ -407,7 +407,7 @@ export function getNodeLocationInfo(
     case "sandbox":
     case "data-app":
     case "http-action-secret":
-    case "http-action-env":
+    case "http-action-variable":
       return null;
   }
 }
@@ -477,7 +477,7 @@ export function getNodeCreatedAt(node: DependencyNode): string | null {
     case "transform":
     case "action":
     case "http-action-secret":
-    case "http-action-env":
+    case "http-action-variable":
       return node.data.created_at;
     case "data-app":
       return node.data.created_at ?? null;
@@ -687,8 +687,8 @@ export function getDependencyGroupType(
       return "data-app";
     case "http-action-secret":
       return "http-action-secret";
-    case "http-action-env":
-      return "http-action-env";
+    case "http-action-variable":
+      return "http-action-variable";
   }
 }
 
@@ -727,7 +727,7 @@ export function getDependencyGroupTypeInfo(
       return { label: t`Data app`, color: "accent4" };
     case "http-action-secret":
       return { label: t`Secret`, color: "text-secondary" };
-    case "http-action-env":
+    case "http-action-variable":
       return { label: t`Variable`, color: "text-secondary" };
   }
 }

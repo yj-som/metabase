@@ -161,7 +161,7 @@
                  (test-run :crowberto 400 {:action (draft) :parameters (assoc params :discount_pct 60)}))))
        (testing "an invalid draft, which needs no name"
          (let [errors (:errors (test-run :crowberto 400 {:action (assoc-in (draft) [:http_action :request :url]
-                                                                           "{{env.crm_base_url}}/{{params.nope}}")
+                                                                           "{{variables.crm_base_url}}/{{params.nope}}")
                                                          :parameters params}))]
            (is (=? {:http_action.parameters string?} errors))
            (is (not (contains? errors :name)))))
@@ -185,7 +185,7 @@
        (is (=? {:errors {:http_action.parameters string?}}
                (test-run :crowberto 400 {:action_id  (:id action)
                                          :action     (assoc-in (draft) [:http_action :request :url]
-                                                               "{{env.crm_base_url}}/{{params.nope}}")
+                                                               "{{variables.crm_base_url}}/{{params.nope}}")
                                          :parameters params}))))
      (testing "an action that doesn't exist"
        (test-run :crowberto 404 {:action_id Integer/MAX_VALUE}))
@@ -393,14 +393,14 @@
              (mt/user-http-request :crowberto :put 200 path {:dashcards [(dashcard implicit-id)] :tabs []}))))))))
 
 (deftest dependencies-test
-  (testing "an HTTP action depends on the stored secret and env value it names"
+  (testing "an HTTP action depends on the stored secret and variable it names"
     (actions-rest.tu/do-with-http-action!
      (actions-rest.tu/request-discount) actions-rest.tu/approved
      (fn [action _requests]
        (let [{:keys [hydrate] :as spec} (dependencies/entity-spec :action)
              hydrated                   (first (hydrate [(actions/select-action :id (:id action))]))]
-         (is (= {:http-action-secret #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
-                 :http-action-env    #{(t2/select-one-pk :model/HttpRequestEnv :name "crm_base_url")}}
+         (is (= {:http-action-secret   #{(t2/select-one-pk :model/HttpRequestSecret :name "crm_api_token")}
+                 :http-action-variable #{(t2/select-one-pk :model/HttpRequestVariable :name "crm_base_url")}}
                 ((:dependencies spec) hydrated))))))))
 
 ;;; ------------------------------------------------ action/resolve -------------------------------------------------
@@ -409,19 +409,19 @@
   (apply mt/user-http-request user :post status "ee/http-action/resolve" (concat request-options [body])))
 
 (deftest resolve-github-draft-test
-  (let [{:keys [http_action env_defaults]} (resolve-request :crowberto 200 (github-draft {}))]
-    (is (=? {:request {:method "POST"
-                       :url    "{{env.github_api_url}}/repos/metabase/support/issues"}
-             :secrets ["github_token"]
-             :env     ["github_api_url"]}
+  (let [{:keys [http_action variable_defaults]} (resolve-request :crowberto 200 (github-draft {}))]
+    (is (=? {:request   {:method "POST"
+                         :url    "{{variables.github_api_url}}/repos/metabase/support/issues"}
+             :secrets   ["github_token"]
+             :variables ["github_api_url"]}
             http_action))
-    (is (= {:github_api_url "https://api.github.com"} env_defaults))))
+    (is (= {:github_api_url "https://api.github.com"} variable_defaults))))
 
 (deftest resolve-binding-test
-  (let [{:keys [http_action env_defaults]}
-        (resolve-request :crowberto 200 (github-draft {:env {:github_api_url "ghes_api_url"}}))]
-    (is (= {:ghes_api_url "https://api.github.com"} env_defaults))
-    (is (= ["ghes_api_url"] (:env http_action)))))
+  (let [{:keys [http_action variable_defaults]}
+        (resolve-request :crowberto 200 (github-draft {:variables {:github_api_url "ghes_api_url"}}))]
+    (is (= {:ghes_api_url "https://api.github.com"} variable_defaults))
+    (is (= ["ghes_api_url"] (:variables http_action)))))
 
 (deftest resolve-errors-test
   (testing "an unknown template"

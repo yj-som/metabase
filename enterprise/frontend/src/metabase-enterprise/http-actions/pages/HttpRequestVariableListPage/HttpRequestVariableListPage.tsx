@@ -1,12 +1,16 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { t } from "ttag";
 
 import { Ellipsified, Text, type TreeTableColumnDef } from "metabase/ui";
 import {
-  useDeleteHttpRequestEnvMutation,
-  useListHttpRequestEnvsQuery,
+  useDeleteHttpRequestVariableMutation,
+  useListHttpRequestVariablesQuery,
 } from "metabase-enterprise/api";
-import type { HttpRequestEnv, StoredHttpRequestEnv } from "metabase-types/api";
+import { hasPremiumFeature } from "metabase-enterprise/settings";
+import type {
+  HttpRequestVariable,
+  StoredHttpRequestVariable,
+} from "metabase-types/api";
 
 import { getStatusColumn } from "../../components/HttpListTable";
 import {
@@ -14,31 +18,45 @@ import {
   type HttpRequestValueRow,
   HttpRequestValueStatusBadge,
   getNameColumn,
+  getUsedByColumn,
 } from "../../components/HttpRequestValueTable";
+import { HttpRequestVariableModal } from "../../components/HttpRequestVariableModal";
 import { getUrlWithoutScheme } from "../../utils";
 
-export function HttpRequestEnvListPage() {
-  const { data, isLoading, error } = useListHttpRequestEnvsQuery();
-  const [deleteEnv] = useDeleteHttpRequestEnvMutation();
-  const defaultLabels = useMemo(() => getEnvDefaultLabels(data ?? []), [data]);
+export function HttpRequestVariableListPage() {
+  const { data, isLoading, error } = useListHttpRequestVariablesQuery();
+  const [deleteVariable] = useDeleteHttpRequestVariableMutation();
+  const defaultLabels = useMemo(
+    () => getVariableDefaultLabels(data ?? []),
+    [data],
+  );
   const columns = useMemo(() => getColumns(defaultLabels), [defaultLabels]);
+  const getSetValueLabel = useCallback(
+    (name: string) =>
+      defaultLabels.has(name) ? t`Override default value` : undefined,
+    [defaultLabels],
+  );
 
   return (
     <HttpRequestValueList
-      kind="env"
+      kind="variable"
       items={data}
       isLoading={isLoading}
       error={error}
       columns={columns}
-      onDelete={(env) => deleteEnv(env.id).unwrap()}
+      Modal={HttpRequestVariableModal}
+      onDelete={(variable) => deleteVariable(variable.id).unwrap()}
+      getSetValueLabel={getSetValueLabel}
     />
   );
 }
 
 /** The defaults that apply to each variable while it isn't set, as a label by name, for the ones that have them. */
-function getEnvDefaultLabels(envs: HttpRequestEnv[]): Map<string, string> {
+function getVariableDefaultLabels(
+  variables: HttpRequestVariable[],
+): Map<string, string> {
   return new Map(
-    envs.flatMap(({ name, defaults }): [string, string][] =>
+    variables.flatMap(({ name, defaults }): [string, string][] =>
       defaults === undefined
         ? []
         : [[name, defaults.map(getUrlWithoutScheme).join(", ")]],
@@ -48,9 +66,9 @@ function getEnvDefaultLabels(envs: HttpRequestEnv[]): Map<string, string> {
 
 function getColumns(
   defaultLabels: Map<string, string>,
-): TreeTableColumnDef<HttpRequestValueRow<StoredHttpRequestEnv>>[] {
+): TreeTableColumnDef<HttpRequestValueRow<StoredHttpRequestVariable>>[] {
   return [
-    getNameColumn("env"),
+    getNameColumn("variable"),
     {
       id: "value",
       accessorFn: (row) => row.stored?.value ?? "",
@@ -75,5 +93,8 @@ function getColumns(
       ),
       100,
     ),
+    ...(hasPremiumFeature("dependencies")
+      ? [getUsedByColumn<StoredHttpRequestVariable>("variable")]
+      : []),
   ];
 }

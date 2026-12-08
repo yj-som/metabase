@@ -36,7 +36,7 @@ describe("buildKeepingStored of a template action", () => {
       getDraftDefinition(
         {
           ...STORED,
-          env: {},
+          variables: {},
           parameters: { ...STORED.parameters, ids: { items: {} } },
         },
         STORED,

@@ -13,8 +13,8 @@ import type {
   DependencyGraph,
   DocumentDependencyNode,
   DocumentDependencyNodeData,
-  HttpRequestEnvDependencyNode,
-  HttpRequestEnvDependencyNodeData,
+  HttpRequestVariableDependencyNode,
+  HttpRequestVariableDependencyNodeData,
   HttpRequestSecretDependencyNode,
   HttpRequestSecretDependencyNodeData,
   ListBreakingGraphNodesRequest,
@@ -379,9 +379,9 @@ export function createMockHttpRequestSecretDependencyNode(
   };
 }
 
-export function createMockHttpRequestEnvDependencyNodeData(
-  opts?: Partial<HttpRequestEnvDependencyNodeData>,
-): HttpRequestEnvDependencyNodeData {
+export function createMockHttpRequestVariableDependencyNodeData(
+  opts?: Partial<HttpRequestVariableDependencyNodeData>,
+): HttpRequestVariableDependencyNodeData {
   return {
     name: "crm_base_url",
     created_at: "2020-01-01T00:00:00Z",
@@ -389,13 +389,13 @@ export function createMockHttpRequestEnvDependencyNodeData(
   };
 }
 
-export function createMockHttpRequestEnvDependencyNode(
-  opts?: Partial<HttpRequestEnvDependencyNode>,
-): HttpRequestEnvDependencyNode {
+export function createMockHttpRequestVariableDependencyNode(
+  opts?: Partial<HttpRequestVariableDependencyNode>,
+): HttpRequestVariableDependencyNode {
   return {
     id: 1,
-    type: "http-action-env",
-    data: createMockHttpRequestEnvDependencyNodeData(),
+    type: "http-action-variable",
+    data: createMockHttpRequestVariableDependencyNodeData(),
     dependents_count: {},
     ...opts,
   };

@@ -243,11 +243,11 @@
   (swap! batched update :data-app-collections (fnil into #{}) (remove nil?) collection-ids))
 
 (def ^:private http-request-value-models
-  "The models of the secrets and env values, which HTTP actions use by name."
-  #{:model/HttpRequestSecret :model/HttpRequestEnv})
+  "The models of the secrets and variables, which HTTP actions use by name."
+  #{:model/HttpRequestSecret :model/HttpRequestVariable})
 
 (mu/defn- mark-http-actions!
-  "Have `batched` mark the dependencies of every HTTP action stale, as they find the secrets and env values they use by
+  "Have `batched` mark the dependencies of every HTTP action stale, as they find the secrets and variables they use by
   name."
   [batched :- Marks]
   (swap! batched assoc :http-actions? true))

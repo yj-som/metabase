@@ -13,14 +13,14 @@ const ACTION_NAME = "requestDiscount";
 const APP_NAME = "Deal desk";
 
 const TAG_DEAL_NAME = "tagDeal";
-const TAG_DEAL_URL = "{{env.crm_base_url}}/echo/deals/{{params.deal_id}}";
+const TAG_DEAL_URL = "{{variables.crm_base_url}}/echo/deals/{{params.deal_id}}";
 const TAG_DEAL_AUTHORIZATION = "Bearer {{secrets.crm_api_token}}";
 const TAG_DEAL_BODY =
   '{"contact_ids": "{{params.contact_ids}}", "source": "data-studio"}';
 
 const SLACK_ACTION_NAME = "postDeployNote";
 const SLACK_ECHO_URL = `${H.HTTP_ACTIONS_TEST_BACKEND_URL}/echo`;
-const SLACK_RESOLVED_URL = "{{env.slack_echo_url}}/chat.postMessage";
+const SLACK_RESOLVED_URL = "{{variables.slack_echo_url}}/chat.postMessage";
 
 describe("scenarios > data studio > HTTP actions", () => {
   beforeEach(() => {
@@ -168,7 +168,7 @@ describe("scenarios > data studio > HTTP actions", () => {
               },
             },
             secrets: ["crm_api_token"],
-            env: ["crm_base_url"],
+            variables: ["crm_base_url"],
             "response.result.deal_path.path": "path",
             "response.result.deal_path.type": "string",
           })
@@ -194,7 +194,10 @@ describe("scenarios > data studio > HTTP actions", () => {
   });
 
   it("creates an action from a template, narrows it, tests it, saves it and detaches it", () => {
-    H.createHttpRequestEnv({ name: "slack_echo_url", value: SLACK_ECHO_URL });
+    H.createHttpRequestVariable({
+      name: "slack_echo_url",
+      value: SLACK_ECHO_URL,
+    });
 
     cy.log("start from Slack's Post a message");
     cy.visit("/data-studio/actions");
@@ -281,7 +284,7 @@ describe("scenarios > data studio > HTTP actions", () => {
           .should("deep.include", {
             template: "slack/post_message",
             config: { channel: H.HTTP_ACTIONS_SLACK_CHANNEL },
-            env: { slack_api_url: "slack_echo_url" },
+            variables: { slack_api_url: "slack_echo_url" },
             parameters: { text: { max_length: 100 } },
           });
 
@@ -312,7 +315,7 @@ describe("scenarios > data studio > HTTP actions", () => {
           .should("deep.nested.include", {
             type: "http_action",
             "http_action.secrets": ["slack_bot_token"],
-            "http_action.env": ["slack_echo_url"],
+            "http_action.variables": ["slack_echo_url"],
           })
           .its("http_action.parameters")
           .invoke("find", ({ slug }: HttpActionParameter) => slug === "text")

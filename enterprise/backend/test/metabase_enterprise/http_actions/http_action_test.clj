@@ -479,45 +479,45 @@
 
 (deftest dependency-edges-test
   (mt/with-premium-features #{:data-apps :dependencies}
-    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
       (let [{action-id :id} (create! (update-in (request-discount) [:http_action :secrets] conj "missing_token"))
             token-id        (create-secret! "crm_api_token")
-            [{url-id :id}]  (http-request.models/create-http-request-envs! [{:name  "crm_base_url"
-                                                                             :value "https://crm.example.com"}])
+            [{url-id :id}]  (http-request.models/create-http-request-variables! [{:name  "crm_base_url"
+                                                                                  :value "https://crm.example.com"}])
             pending?        #(deps.test/dependency-pending? :action action-id)]
-        (testing "an HTTP action depends on the stored secrets and env values it declares, on none for a name without a row"
-          (is (= {:http-action-secret #{token-id} :http-action-env #{url-id}} (dependency-edges! action-id))))
+        (testing "an HTTP action depends on the stored secrets and variables it declares, on none for a name without a row"
+          (is (= {:http-action-secret #{token-id} :http-action-variable #{url-id}} (dependency-edges! action-id))))
         (let [missing-id (create-secret! "missing_token")]
           (testing "creating a secret it names makes its dependencies stale, and the job adds the edge"
             (is (pending?))
-            (is (= {:http-action-secret #{token-id missing-id} :http-action-env #{url-id}}
+            (is (= {:http-action-secret #{token-id missing-id} :http-action-variable #{url-id}}
                    (dependency-edges! action-id))))
           (testing "deleting the secret makes them stale, and the job drops the edge"
             (http-request.models/delete-http-request-secrets! [missing-id])
             (is (pending?))
-            (is (= {:http-action-secret #{token-id} :http-action-env #{url-id}} (dependency-edges! action-id)))))
+            (is (= {:http-action-secret #{token-id} :http-action-variable #{url-id}} (dependency-edges! action-id)))))
         (testing "renaming a secret drops the edge of the old name"
           (http-request.models/update-http-request-secrets! [{:id token-id :name "other_token"}])
           (is (pending?))
-          (is (= {:http-action-env #{url-id}} (dependency-edges! action-id))))
+          (is (= {:http-action-variable #{url-id}} (dependency-edges! action-id))))
         (testing "and renaming it back adds it again"
           (http-request.models/update-http-request-secrets! [{:id token-id :name "crm_api_token"}])
-          (is (= {:http-action-secret #{token-id} :http-action-env #{url-id}} (dependency-edges! action-id))))
+          (is (= {:http-action-secret #{token-id} :http-action-variable #{url-id}} (dependency-edges! action-id))))
         (testing "changing only values and allowed hosts makes nothing stale"
           (http-request.models/update-http-request-secrets! [{:id token-id :value "token-456"}])
           (http-request.models/update-http-request-secrets! [{:id            token-id
                                                               :value         "token-789"
                                                               :allowed_hosts ["https://other.example.com"]}])
-          (http-request.models/update-http-request-envs! [{:id url-id :value "https://other.example.com"}])
+          (http-request.models/update-http-request-variables! [{:id url-id :value "https://other.example.com"}])
           (is (not (pending?))))
-        (testing "deleting an env value drops its edge"
-          (http-request.models/delete-http-request-envs! [url-id])
+        (testing "deleting a variable drops its edge"
+          (http-request.models/delete-http-request-variables! [url-id])
           (is (pending?))
           (is (= {:http-action-secret #{token-id}} (dependency-edges! action-id))))))))
 
 (deftest secret-nodes-visibility-test
   (mt/with-premium-features #{:data-apps :dependencies}
-    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+    (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
       (let [{action-id :id :as action} (create! (request-discount))
             token-id                   (create-secret! "crm_api_token")
             unused-id                  (create-secret! "unused_token")
@@ -527,7 +527,7 @@
                                                (map (juxt :type :id))
                                                (:data (mt/user-http-request user :get 200 "ee/dependencies/graph/unreferenced"
                                                                             :types "http-action-secret"
-                                                                            :types "http-action-env"))))]
+                                                                            :types "http-action-variable"))))]
         (testing "a superuser sees the actions that use a secret, and the secret in the graph of an action"
           (is (=? [{:id action-id :type "action" :data {:name (:name action)}}]
                   (mt/user-http-request :crowberto :get 200 "ee/dependencies/graph/dependents"
@@ -657,23 +657,23 @@
                                                               {:writer :import})))))))
 
 (deftest usages-test
-  (testing "an HTTP action uses the secrets and env values it declares, and a template action those it binds"
+  (testing "an HTTP action uses the secrets and variables it declares, and a template action those it binds"
     (let [discount (create! (request-discount))
           bug      (create! (named file-bug-report))
           usages   (http-request/usages :actions)
           item     (fn [action] {:id (:id action) :name (:name action)})]
       (is (some #{(item discount)} (get-in usages [:secrets "crm_api_token"])))
-      (is (some #{(item discount)} (get-in usages [:env "crm_base_url"])))
+      (is (some #{(item discount)} (get-in usages [:variables "crm_base_url"])))
       (is (some #{(item bug)} (get-in usages [:secrets "github_token_support"])))
       (is (not-any? #{(item discount)} (get-in usages [:secrets "crm_base_url"])))
       (is (every? #(= #{:id :name} (set (keys %))) (mapcat val (:secrets usages))))
-      (testing "an env value a template action reads carries the default of its slot, which applies while it isn't set"
+      (testing "a variable a template action reads carries the default of its slot, which applies while it isn't set"
         (is (some #{(assoc (item bug) :default "https://api.github.com")}
-                  (get-in usages [:env "github_api_url"]))))
-      (testing "an env value an HTTP request reads has no default"
-        (is (some #{(item discount)} (get-in usages [:env "crm_base_url"])))
+                  (get-in usages [:variables "github_api_url"]))))
+      (testing "a variable an HTTP request reads has no default"
+        (is (some #{(item discount)} (get-in usages [:variables "crm_base_url"])))
         (is (not-any? #(and (= (:id discount) (:id %)) (contains? % :default))
-                      (mapcat val (:env usages))))))))
+                      (mapcat val (:variables usages))))))))
 
 (deftest write-statement-counts-test
   (testing "creating HTTP actions runs as many statements for 2 as for 6"

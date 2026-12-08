@@ -8,10 +8,10 @@ http_action:
       type: list
       items: { type: string, max_length: 50 }
       required: true
-  env: [crm_base_url]
+  variables: [crm_base_url]
   request:
     method: POST
-    url: "{{env.crm_base_url}}/echo/deals/42/tags"
+    url: "{{variables.crm_base_url}}/echo/deals/42/tags"
     query:
       tag: "{{params.tags}}"
     body:

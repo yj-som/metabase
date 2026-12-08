@@ -12,7 +12,7 @@ type PageName =
   | "HttpRequestSecretListPage"
   | "HttpRequestSecretPage"
   | "NewHttpRequestSecretPage"
-  | "HttpRequestEnvListPage"
+  | "HttpRequestVariableListPage"
   | "HttpRequestEnvPage"
   | "NewHttpRequestEnvPage";
 
@@ -58,7 +58,7 @@ export function getDataActionRoutes(IsAdmin: ComponentType) {
       {/* one route per page, with the tab as an optional segment, so moving between tabs keeps the draft */}
       <Route path="secrets/new" lazy={page("NewHttpRequestSecretPage")} />
       <Route path="secrets/:id/:tab?" lazy={page("HttpRequestSecretPage")} />
-      <Route path="variables" lazy={page("HttpRequestEnvListPage")} />
+      <Route path="variables" lazy={page("HttpRequestVariableListPage")} />
       <Route path="variables/new" lazy={page("NewHttpRequestEnvPage")} />
       <Route path="variables/:id/:tab?" lazy={page("HttpRequestEnvPage")} />
       <Route path="new/http/:tab?" lazy={newHttpActionPage} />

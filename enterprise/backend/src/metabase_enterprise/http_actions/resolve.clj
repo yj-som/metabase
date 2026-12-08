@@ -1,6 +1,6 @@
 (ns metabase-enterprise.http-actions.resolve
   "What an HTTP action is: the check every write of one runs, the definition a template action resolves to, whether it
-  can run here, and the secrets and env values it uses."
+  can run here, and the secrets and variables it uses."
   (:require
    [clojure.string :as str]
    [malli.core :as mc]
@@ -22,45 +22,45 @@
 (set! *warn-on-reflection* true)
 
 (defn- slot-names
-  "The name each of `slots`, a provider's secret or env slots, reads, by slot: the one `bindings` binds it to, else
+  "The name each of `slots`, a provider's secret or variable slots, reads, by slot: the one `bindings` binds it to, else
   its own."
   [slots bindings]
   (let [bindings (update-keys bindings u/qualified-name)]
     (into {} (map (fn [{:keys [slot]}] [slot (get bindings slot slot)])) slots)))
 
 (defn- resolve-template
-  "The template action `definition` with `provider` and its `template` as `{:definition :env-defaults}`: an
+  "The template action `definition` with `provider` and its `template` as `{:definition :variable-defaults}`: an
   `http_action` definition (the config filled in, the slots renamed, the parameters narrowed, the cache lowered or
-  off), and the default of each env slot its request reads, by the name it reads."
-  [definition {secret-slots :secrets env-slots :env} template]
+  off), and the default of each variable slot its request reads, by the name it reads."
+  [definition {secret-slots :secrets variable-slots :variables} template]
   (let [overrides (update-keys (:parameters definition) u/qualified-name)
         config    (merge (into {}
                                (keep (fn [{:keys [slug default]}] (when (some? default) [slug default])))
                                (:config template))
                          (update-keys (:config definition) u/qualified-name))
-        env-names (slot-names env-slots (:env definition))
+        variable-names (slot-names variable-slots (:variables definition))
         own-value (fn [k] (if (some? (get definition k)) (get definition k) (get template k)))
         request   (cond-> (http-request/fill-config (:request template)
                                                     config
-                                                    {:secrets (slot-names secret-slots (:secrets definition))
-                                                     :env     env-names})
+                                                    {:secrets   (slot-names secret-slots (:secrets definition))
+                                                     :variables variable-names})
                     (some? (own-value :timeout_ms))    (assoc :timeout_ms (own-value :timeout_ms))
                     (some? (own-value :sign_identity)) (assoc :sign_identity (own-value :sign_identity)))
         names     (http-request/template-names request)]
     {:definition   {:parameters (mapv #(parameter/narrow % (get overrides (:slug %))) (:parameters template))
                     :secrets    (vec (sort (:secrets names)))
-                    :env        (vec (sort (:env names)))
+                    :variables  (vec (sort (:variables names)))
                     :request    request
                     :response   (case (:cache definition)
                                   nil   (:response template)
                                   false (dissoc (:response template) :cache)
                                   (assoc (:response template) :cache (:cache definition)))}
-     :env-defaults (into {}
-                         (keep (fn [{:keys [slot default]}]
-                                 (let [env-name (env-names slot)]
-                                   (when (and default (contains? (:env names) env-name))
-                                     [env-name default]))))
-                         env-slots)}))
+     :variable-defaults (into {}
+                              (keep (fn [{:keys [slot default]}]
+                                      (let [variable-name (variable-names slot)]
+                                        (when (and default (contains? (:variables names) variable-name))
+                                          [variable-name default]))))
+                              variable-slots)}))
 
 (defn- with-response-defaults
   "`definition`, an `http_action` definition, with the response [[http-request/effective-response]] gives it."
@@ -104,7 +104,7 @@
         (update resolved :definition with-response-defaults)))))
 
 (defn resolve-action
-  "What the HTTP `action` resolves to, `{:definition :env-defaults}`: an `http_action`'s own definition, or what
+  "What the HTTP `action` resolves to, `{:definition :variable-defaults}`: an `http_action`'s own definition, or what
   [[resolve-template]] makes of a template action's, with the response defaults of its body. Throws a 400
   `not-configured`, its `:definition-errors` by path, for an action without a valid definition, which an import
   without the data apps feature can store, and for a template action whose template is unknown (`:unknown-template`)
@@ -122,7 +122,7 @@
         (when (seq errors)
           (throw (not-configured (tru "The definition of this HTTP action is invalid: {0}" (errors-summary errors))
                                  errors)))
-        {:definition (with-response-defaults definition) :env-defaults {}})
+        {:definition (with-response-defaults definition) :variable-defaults {}})
 
       :else
       (resolve-template-action definition))))
@@ -186,14 +186,14 @@
     (throw (invalid-action (tru "The HTTP action is invalid: {0}" (errors-summary errors)) errors))))
 
 (defn resolve-draft
-  "What `draft`, an unsaved HTTP action or a saved one's map, resolves to: `{:http_action definition :env_defaults
-  {env-name default}}`, for the editor's resolved view and detaching, and, when the definition's request can't cache,
-  why as `:cache_refusal`, whether or not it sets a cache. Throws what [[check-draft]] throws."
+  "What `draft`, an unsaved HTTP action or a saved one's map, resolves to: `{:http_action definition :variable_defaults
+  {variable-name default}}`, for the editor's resolved view and detaching, and, when the definition's request can't
+  cache, why as `:cache_refusal`, whether or not it sets a cache. Throws what [[check-draft]] throws."
   [draft]
   (check-draft draft)
-  (let [{{:keys [request]} :definition :keys [definition env-defaults]} (resolve-action draft)
+  (let [{{:keys [request]} :definition :keys [definition variable-defaults]} (resolve-action draft)
         refusal (http-request/write-reason request (http-request/template-names request))]
-    (cond-> {:http_action definition :env_defaults env-defaults}
+    (cond-> {:http_action definition :variable_defaults variable-defaults}
       refusal (assoc :cache_refusal refusal))))
 
 (def ^:private undeclared-keys-remover
@@ -227,30 +227,31 @@
 (defn- resolved-status
   "The status of an HTTP action that [[try-resolve]] answered `resolved`, given the `set-names` and a delay of the
   `identity-errors`."
-  [{:keys [definition env-defaults broken]} set-names identity-errors]
+  [{:keys [definition variable-defaults broken]} set-names identity-errors]
   (if broken
     {:status :broken :reasons [broken]}
-    (let [unset-secrets (remove (:secrets set-names) (:secrets definition))
-          unset-env     (remove #(or (contains? env-defaults %) (contains? (:env set-names) %)) (:env definition))
-          reasons       (cond-> []
-                          (seq unset-secrets)
-                          (conj (tru "These secrets aren''t set: {0}." (str/join ", " unset-secrets)))
+    (let [unset-secrets   (remove (:secrets set-names) (:secrets definition))
+          unset-variables (remove #(or (contains? variable-defaults %) (contains? (:variables set-names) %))
+                                  (:variables definition))
+          reasons         (cond-> []
+                            (seq unset-secrets)
+                            (conj (tru "These secrets aren''t set: {0}." (str/join ", " unset-secrets)))
 
-                          (seq unset-env)
-                          (conj (tru "These env values aren''t set: {0}." (str/join ", " unset-env)))
+                            (seq unset-variables)
+                            (conj (tru "These variables aren''t set: {0}." (str/join ", " unset-variables)))
 
-                          (get-in definition [:request :sign_identity])
-                          (into @identity-errors))]
+                            (get-in definition [:request :sign_identity])
+                            (into @identity-errors))]
       {:status (if (seq reasons) :needs-setup :ok) :reasons reasons})))
 
 (mu/defn statuses :- [:sequential ::actions.schema/http-action.status]
   "Whether each of the HTTP `actions` can run on this instance, `{:status :reasons}`, in order: `:broken` when it
-  doesn't resolve, `:needs-setup` when a secret or env value it names isn't set (an env slot with a default is) or
+  doesn't resolve, `:needs-setup` when a secret or variable it names isn't set (a variable slot with a default is) or
   its identity can't be signed, else `:ok`. One read of the set names for all of them."
   [actions :- [:sequential :map]]
   (let [resolved  (mapv try-resolve actions)
         used      (fn [k] (into #{} (mapcat (comp k :definition)) resolved))
-        set-names (http-request/set-names {:secrets (used :secrets) :env (used :env)})
+        set-names (http-request/set-names {:secrets (used :secrets) :variables (used :variables)})
         identity  (delay (http-request/identity-setup-errors))]
     (mapv #(resolved-status % set-names identity) resolved)))
 
@@ -265,42 +266,43 @@
 ;;; --------------------------------------------------- Usages -----------------------------------------------------
 
 (defn- used-names
-  "The names of the secrets and env values the HTTP action `action` uses, `{:secrets names :env names}`, with the
-  `:env-defaults` of its template: those its resolved definition declares, or for a template action that doesn't
+  "The names of the secrets and variables the HTTP action `action` uses, `{:secrets names :variables names}`, with the
+  `:variable-defaults` of its template: those its resolved definition declares, or for a template action that doesn't
   resolve, the names it binds slots to."
   [{:keys [http_action_provider] :as action}]
-  (let [{:keys [definition env-defaults]} (try-resolve action)]
+  (let [{:keys [definition variable-defaults]} (try-resolve action)]
     (if definition
-      (assoc (select-keys definition [:secrets :env]) :env-defaults env-defaults)
+      (assoc (select-keys definition [:secrets :variables]) :variable-defaults variable-defaults)
       {:secrets      (vals (:secrets http_action_provider))
-       :env          (vals (:env http_action_provider))
-       :env-defaults {}})))
+       :variables    (vals (:variables http_action_provider))
+       :variable-defaults {}})))
 
 (defmethod http-request/usages :actions
   [_consumer]
   (reduce (fn [usages {:keys [id] action-name :name :as action}]
-            (let [{:keys [env-defaults] :as names} (used-names action)
-                  item                             (fn [kind used-name]
-                                                     (let [default (when (= :env kind) (get env-defaults used-name))]
-                                                       (cond-> {:id id :name action-name}
-                                                         default (assoc :default default))))]
+            (let [{:keys [variable-defaults] :as names} (used-names action)
+                  item                                  (fn [kind used-name]
+                                                          (let [default (when (= :variables kind)
+                                                                          (get variable-defaults used-name))]
+                                                            (cond-> {:id id :name action-name}
+                                                              default (assoc :default default))))]
               (reduce-kv (fn [usages kind names]
                            (reduce #(update-in %1 [kind %2] (fnil conj []) (item kind %2))
                                    usages
                                    (distinct names)))
                          usages
-                         (select-keys names [:secrets :env]))))
-          {:secrets {} :env {}}
+                         (select-keys names [:secrets :variables]))))
+          {:secrets {} :variables {}}
           (actions/unarchived-http-actions)))
 
 (defenterprise dependencies-by-id
-  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and env
-  values whose names it uses, read for all of them at once."
+  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and
+  variables whose names it uses, read for all of them at once."
   :feature :data-apps
   [actions]
-  (let [id->names (into {} (map (juxt :id #(select-keys (used-names %) [:secrets :env]))) actions)
-        ids       (http-request/ids-by-name (apply merge-with into {:secrets #{} :env #{}} (vals id->names)))]
+  (let [id->names (into {} (map (juxt :id #(select-keys (used-names %) [:secrets :variables]))) actions)
+        ids       (http-request/ids-by-name (apply merge-with into {:secrets #{} :variables #{}} (vals id->names)))]
     (update-vals id->names
-                 (fn [{:keys [secrets env]}]
-                   {:http-action-secret (into #{} (keep (:secrets ids)) secrets)
-                    :http-action-env    (into #{} (keep (:env ids)) env)}))))
+                 (fn [{:keys [secrets variables]}]
+                   {:http-action-secret   (into #{} (keep (:secrets ids)) secrets)
+                    :http-action-variable (into #{} (keep (:variables ids)) variables)}))))

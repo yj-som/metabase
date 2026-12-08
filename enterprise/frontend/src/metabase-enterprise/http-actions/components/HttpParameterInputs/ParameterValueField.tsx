@@ -50,7 +50,7 @@ type ParameterValueFieldProps = {
   error?: string;
   /** What an empty input means. */
   placeholder?: string;
-  /** The placeholders a string value completes to, such as `env.name`; without them it's plain text. */
+  /** The placeholders a string value completes to, such as `variables.name`; without them it's plain text. */
   placeholderOptions?: readonly string[];
   required?: boolean;
   readOnly?: boolean;

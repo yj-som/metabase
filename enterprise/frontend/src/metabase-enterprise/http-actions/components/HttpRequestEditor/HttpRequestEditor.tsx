@@ -7,13 +7,13 @@ import { Link } from "metabase/common/components/Link";
 import { Group, Select, Stack } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import {
-  useListHttpRequestEnvsQuery,
   useListHttpRequestSecretsQuery,
+  useListHttpRequestVariablesQuery,
 } from "metabase-enterprise/api";
 import type {
-  HttpRequestEnv,
   HttpRequestMethod,
   HttpRequestSecret,
+  HttpRequestVariable,
 } from "metabase-types/api";
 
 import {
@@ -53,17 +53,19 @@ const HTTP_REQUEST_METHODS: HttpRequestMethod[] = [
 ];
 
 type HttpRequestEditorProps = {
-  /** What each env value falls back to while it isn't set, by name, such as a template's API root. */
-  envDefaults?: Readonly<Record<string, string>>;
+  /** What each variable falls back to while it isn't set, by name, such as a template's API root. */
+  variableDefaults?: Readonly<Record<string, string>>;
 };
 
 /** The request of the `http_action` of the form it's in, with the secrets and variables it declares. */
-export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
+export function HttpRequestEditor({
+  variableDefaults,
+}: HttpRequestEditorProps) {
   const { values, setFieldValue } = useFormikContext<HttpRequestFormValues>();
-  const { request, secrets, env } = values.http_action;
+  const { request, secrets, variables } = values.http_action;
   const readOnly = useFormReadOnly();
   const { data: secretList } = useListHttpRequestSecretsQuery();
-  const { data: envList } = useListHttpRequestEnvsQuery();
+  const { data: variableList } = useListHttpRequestVariablesQuery();
   const usedNames = useMemo(() => scanRequestPlaceholders(request), [request]);
   const parameterSlugs = useMemo(
     () => getParameterItems(values).map(({ parameter }) => parameter.slug),
@@ -74,9 +76,9 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
       getPlaceholderOptions({
         params: parameterSlugs,
         secrets: _.uniq([...(secrets ?? []), ...getNames(secretList)]),
-        env: _.uniq([...(env ?? []), ...getNames(envList)]),
+        variables: _.uniq([...(variables ?? []), ...getNames(variableList)]),
       }),
-    [parameterSlugs, secrets, env, secretList, envList],
+    [parameterSlugs, secrets, variables, secretList, variableList],
   );
 
   return (
@@ -190,12 +192,12 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
         setNames={getSetNames(secretList)}
       />
       <DeclaredNamesSection
-        name="http_action.env"
+        name="http_action.variables"
         label={t`Variables`}
         description={c(
           "{0} is a link to the Variables tab that reads 'the Variables tab'",
         )
-          .jt`The variables the request uses, as {{env.name}}. Their values are set on this instance, on ${(
+          .jt`The variables the request uses, as {{variables.name}}. Their values are set on this instance, on ${(
           <Link
             key="variables"
             to={Urls.dataStudioHttpActionVariables()}
@@ -205,14 +207,14 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
           </Link>
         )}.`}
         emptyMessage={t`No variables`}
-        usedNames={usedNames.env}
-        setNames={getSetNames(envList)}
-        defaults={envDefaults}
+        usedNames={usedNames.variables}
+        setNames={getSetNames(variableList)}
+        defaults={variableDefaults}
       />
     </Stack>
   );
 }
 
-function getNames(items: (HttpRequestSecret | HttpRequestEnv)[] = []) {
+function getNames(items: (HttpRequestSecret | HttpRequestVariable)[] = []) {
   return items.map(({ name }) => name);
 }

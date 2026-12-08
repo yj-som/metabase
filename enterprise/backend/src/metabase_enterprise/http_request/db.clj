@@ -10,10 +10,10 @@
    [toucan2.core :as t2]))
 
 (def ^:private Model
-  [:enum :model/HttpRequestSecret :model/HttpRequestEnv])
+  [:enum :model/HttpRequestSecret :model/HttpRequestVariable])
 
 (def ^:private StoredRow
-  [:or ::http-request.schema/secret ::http-request.schema/env])
+  [:or ::http-request.schema/secret ::http-request.schema/variable])
 
 (mu/defn stored-rows :- [:sequential StoredRow]
   "Every row of `model`, a secret without its value, in name order."
@@ -63,7 +63,7 @@
        :from   [(t2/table-name model)]})))
 
 (mu/defn hydrate-creators :- [:sequential [:map [:creator {:optional true} [:maybe :metabase.users.schema/user]]]]
-  "`rows`, HttpRequestSecrets or HttpRequestEnvs, each with the User who created it as `:creator`, read for all of them
-  at once."
-  [rows :- [:sequential [:or ::http-request.schema/secret ::http-request.schema/env]]]
+  "`rows`, HttpRequestSecrets or HttpRequestVariables, each with the User who created it as `:creator`, read for all
+  of them at once."
+  [rows :- [:sequential [:or ::http-request.schema/secret ::http-request.schema/variable]]]
   (t2/hydrate rows :creator))

@@ -4,7 +4,7 @@
  */
 import type { LoggedRequest } from "../http-actions-test-backend/server";
 
-import { createHttpRequestEnv, createHttpRequestSecret } from "./api";
+import { createHttpRequestSecret, createHttpRequestVariable } from "./api";
 import { copyDataAppsFixture } from "./e2e-data-app-helpers";
 import { JWT_SHARED_SECRET } from "./e2e-jwt-helpers";
 import {
@@ -39,14 +39,14 @@ export const launchHttpActionsTestBackend = () =>
 export const shutdownHttpActionsTestBackend = () =>
   cy.task("stopHttpActionsTestBackend");
 
-/** Creates the secret and the env value that the fixture actions use to reach its CRM. */
+/** Creates the secret and the variable that the fixture actions use to reach its CRM. */
 export function createHttpActionsCrmValues() {
   createHttpRequestSecret({
     name: "crm_api_token",
     value: HTTP_ACTIONS_CRM_API_TOKEN,
     allowed_hosts: [HTTP_ACTIONS_TEST_BACKEND_URL],
   });
-  createHttpRequestEnv({
+  createHttpRequestVariable({
     name: "crm_base_url",
     value: HTTP_ACTIONS_TEST_BACKEND_URL,
   });

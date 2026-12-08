@@ -21,8 +21,8 @@ import {
   type DependencyGraph,
   type DependencyNode,
   type DocumentDependencyNode,
-  type HttpRequestEnv,
   type HttpRequestSecret,
+  type HttpRequestVariable,
   type MeasureDependencyNode,
   type PythonLibrary,
   type SandboxDependencyNode,
@@ -65,7 +65,7 @@ export const ENTERPRISE_TAG_TYPES = [
   "segment-test",
   "action-test",
   "data-test-run",
-  "http-action-env",
+  "http-action-variable",
   "http-action-secret",
 ] as const;
 
@@ -252,7 +252,7 @@ export function provideDependencyNodeTags(
     case "data-app":
       return provideDataAppDependencyNodeTags(node);
     case "http-action-secret":
-    case "http-action-env":
+    case "http-action-variable":
       return [idTag(node.type, node.id)];
   }
 }
@@ -377,8 +377,8 @@ export function provideDataTestRunListTags(
 
 /** A name that actions use and that isn't set has no id to tag. */
 export function provideHttpRequestItemListTags(
-  type: "http-action-secret" | "http-action-env",
-  items: (HttpRequestSecret | HttpRequestEnv)[],
+  type: "http-action-secret" | "http-action-variable",
+  items: (HttpRequestSecret | HttpRequestVariable)[],
 ): TagDescription<EnterpriseTagType>[] {
   return [
     listTag(type),

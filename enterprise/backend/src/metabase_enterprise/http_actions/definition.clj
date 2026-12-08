@@ -78,7 +78,7 @@
   "The problems of `definition`, an `http_action` definition that its schema accepts, `path` leading to `definition`.
   `config` holds the slugs of the config entries of a template checked as an `http_action`, which its `{{config.*}}`
   placeholders must name; nil for an `http_action`, which has none."
-  [path {:keys [parameters secrets env request response]} config]
+  [path {:keys [parameters secrets variables request response]} config]
   (let [at            #(into path %&)
         ;; nil when a template doesn't parse, which `request-template-errors` reports
         names         (http-request/template-names request)
@@ -92,7 +92,7 @@
      (mapcat (fn [i p] (parameter/parameter-problems (at :parameters i) p)) (range) parameters)
      (undeclared-problems (at :parameters) "params" (:params names) slugs "parameters")
      (undeclared-problems (at :secrets) "secrets" (:secrets names) secrets "secrets")
-     (undeclared-problems (at :env) "env" (:env names) env "env")
+     (undeclared-problems (at :variables) "variables" (:variables names) variables "variables")
      (when-let [twice (repeated config)]
        [[(at :config) (tru "Each config entry needs its own slug: {0}." twice)]])
      (if config
@@ -149,9 +149,9 @@
 
 (defn- config-value-message
   "What is wrong with `value`, nil meaning none, as the value of the template's config `entry`, or nil: missing though
-  required, holding more than text and `{{env.*}}` placeholders, holding placeholders in an entry that isn't a string,
-  or refused as a value of the entry's type. A string without placeholders is checked as the text it stands for, its
-  escapes read."
+  required, holding more than text and `{{variables.*}}` placeholders, holding placeholders in an entry that isn't a
+  string, or refused as a value of the entry's type. A string without placeholders is checked as the text it stands for,
+  its escapes read."
   [{:keys [required] entry-type :type :as entry} value]
   (cond
     (nil? value)
@@ -171,7 +171,7 @@
         (parameter/value-error entry text)
 
         (not= "string" (u/qualified-name entry-type))
-        (tru "Only a string config entry can hold {0} placeholders." "{{env.*}}")))))
+        (tru "Only a string config entry can hold {0} placeholders." "{{variables.*}}")))))
 
 (defn- config-problems
   "The problems of `config`, a template action's config values by slug, against `entries`, the template's config: a
@@ -212,13 +212,13 @@
 (defn template-problems
   "The problems of `definition`, a template action's, against `provider` and its `template`: how it narrows the
   template's parameters, its config values, its slot bindings and its cache."
-  [{:keys [parameters config secrets env cache]} provider template]
+  [{:keys [parameters config secrets variables cache]} provider template]
   (concat
    (override-problems (:parameters template) (update-keys parameters u/qualified-name))
    (config-problems (:config template) (update-keys config u/qualified-name))
    (binding-problems :secrets (:secrets provider) (update-keys secrets u/qualified-name)
                      #(tru "The provider has no secret slot {0}." %))
-   (binding-problems :env (:env provider) (update-keys env u/qualified-name)
+   (binding-problems :variables (:variables provider) (update-keys variables u/qualified-name)
                      #(tru "The provider has no variable slot {0}." %))
    (cache-problems (get-in template [:response :cache]) cache)))
 
@@ -226,24 +226,24 @@
   "The errors of `provider`, a provider of templates, by the key of their path, or nil: what its schema refuses, a
   repeated slot name or template id, and what [[http-action-problems]] finds in each template, which declares the
   provider's slots and whose `{{config.*}}` placeholders name its config entries."
-  [{:keys [secrets env templates] :as provider}]
+  [{:keys [secrets variables templates] :as provider}]
   (or (not-empty (errors (schema-problems ::http-actions.schema/provider provider [])))
-      (let [secret-slots (map :slot secrets)
-            env-slots    (map :slot env)]
+      (let [secret-slots   (map :slot secrets)
+            variable-slots (map :slot variables)]
         (not-empty
          (errors
           (concat
            (when-let [twice (repeated secret-slots)]
              [[[:secrets] (tru "Each secret slot needs its own name: {0}." twice)]])
-           (when-let [twice (repeated env-slots)]
-             [[[:env] (tru "Each variable slot needs its own name: {0}." twice)]])
+           (when-let [twice (repeated variable-slots)]
+             [[[:variables] (tru "Each variable slot needs its own name: {0}." twice)]])
            (when-let [twice (repeated (map :id templates))]
              [[[:templates] (tru "Each template needs its own id: {0}." twice)]])
            (mapcat (fn [i {:keys [parameters request response config]}]
                      (http-action-problems [:templates i]
                                            {:parameters parameters
                                             :secrets    secret-slots
-                                            :env        env-slots
+                                            :variables  variable-slots
                                             :request    request
                                             :response   response}
                                            (mapv :slug config)))

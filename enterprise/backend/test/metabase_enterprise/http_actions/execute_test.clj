@@ -128,7 +128,7 @@
                 [{:slug "ids" :type "list" :items {:type "integer"} :required true}
                  {:slug "tags" :type "list" :items {:type "string"}}
                  {:slug "fixed" :type "list" :items {:type "integer"} :hidden true :default [3 4]}])
-      (assoc-in [:http_action :request :url] "{{env.crm_base_url}}/api/v2/search")
+      (assoc-in [:http_action :request :url] "{{variables.crm_base_url}}/api/v2/search")
       (assoc-in [:http_action :request :query] {:tag "{{params.tags}}"})
       (assoc-in [:http_action :request :body :content] {:ids "{{params.ids}}" :fixed "{{params.fixed}}"})))
 

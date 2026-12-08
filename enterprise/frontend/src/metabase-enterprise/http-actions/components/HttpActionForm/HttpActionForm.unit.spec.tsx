@@ -174,7 +174,10 @@ describe("ErrorList", () => {
   it("lists the form's messages under a prefix, or the messages it's given", () => {
     renderWithProviders(
       <HttpActionFormFields
-        errors={{ name: "The name is taken.", "http_action.env": "Unused." }}
+        errors={{
+          name: "The name is taken.",
+          "http_action.variables": "Unused.",
+        }}
         readOnly={false}
       >
         <ErrorList prefix="name" />

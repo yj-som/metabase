@@ -1,7 +1,7 @@
 (ns metabase-enterprise.http-request.models
   "The HttpRequestSecret model, a named secret that HTTP requests send only to its allowed hosts, whose value only
-  [[metabase-enterprise.http-request.core/secret-values]] reads; and the HttpRequestEnv model, a named value that HTTP
-  requests can use anywhere, such as the base URL of a service, readable and bound to no host."
+  [[metabase-enterprise.http-request.core/secret-values]] reads; and the HttpRequestVariable model, a named value that
+  HTTP requests can use anywhere, such as the base URL of a service, readable and bound to no host."
   (:require
    [metabase-enterprise.http-request.db :as http-request.db]
    [metabase-enterprise.http-request.schema :as http-request.schema]
@@ -24,9 +24,9 @@
 
 (methodical/defmethod t2/table-name :model/HttpRequestSecret [_model] :http_request_secret)
 
-(methodical/defmethod t2/table-name :model/HttpRequestEnv [_model] :http_request_env)
+(methodical/defmethod t2/table-name :model/HttpRequestVariable [_model] :http_request_variable)
 
-(doseq [model [:model/HttpRequestSecret :model/HttpRequestEnv]]
+(doseq [model [:model/HttpRequestSecret :model/HttpRequestVariable]]
   (doto model
     (derive :metabase/model)
     (derive :hook/timestamped?)
@@ -35,7 +35,8 @@
 
 (events/derive! ::event :metabase/event)
 (doseq [topic [:event/http-request-secret-create :event/http-request-secret-update :event/http-request-secret-delete
-               :event/http-request-env-create :event/http-request-env-update :event/http-request-env-delete]]
+               :event/http-request-variable-create :event/http-request-variable-update
+               :event/http-request-variable-delete]]
   (events/derive! topic ::event))
 
 (defn- normalize-origins
@@ -59,8 +60,8 @@
   [model rows]
   (when-let [taken (mi/taken-name-ignoring-case rows #(http-request.db/named-ignoring-case model %))]
     (throw (ex-info (case model
-                      :model/HttpRequestSecret (tru "A secret named {0} already exists." taken)
-                      :model/HttpRequestEnv    (tru "An env value named {0} already exists." taken))
+                      :model/HttpRequestSecret   (tru "A secret named {0} already exists." taken)
+                      :model/HttpRequestVariable (tru "A variable named {0} already exists." taken))
                     {:status-code 400 :name taken}))))
 
 (defn- check-allowed-hosts-changes
@@ -106,28 +107,29 @@
                           {:before-delete #(events/publish-event! :event/http-request-secret-delete
                                                                   (events/delete-event %))}))
 
-(mu/defn create-http-request-envs! :- [:sequential ::http-request.schema/env]
-  "Insert the HttpRequestEnv `rows`, publishing their create event, and return them in the order of `rows`."
-  [rows :- [:sequential ::http-request.schema/env.create]]
-  (app-db/create-batched! :model/HttpRequestEnv rows
-                          {:before-create #(check-names :model/HttpRequestEnv %)
-                           :after-create  #(events/publish-event! :event/http-request-env-create
+(mu/defn create-http-request-variables! :- [:sequential ::http-request.schema/variable]
+  "Insert the HttpRequestVariable `rows`, publishing their create event, and return them in the order of `rows`."
+  [rows :- [:sequential ::http-request.schema/variable.create]]
+  (app-db/create-batched! :model/HttpRequestVariable rows
+                          {:before-create #(check-names :model/HttpRequestVariable %)
+                           :after-create  #(events/publish-event! :event/http-request-variable-create
                                                                   (events/create-event %))}))
 
-(mu/defn update-http-request-envs! :- :nil
-  "Apply `updates`, each the `:id` of an HttpRequestEnv with the columns to change, publishing their update event."
-  [updates :- [:sequential ::http-request.schema/env.update]]
-  (app-db/update-batched! :model/HttpRequestEnv updates
-                          {:before-update (fn [updates _id->stored] (check-names :model/HttpRequestEnv updates))
+(mu/defn update-http-request-variables! :- :nil
+  "Apply `updates`, each the `:id` of an HttpRequestVariable with the columns to change, publishing their update
+  event."
+  [updates :- [:sequential ::http-request.schema/variable.update]]
+  (app-db/update-batched! :model/HttpRequestVariable updates
+                          {:before-update (fn [updates _id->stored] (check-names :model/HttpRequestVariable updates))
                            :after-update  (fn [updates id->stored _id->updated]
-                                            (events/publish-event! :event/http-request-env-update
+                                            (events/publish-event! :event/http-request-variable-update
                                                                    (events/update-event id->stored updates)))}))
 
-(mu/defn delete-http-request-envs! :- :nil
-  "Delete the HttpRequestEnvs with `ids`, publishing their delete event."
+(mu/defn delete-http-request-variables! :- :nil
+  "Delete the HttpRequestVariables with `ids`, publishing their delete event."
   [ids :- [:sequential ms/PositiveInt]]
-  (app-db/delete-batched! :model/HttpRequestEnv ids
-                          {:before-delete #(events/publish-event! :event/http-request-env-delete
+  (app-db/delete-batched! :model/HttpRequestVariable ids
+                          {:before-delete #(events/publish-event! :event/http-request-variable-delete
                                                                   (events/delete-event %))}))
 
 ;;; ----------------------------------------------------- Specs ------------------------------------------------------
@@ -135,13 +137,13 @@
 (defmethod app-db-copy/spec :model/HttpRequestSecret [_model]
   {:skip? false})
 
-(defmethod app-db-copy/spec :model/HttpRequestEnv [_model]
+(defmethod app-db-copy/spec :model/HttpRequestVariable [_model]
   {:skip? false})
 
 (defmethod dependencies/spec :model/HttpRequestSecret [_model]
   {:type  :http-action-secret
    :items (partial http-request.db/dependency-items :model/HttpRequestSecret)})
 
-(defmethod dependencies/spec :model/HttpRequestEnv [_model]
-  {:type  :http-action-env
-   :items (partial http-request.db/dependency-items :model/HttpRequestEnv)})
+(defmethod dependencies/spec :model/HttpRequestVariable [_model]
+  {:type  :http-action-variable
+   :items (partial http-request.db/dependency-items :model/HttpRequestVariable)})

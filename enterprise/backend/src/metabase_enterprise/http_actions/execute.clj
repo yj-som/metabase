@@ -134,7 +134,7 @@
   [action request-parameters {:keys [http-grant data-app client-request-id] :as opts} trace]
   (check-grant opts)
   (try
-    (let [{:keys [definition env-defaults]} (resolve/resolve-action action)
+    (let [{:keys [definition variable-defaults]} (resolve/resolve-action action)
           {:keys [parameters request]}      definition
           _          (check-cacheable definition opts)
           values     (parameter/request-values parameters request-parameters (http-request/path-parameter-names request))
@@ -160,14 +160,15 @@
                        (call! {:action          action
                                :opts            opts
                                :definition      definition
-                               :ctx             {:params  values
-                                                 :user    (update-keys user u/qualified-name)
-                                                 :env     (merge env-defaults (http-request/env-values (:env names)))
-                                                 :secrets (update-vals secrets :value)
-                                                 :request {"id" id}
-                                                 :app     {"slug" (:slug data-app) "entity_id" (:entity_id data-app)}
-                                                 :action  {"entity_id" (:entity_id action)}
-                                                 :config  {}}
+                               :ctx             {:params    values
+                                                 :user      (update-keys user u/qualified-name)
+                                                 :variables (merge variable-defaults
+                                                                   (http-request/variable-values (:variables names)))
+                                                 :secrets   (update-vals secrets :value)
+                                                 :request   {"id" id}
+                                                 :app       {"slug" (:slug data-app) "entity_id" (:entity_id data-app)}
+                                                 :action    {"entity_id" (:entity_id action)}
+                                                 :config    {}}
                                :secrets         secrets
                                :user            user
                                :names           names

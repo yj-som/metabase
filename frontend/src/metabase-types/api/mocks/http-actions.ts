@@ -5,8 +5,8 @@ import type {
   HttpAction,
   HttpProviderAction,
   HttpRequestAction,
-  StoredHttpRequestEnv,
   StoredHttpRequestSecret,
+  StoredHttpRequestVariable,
   UserInfo,
 } from "metabase-types/api";
 
@@ -66,7 +66,7 @@ export const createMockActionProviderTemplate = (
   description: "Post a message to a channel, or reply in a thread",
   request: {
     method: "POST",
-    url: "{{env.slack_api_url}}/chat.postMessage",
+    url: "{{variables.slack_api_url}}/chat.postMessage",
   },
   response: {},
   ...opts,
@@ -120,9 +120,9 @@ export const createMockHttpRequestSecret = (
   ...opts,
 });
 
-export const createMockHttpRequestEnv = (
-  opts?: Partial<StoredHttpRequestEnv>,
-): StoredHttpRequestEnv => ({
+export const createMockHttpRequestVariable = (
+  opts?: Partial<StoredHttpRequestVariable>,
+): StoredHttpRequestVariable => ({
   id: 1,
   name: "crm_base_url",
   value: "https://crm.acme.com",

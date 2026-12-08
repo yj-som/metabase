@@ -403,11 +403,11 @@
             (testing "deleting a card"
               (is (=? one-update? (marks #(card/delete-cards! [(:id card)])))))))))))
 
-(deftest secret-and-env-writes-mark-http-actions-in-one-statement-test
-  (testing "creating, renaming or deleting a secret or an env value marks the dependencies of the HTTP actions stale in
+(deftest secret-and-variable-writes-mark-http-actions-in-one-statement-test
+  (testing "creating, renaming or deleting a secret or a variable marks the dependencies of the HTTP actions stale in
            one statement, and changing only its value marks nothing"
     (mt/with-premium-features #{:dependencies}
-      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+      (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
         (mt/with-temp [:model/Action {action-id :id} {:type :http_action :http_action {:request {:method "GET"}}}
                        :model/Action {query-id :id}  {:type :query}]
           (let [marks       (fn [write!]
@@ -426,10 +426,10 @@
                       http-request.models/delete-http-request-secrets!
                       {:name "crm_api_token" :value "token-123" :allowed_hosts ["https://crm.example.com"]}
                       "token-456"]
-                     ["an env value"
-                      http-request.models/create-http-request-envs!
-                      http-request.models/update-http-request-envs!
-                      http-request.models/delete-http-request-envs!
+                     ["a variable"
+                      http-request.models/create-http-request-variables!
+                      http-request.models/update-http-request-variables!
+                      http-request.models/delete-http-request-variables!
                       {:name "crm_base_url" :value "https://crm.example.com"}
                       "https://other.example.com"]]]
               (testing kind

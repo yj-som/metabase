@@ -62,7 +62,7 @@ const TABS: Record<HttpActionPageTab, TabInfo> = {
       `${REQUEST_KEY}.timeout_ms`,
       `${REQUEST_KEY}.sign_identity`,
       "http_action.secrets",
-      "http_action.env",
+      "http_action.variables",
       "http_action_provider",
     ],
   },

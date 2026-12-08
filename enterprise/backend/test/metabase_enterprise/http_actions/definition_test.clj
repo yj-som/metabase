@@ -35,20 +35,22 @@
     (testing "each rule refuses the definition, naming where"
       (doseq [[k action]
               [[:http_action.secrets (request assoc-in [:headers :X-Key] "{{secrets.undeclared}}")]
-               [:http_action.env (request assoc :url "{{env.undeclared}}/x")]
+               [:http_action.variables (request assoc :url "{{variables.undeclared}}/x")]
+               ;; `env.*`, the old name of `variables.*`, is no placeholder
+               [:http_action.request.url (request assoc :url "{{env.crm_base_url}}/x")]
                [:http_action.parameters (request assoc-in [:query :q] "{{params.undeclared}}")]
                [:http_action.request.url (request assoc :url "https://{{params.deal_id}}.example.com/x")]
                [:http_action.response.error_message
                 (assoc-in valid [:http_action :response :error_message] "errors.0.text")]
                [:name (assoc valid :name "9x")]
                [:http_action.request.timeout_ms (request assoc :timeout_ms 40000)]
-               [:http_action.request (request assoc :url "{{env.crm_base_url}}/{{config.x}}")]
+               [:http_action.request (request assoc :url "{{variables.crm_base_url}}/{{config.x}}")]
                [:http_action.request.body (request update :body dissoc :type)]
                [:http_action.request.body.content (request update :body dissoc :content)]
                [:http_action.request.body.content (request assoc :body {:type "form" :content "a=b"})]
                [:http_action.request.method (request assoc :method "TRACE")]
                [:http_action.request.query
-                (request assoc :url "{{env.crm_base_url}}/x?source=web" :query {:source "metabase"})]
+                (request assoc :url "{{variables.crm_base_url}}/x?source=web" :query {:source "metabase"})]
                [:http_action.parameters
                 (update-in valid [:http_action :parameters] conj {:slug "deal_id" :type "string"})]
                [(keyword "http_action.parameters[0].max_length")
@@ -147,7 +149,7 @@
                           [:http_action.request.body.content (body assoc :content {})]
                           [:http_action.parameters (body assoc-in [:variables :x] "{{params.undeclared}}")]
                           [:http_action.secrets (body assoc-in [:variables :x] "{{secrets.undeclared}}")]
-                          [:http_action.env (body assoc-in [:variables :x] {:y ["{{env.undeclared}}"]})]
+                          [:http_action.variables (body assoc-in [:variables :x] {:y ["{{variables.undeclared}}"]})]
                           [:http_action.request.body.variables.x (body assoc-in [:variables :x] "{{foo.x}}")]]]
         (testing (pr-str k)
           (is (contains? (errors-of! action) k)))))))
@@ -217,12 +219,13 @@
              [:http_action_provider.config.repo "github/create_issue" {:config (assoc github-config :repo "a[[b")}]
              [:http_action_provider.config.repo "github/create_issue" {:config (assoc github-config :repo 5)}]
              [:http_action_provider.secrets.slack_bot_token "github/create_issue" {:secrets {:slack_bot_token "x"}}]
-             [:http_action_provider.env.slack_api_url "github/create_issue" {:env {:slack_api_url "x"}}]]]
+             [:http_action_provider.variables.slack_api_url "github/create_issue" {:variables {:slack_api_url "x"}}]]]
       (testing (pr-str k)
         (is (contains? (errors-of! (template-action template-ref (merge {:config github-config} definition))) k)))))
   (testing "a slot that the provider doesn't have is named as Data Studio names it"
-    (is (= {:http_action_provider.env.slack_api_url "The provider has no variable slot slack_api_url."}
-           (errors-of! (template-action "github/create_issue" {:config github-config :env {:slack_api_url "x"}}))))))
+    (is (= {:http_action_provider.variables.slack_api_url "The provider has no variable slot slack_api_url."}
+           (errors-of! (template-action "github/create_issue"
+                                        {:config github-config :variables {:slack_api_url "x"}}))))))
 
 (defn- provider
   "The provider `provider-id` with one template, `template-id`, made of `template`, named by their ids, with no
@@ -379,8 +382,8 @@
         (is (contains? (errors "notes/add_note" (assoc config :label "{{x}}")) :http_action_provider.config.label)))
       (testing "a value with a placeholder is for a string entry only"
         (is (=? {:http_action_provider.config.kind #"Only a string config entry.*"}
-                (errors "notes/add_note" (assoc config :kind "{{env.k}}"))))
-        (is (nil? (errors "notes/add_note" (assoc config :label "{{env.k}}"))))))))
+                (errors "notes/add_note" (assoc config :kind "{{variables.k}}"))))
+        (is (nil? (errors "notes/add_note" (assoc config :label "{{variables.k}}"))))))))
 
 (deftest resolved-definition-is-checked-test
   (let [add-note (fn [config]
@@ -394,9 +397,9 @@
                             :variables {:file "{{params.file}}"}})]
     (with-provider notes
       (testing "the definition a template action resolves to is checked as an http_action's: a config value can't name a
-                secret through an escaped pair in the name of an env placeholder"
-        (let [action (add-note (assoc config :label "{{env.a\\}}\\{{secrets.other}}"))]
-          (is (=? {(keyword "http_action_provider.env[0]") #"must start with a letter.*"} (errors-of! action)))
+                secret through an escaped pair in the name of a variables placeholder"
+        (let [action (add-note (assoc config :label "{{variables.a\\}}\\{{secrets.other}}"))]
+          (is (=? {(keyword "http_action_provider.variables[0]") #"must start with a letter.*"} (errors-of! action)))
           (is (=? {:status-code 400 :error-code "not-configured"}
                   (thrown #(http-actions.resolve/resolve-definition action))))))
       (testing "a block whose only placeholder is a config one is its text when the value is set, and saves"

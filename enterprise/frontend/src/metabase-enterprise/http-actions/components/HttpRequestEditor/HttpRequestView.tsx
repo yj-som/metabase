@@ -13,14 +13,14 @@ const NO_ERRORS: FormErrors = {};
 
 type HttpRequestViewProps = {
   definition: HttpActionDefinition;
-  /** What each env value falls back to while it isn't set, by name, such as a template's API root. */
-  envDefaults?: Readonly<Record<string, string>>;
+  /** What each variable falls back to while it isn't set, by name, such as a template's API root. */
+  variableDefaults?: Readonly<Record<string, string>>;
 };
 
 /** The request of `definition` as the request editor shows it, read-only, with nothing marked. */
 export function HttpRequestView({
   definition,
-  envDefaults,
+  variableDefaults,
 }: HttpRequestViewProps) {
   const initialValues = useMemo(
     () => toFormValues("", definition),
@@ -33,7 +33,7 @@ export function HttpRequestView({
       onSubmit={_.noop}
     >
       <HttpActionFormFields errors={NO_ERRORS} readOnly>
-        <HttpRequestEditor envDefaults={envDefaults} />
+        <HttpRequestEditor variableDefaults={variableDefaults} />
       </HttpActionFormFields>
     </FormProvider>
   );

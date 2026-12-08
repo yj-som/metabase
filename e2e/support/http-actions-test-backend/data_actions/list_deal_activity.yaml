@@ -8,10 +8,10 @@ http_action:
       type: integer
       required: true
       min: 1
-  env: [crm_base_url]
+  variables: [crm_base_url]
   request:
     method: GET
-    url: "{{env.crm_base_url}}/echo/deals/42/activity"
+    url: "{{variables.crm_base_url}}/echo/deals/42/activity"
     query:
       page: "{{params.page}}"
   response:

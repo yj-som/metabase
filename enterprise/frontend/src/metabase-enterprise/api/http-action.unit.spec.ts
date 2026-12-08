@@ -62,9 +62,9 @@ describe("httpActionApi", () => {
   it("should post a template draft to the resolve endpoint once for the same draft", async () => {
     const resolved = {
       http_action: {
-        request: { method: "POST", url: "{{env.slack_api_url}}/x" },
+        request: { method: "POST", url: "{{variables.slack_api_url}}/x" },
       },
-      env_defaults: { slack_api_url: "https://slack.com/api" },
+      variable_defaults: { slack_api_url: "https://slack.com/api" },
     };
     fetchMock.post("path:/api/ee/http-action/resolve", resolved);
     const store = createStore();

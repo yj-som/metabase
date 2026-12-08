@@ -15,7 +15,7 @@ on `http://127.0.0.1:4600` with the e2e JWT shared secret, and stop it with `sto
 
 Metabase needs:
 - `MB_HTTP_REQUEST_ALLOWED_NETWORKS=allow-all`, since the default blocks localhost. The e2e runner sets it.
-- Secret `crm_api_token` = `crm-test-token` with allowed origin `http://127.0.0.1:4600`, and env value `crm_base_url` =
+- Secret `crm_api_token` = `crm-test-token` with allowed origin `http://127.0.0.1:4600`, and variable `crm_base_url` =
   `http://127.0.0.1:4600`. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`.
 - For `sign_identity`: JWT SSO with the same shared secret.
 - Read on the Data actions root for the viewers' groups, so they can run the actions there in the apps that list them.

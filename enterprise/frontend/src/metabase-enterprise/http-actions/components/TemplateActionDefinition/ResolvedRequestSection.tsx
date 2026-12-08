@@ -57,7 +57,7 @@ export function ResolvedRequestSection({
         <Card withBorder>
           <HttpRequestView
             definition={resolved.http_action}
-            envDefaults={resolved.env_defaults}
+            variableDefaults={resolved.variable_defaults}
           />
         </Card>
       )}

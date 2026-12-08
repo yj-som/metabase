@@ -33,8 +33,8 @@ import type {
   ActionProvider,
   Collection,
   DataApp,
-  HttpRequestEnv,
   HttpRequestSecret,
+  HttpRequestVariable,
 } from "metabase-types/api";
 import {
   createMockCollection,
@@ -54,7 +54,7 @@ export type SetupHttpActionPageOpts = {
   resolution?: Parameters<typeof setupResolveHttpActionEndpoint>[0];
   apps?: DataApp[];
   secrets?: HttpRequestSecret[];
-  envs?: HttpRequestEnv[];
+  variables?: HttpRequestVariable[];
   isRemoteSyncReadOnly?: boolean;
   /** Turns the dependencies plugin on, with the stub of [[setupDependencyGraphStub]] as the graph. */
   hasDependencies?: boolean;
@@ -96,7 +96,7 @@ export function setupHttpActionPage({
   resolution,
   apps = [],
   secrets = [],
-  envs = [],
+  variables = [],
   isRemoteSyncReadOnly = false,
   hasDependencies = false,
   collections = [],
@@ -112,7 +112,7 @@ export function setupHttpActionPage({
   setupDatabasesEndpoints([]);
   setupActionProvidersEndpoint(providers, { delay: providersDelayMs });
   setupHttpRequestItemsEndpoints("secret", secrets);
-  setupHttpRequestItemsEndpoints("env", envs);
+  setupHttpRequestItemsEndpoints("variable", variables);
   if (resolution !== undefined) {
     setupResolveHttpActionEndpoint(resolution);
   }

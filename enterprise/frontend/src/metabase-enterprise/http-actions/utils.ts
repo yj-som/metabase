@@ -27,7 +27,7 @@ const URL_HOST_END = /[/?#]|\[\[/;
 
 /**
  * The host part of an HTTP action's URL template, without the scheme. Placeholders stay as written, so a host that
- * comes from an env value shows as `{{env.name}}`.
+ * comes from a variable shows as `{{variables.name}}`.
  */
 export function getUrlTemplateHost(url: string): string {
   const withoutScheme = getUrlWithoutScheme(url);
@@ -102,7 +102,7 @@ const ESCAPED_PAIR_TEXT = "\uE000";
 
 const USER_FIELDS = ["id", "email", "first_name", "last_name", "groups"];
 
-/** Whether `name` can name an HTTP action, a secret or an env value: a letter, then letters, digits and underscores. */
+/** Whether `name` can name an HTTP action, a secret or a variable: a letter, then letters, digits and underscores. */
 function isIdentifier(name: string): boolean {
   return IDENTIFIER.test(name);
 }
@@ -128,7 +128,7 @@ export function parseOrigins(text: string): string[] {
 type PlaceholderNames = {
   params: string[];
   secrets: string[];
-  env: string[];
+  variables: string[];
 };
 
 /**
@@ -147,9 +147,9 @@ function hideEscapedPairs(template: string): string {
 }
 
 /**
- * The names the `{{params.*}}`, `{{secrets.*}}` and `{{env.*}}` placeholders of `templates` use, each once, in order.
- * An escaped placeholder, as `\{{params.x}}`, is text, so it uses none. `outsideOptionalBlocks` leaves out those inside
- * `[[...]]` blocks, which the request leaves out when a value is missing.
+ * The names the `{{params.*}}`, `{{secrets.*}}` and `{{variables.*}}` placeholders of `templates` use, each once, in
+ * order. An escaped placeholder, as `\{{params.x}}`, is text, so it uses none. `outsideOptionalBlocks` leaves out those
+ * inside `[[...]]` blocks, which the request leaves out when a value is missing.
  */
 export function scanPlaceholders(
   templates: readonly string[],
@@ -175,7 +175,7 @@ export function scanPlaceholders(
   return {
     params: namesIn("params"),
     secrets: namesIn("secrets"),
-    env: namesIn("env"),
+    variables: namesIn("variables"),
   };
 }
 
@@ -219,7 +219,7 @@ export function getFailureConditionLabel(
 export function getPlaceholderOptions(names: PlaceholderNames): string[] {
   return [
     ...names.params.map((name) => `params.${name}`),
-    ...names.env.map((name) => `env.${name}`),
+    ...names.variables.map((name) => `variables.${name}`),
     ...names.secrets.map((name) => `secrets.${name}`),
     ...USER_FIELDS.map((field) => `user.${field}`),
     "request.id",

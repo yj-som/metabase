@@ -71,8 +71,8 @@
   actions)
 
 (defenterprise dependencies-by-id
-  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and env
-  values whose names it uses, read for all of them at once. None without the data apps feature."
+  "The dependencies of each of the HTTP `actions`, by its id, as `{entity-type #{entity-id}}`: the stored secrets and
+  variables whose names it uses, read for all of them at once. None without the data apps feature."
   metabase-enterprise.http-actions.resolve
   [_actions]
   {})

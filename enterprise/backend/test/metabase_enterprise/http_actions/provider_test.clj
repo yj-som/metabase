@@ -47,10 +47,10 @@
   `github_api_url` pointing at its `/github` and the secret `secret-name` holding the mock's token."
   [secret-name f]
   (do-with-http-setup! github-mock
-                       {:env-name     "github_api_url"
-                        :env-path     "/github"
-                        :secret-name  secret-name
-                        :secret-value "github-test-token"}
+                       {:variable-name "github_api_url"
+                        :variable-path "/github"
+                        :secret-name   secret-name
+                        :secret-value  "github-test-token"}
                        f))
 
 (deftest resolve-github-test
@@ -60,10 +60,10 @@
       (is (= {:parameters [{:slug "title" :type "string" :required true :max_length 120}
                            {:slug "body" :type "string" :max_length 65536}]
               :secrets    ["github_token"]
-              :env        ["github_api_url"]
+              :variables  ["github_api_url"]
               :request    {:method  "POST"
-                           :url     "{{env.github_api_url}}/repos/metabase/support/issues"
-                           :headers {:Accept               "application/vnd.github+json"
+                           :url  "{{variables.github_api_url}}/repos/metabase/support/issues"
+                           :headers {:Accept  "application/vnd.github+json"
                                      :Authorization        "Bearer {{secrets.github_token}}"
                                      :X-GitHub-Api-Version "2022-11-28"}
                            :body    {:type "json" :content {:title "{{params.title}}" :body "{{params.body}}"}}}
@@ -76,14 +76,15 @@
         (is (nil? (http-actions.resolve/validate! {:name "fileBugReport" :type :http_action :http_action definition}
                                                   false))))))
   (testing "config values are filled in as data: url-encoded in the URL, typed where a value is the whole string"
-    (is (=? {:request {:url "{{env.github_api_url}}/repos/a%2Fb%20c/x%3Fy/issues"}}
+    (is (=? {:request {:url "{{variables.github_api_url}}/repos/a%2Fb%20c/x%3Fy/issues"}}
             (http-actions.resolve/resolve-definition
              (update (template-action "github/create_issue" {:config {:owner "a/b c" :repo "x?y"}}) :type keyword)))))
-  (testing "a config value may name an env value, which the resolved definition declares"
-    (is (=? {:env     ["github_api_url" "support_repo"]
-             :request {:url "{{env.github_api_url}}/repos/metabase/{{env.support_repo}}/issues"}}
+  (testing "a config value may name a variable, which the resolved definition declares"
+    (is (=? {:variables ["github_api_url" "support_repo"]
+             :request   {:url "{{variables.github_api_url}}/repos/metabase/{{variables.support_repo}}/issues"}}
             (http-actions.resolve/resolve-definition
-             (update (template-action "github/create_issue" {:config {:owner "metabase" :repo "{{env.support_repo}}"}})
+             (update (template-action "github/create_issue"
+                                      {:config {:owner "metabase" :repo "{{variables.support_repo}}"}})
                      :type keyword)))))
   (testing "the action's timeout and identity override the template's, in the request"
     (is (=? {:request {:timeout_ms 5000 :sign_identity true}}
@@ -101,14 +102,14 @@
                           StandardCharsets/UTF_8)
    :truncated? false})
 
-(deftest env-default-test
-  (testing "without an instance value, an env slot reads its default"
+(deftest variable-default-test
+  (testing "without an instance value, a variable slot reads its default"
     (mt/with-temp [:model/HttpRequestSecret _ {:name          "github_token"
                                                :value         "github-test-token"
                                                :allowed_hosts ["https://api.github.com"]}]
       (let [action (saved! (template-action "github/create_issue" {:config {:owner "metabase" :repo "support"}}))
             sent   (atom nil)]
-        (is (not (t2/exists? :model/HttpRequestEnv :name "github_api_url")))
+        (is (not (t2/exists? :model/HttpRequestVariable :name "github_api_url")))
         (mt/with-dynamic-fn-redefs [http-request/send! (fn [rendered _opts]
                                                          (reset! sent rendered)
                                                          issue-response)]
@@ -211,19 +212,19 @@
 
 (deftest status-test
   (let [action (saved! (template-action "github/create_issue"
-                                        {:config {:owner "metabase" :repo "{{env.support_repo}}"}}))
+                                        {:config {:owner "metabase" :repo "{{variables.support_repo}}"}}))
         status #(first (http-actions.resolve/statuses [%]))]
-    (testing "a secret or an env value without a default that isn't set needs setup; an env slot with a default
+    (testing "a secret or a variable without a default that isn't set needs setup; a variable slot with a default
               counts as set"
       (is (=? {:status  :needs-setup
                :reasons [#".*github_token.*" #".*support_repo.*"]}
               (status action)))
       (is (not-any? #(re-find #"github_api_url" %) (:reasons (status action)))))
     (testing "with both set, it is ok"
-      (mt/with-temp [:model/HttpRequestSecret _ {:name          "github_token"
-                                                 :value         "t"
-                                                 :allowed_hosts ["https://api.github.com"]}
-                     :model/HttpRequestEnv    _ {:name "support_repo" :value "support"}]
+      (mt/with-temp [:model/HttpRequestSecret   _ {:name          "github_token"
+                                                   :value         "t"
+                                                   :allowed_hosts ["https://api.github.com"]}
+                     :model/HttpRequestVariable _ {:name "support_repo" :value "support"}]
         (is (= {:status :ok :reasons []} (status action)))
         (testing "unless it signs the user's identity, which needs JWT SSO"
           (is (=? {:status :needs-setup :reasons [#".*JWT.*"]}
@@ -260,9 +261,9 @@
     (let [create  (fn [n]
                     (dotimes [_ n]
                       (create! (template-action "github/create_issue"
-                                                {:config  github-config
-                                                 :secrets {:github_token (str "t" (mt/random-name))}
-                                                 :env     {:github_api_url (str "u" (mt/random-name))}}))))
+                                                {:config    github-config
+                                                 :secrets   {:github_token (str "t" (mt/random-name))}
+                                                 :variables {:github_api_url (str "u" (mt/random-name))}}))))
           counted (fn []
                     (events.tu/real-statement-count!
                      #(mt/user-http-request :crowberto :get 200 "action" :type "http_action_provider")))]

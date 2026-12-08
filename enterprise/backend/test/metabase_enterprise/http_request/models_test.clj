@@ -52,35 +52,36 @@
     (is (not (contains? (t2/select-one :model/HttpRequestSecret :id id) :value)))))
 
 (deftest exact-names-test
-  (mt/with-temp [:model/HttpRequestSecret _ (secret-row "crm_api_token")
-                 :model/HttpRequestSecret _ (assoc (secret-row "other_token") :value "token-456")
-                 :model/HttpRequestEnv    _ {:name "crm_base_url" :value "https://crm.example.com"}
-                 :model/HttpRequestEnv    _ {:name "other_url" :value "https://other.example.com"}]
+  (mt/with-temp [:model/HttpRequestSecret   _ (secret-row "crm_api_token")
+                 :model/HttpRequestSecret   _ (assoc (secret-row "other_token") :value "token-456")
+                 :model/HttpRequestVariable _ {:name "crm_base_url" :value "https://crm.example.com"}
+                 :model/HttpRequestVariable _ {:name "other_url" :value "https://other.example.com"}]
     (testing "only the names asked for, exactly"
       (doseq [[f names expected]
               [[http-request/secret-values ["crm_api_token" "CRM_API_TOKEN" "missing_token"]
                 {"crm_api_token" {:value "token-123" :allowed_hosts ["https://api.example.com"]}}]
                [http-request/secret-values [] {}]
-               [http-request/env-values #{"crm_base_url" "CRM_BASE_URL" "missing_url"}
+               [http-request/variable-values #{"crm_base_url" "CRM_BASE_URL" "missing_url"}
                 {"crm_base_url" "https://crm.example.com"}]
-               [http-request/env-values [] {}]
-               [http-request/set-names {:secrets ["crm_api_token" "CRM_API_TOKEN"] :env #{"crm_base_url" "missing_url"}}
-                {:secrets #{"crm_api_token"} :env #{"crm_base_url"}}]
-               [http-request/set-names {} {:secrets #{} :env #{}}]]]
+               [http-request/variable-values [] {}]
+               [http-request/set-names {:secrets   ["crm_api_token" "CRM_API_TOKEN"]
+                                        :variables #{"crm_base_url" "missing_url"}}
+                {:secrets #{"crm_api_token"} :variables #{"crm_base_url"}}]
+               [http-request/set-names {} {:secrets #{} :variables #{}}]]]
         (testing [f names]
           (is (= expected (f names))))))))
 
 (deftest ids-by-name-test
-  (mt/with-temp [:model/HttpRequestSecret {secret-id :id} (secret-row "crm_api_token")
-                 :model/HttpRequestEnv    {env-id :id}    {:name "crm_base_url" :value "https://crm.example.com"}]
+  (mt/with-temp [:model/HttpRequestSecret   {secret-id :id}   (secret-row "crm_api_token")
+                 :model/HttpRequestVariable {variable-id :id} {:name "crm_base_url" :value "https://crm.example.com"}]
     (testing "the id of each row named exactly one of the names, for each kind given"
       (is (= {:secrets {"crm_api_token" secret-id}}
              (http-request/ids-by-name {:secrets ["crm_api_token" "CRM_API_TOKEN" "missing_token"]})))
-      (is (= {:secrets {"crm_api_token" secret-id} :env {"crm_base_url" env-id}}
-             (http-request/ids-by-name {:secrets #{"crm_api_token"} :env ["crm_base_url"]}))))
+      (is (= {:secrets {"crm_api_token" secret-id} :variables {"crm_base_url" variable-id}}
+             (http-request/ids-by-name {:secrets #{"crm_api_token"} :variables ["crm_base_url"]}))))
     (testing "no statement for no names"
-      (is (= {:secrets {} :env {}} (http-request/ids-by-name {:secrets [] :env []})))
-      (is (zero? (events.tu/statement-count! #(http-request/ids-by-name {:secrets [] :env []})))))))
+      (is (= {:secrets {} :variables {}} (http-request/ids-by-name {:secrets [] :variables []})))
+      (is (zero? (events.tu/statement-count! #(http-request/ids-by-name {:secrets [] :variables []})))))))
 
 (deftest allowed-hosts-normalized-test
   (testing "the hosts are kept lower-cased, each once, in order, on create and on update"
@@ -96,27 +97,29 @@
         (is (= normalized (stored id)))))))
 
 (deftest names-unique-ignoring-case-test
-  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
-    (let [[{secret-id :id}] (models/create-http-request-secrets! [(secret-row "crm_api_token")])
-          [{env-id :id}]    (models/create-http-request-envs! [{:name "crm_base_url" :value "https://crm.example.com"}])]
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
+    (let [[{secret-id :id}]   (models/create-http-request-secrets! [(secret-row "crm_api_token")])
+          [{variable-id :id}] (models/create-http-request-variables!
+                               [{:name "crm_base_url" :value "https://crm.example.com"}])]
       (testing "two rows of one call with the same name are refused"
         (is (thrown-with-msg? clojure.lang.ExceptionInfo #"A secret named other_token already exists\."
                               (models/create-http-request-secrets! [(secret-row "other_token")
                                                                     (secret-row "OTHER_TOKEN")]))))
       (testing "a row keeps its own name in another case"
         (models/update-http-request-secrets! [{:id secret-id :name "CRM_API_TOKEN"}])
-        (models/update-http-request-envs! [{:id env-id :name "CRM_BASE_URL"}])
+        (models/update-http-request-variables! [{:id variable-id :name "CRM_BASE_URL"}])
         (is (= "CRM_API_TOKEN" (t2/select-one-fn :name :model/HttpRequestSecret :id secret-id)))
-        (is (= "CRM_BASE_URL" (t2/select-one-fn :name :model/HttpRequestEnv :id env-id)))))))
+        (is (= "CRM_BASE_URL" (t2/select-one-fn :name :model/HttpRequestVariable :id variable-id)))))))
 
 (deftest write-function-statement-counts-do-not-grow-with-rows-test
-  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
     (doseq [[model create! update! delete! row]
             [[:model/HttpRequestSecret
               models/create-http-request-secrets! models/update-http-request-secrets! models/delete-http-request-secrets!
               #(secret-row (mt/random-name))]
-             [:model/HttpRequestEnv
-              models/create-http-request-envs! models/update-http-request-envs! models/delete-http-request-envs!
+             [:model/HttpRequestVariable
+              models/create-http-request-variables! models/update-http-request-variables!
+              models/delete-http-request-variables!
               #(hash-map :name (mt/random-name) :value "https://crm.example.com")]]]
       (testing model
         (let [rows        #(vec (repeatedly % row))

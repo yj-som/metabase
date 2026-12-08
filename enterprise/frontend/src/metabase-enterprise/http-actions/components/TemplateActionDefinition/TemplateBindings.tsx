@@ -6,14 +6,14 @@ import { Link } from "metabase/common/components/Link";
 import { Box, Button, Group, Select, Stack, Text } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import {
-  useListHttpRequestEnvsQuery,
   useListHttpRequestSecretsQuery,
+  useListHttpRequestVariablesQuery,
 } from "metabase-enterprise/api";
 import type {
   ActionProvider,
-  ActionProviderEnvSlot,
   ActionProviderSecretSlot,
-  HttpRequestEnv,
+  ActionProviderVariableSlot,
+  HttpRequestVariable,
 } from "metabase-types/api";
 
 import { SHORT_INPUT_WIDTH, getUrlWithoutScheme } from "../../utils";
@@ -21,11 +21,11 @@ import { ErrorList, FormSection, useHttpActionField } from "../HttpActionForm";
 import { HttpRequestSecretModal } from "../HttpRequestSecretModal";
 import { HttpRequestValueStatusBadge } from "../HttpRequestValueTable";
 
-import { ENV_KEY, SECRETS_KEY } from "./utils";
+import { SECRETS_KEY, VARIABLES_KEY } from "./utils";
 
 /** The secret and variable slots of `provider`, a row each that binds it to a name of this instance. */
 export function TemplateBindings({ provider }: { provider: ActionProvider }) {
-  const { secrets: secretSlots = [], env: envSlots = [] } = provider;
+  const { secrets: secretSlots = [], variables: variableSlots = [] } = provider;
   return (
     <FormSection
       label={t`Connection`}
@@ -54,15 +54,18 @@ export function TemplateBindings({ provider }: { provider: ActionProvider }) {
         {secretSlots.map((slot) => (
           <SecretBinding key={slot.slot} slot={slot} />
         ))}
-        {envSlots.map((slot) => (
-          <EnvBinding key={slot.slot} slot={slot} />
+        {variableSlots.map((slot) => (
+          <VariableBinding key={slot.slot} slot={slot} />
         ))}
       </Stack>
       <ItemErrors
         prefix={SECRETS_KEY}
         slugs={secretSlots.map(({ slot }) => slot)}
       />
-      <ItemErrors prefix={ENV_KEY} slugs={envSlots.map(({ slot }) => slot)} />
+      <ItemErrors
+        prefix={VARIABLES_KEY}
+        slugs={variableSlots.map(({ slot }) => slot)}
+      />
     </FormSection>
   );
 }
@@ -147,16 +150,16 @@ function SecretBinding({ slot }: { slot: ActionProviderSecretSlot }) {
   );
 }
 
-function EnvBinding({ slot }: { slot: ActionProviderEnvSlot }) {
-  const { data: envs } = useListHttpRequestEnvsQuery();
-  const binding = useBinding(ENV_KEY, slot);
+function VariableBinding({ slot }: { slot: ActionProviderVariableSlot }) {
+  const { data: variables } = useListHttpRequestVariablesQuery();
+  const binding = useBinding(VARIABLES_KEY, slot);
 
   return (
-    <BindingSelect binding={binding} kind={t`Variable`} values={envs}>
-      {envs !== undefined && (
-        <EnvValueInUse
+    <BindingSelect binding={binding} kind={t`Variable`} values={variables}>
+      {variables !== undefined && (
+        <VariableValueInUse
           slot={slot}
-          env={envs.find(({ name }) => name === binding.name)}
+          variable={variables.find(({ name }) => name === binding.name)}
         />
       )}
     </BindingSelect>
@@ -230,21 +233,21 @@ function BindingSelect({
   );
 }
 
-type EnvValueInUseProps = {
-  slot: ActionProviderEnvSlot;
+type VariableValueInUseProps = {
+  slot: ActionProviderVariableSlot;
   /** The variable the slot reads; undefined for a name this instance doesn't know. */
-  env: HttpRequestEnv | undefined;
+  variable: HttpRequestVariable | undefined;
 };
 
 /**
  * Whether this instance sets the variable a slot reads, and the value it sends: the variable's, else the slot's
  * default, which applies whatever the binding. A value is shown without its scheme, as an API root reads most clearly.
  */
-function EnvValueInUse({ slot, env }: EnvValueInUseProps) {
-  const value = env?.set ? env.value : slot.default;
+function VariableValueInUse({ slot, variable }: VariableValueInUseProps) {
+  const value = variable?.set ? variable.value : slot.default;
   return (
     <HttpRequestValueStatusBadge
-      isSet={env?.set ?? false}
+      isSet={variable?.set ?? false}
       defaultLabel={slot.default !== undefined ? t`Default in use` : undefined}
       value={value !== undefined ? getUrlWithoutScheme(value) : undefined}
     />

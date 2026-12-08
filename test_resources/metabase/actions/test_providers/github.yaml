@@ -8,7 +8,7 @@ secrets:
     name: GitHub token
     description: Fine-grained token with Issues read/write
     allowed_hosts: [https://api.github.com]
-env:
+variables:
   - slot: github_api_url
     name: GitHub API URL
     description: The API root; GitHub Enterprise uses https://<host>/api/v3
@@ -25,7 +25,7 @@ templates:
       - { slug: body,  type: string, max_length: 65536 }
     request:
       method: POST
-      url: "{{env.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues"
+      url: "{{variables.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues"
       headers:
         Accept: application/vnd.github+json
         Authorization: "Bearer {{secrets.github_token}}"
@@ -49,7 +49,7 @@ templates:
       - { slug: reason,       type: enum, values: [completed, not_planned], default: completed }
     request:
       method: PATCH
-      url: "{{env.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues/{{params.issue_number}}"
+      url: "{{variables.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues/{{params.issue_number}}"
       headers:
         Accept: application/vnd.github+json
         Authorization: "Bearer {{secrets.github_token}}"
@@ -70,7 +70,7 @@ templates:
       - { slug: issue_number, type: integer, required: true, min: 1 }
     request:
       method: GET
-      url: "{{env.github_api_url}}/repos/metabase/metabase/issues/{{params.issue_number}}"
+      url: "{{variables.github_api_url}}/repos/metabase/metabase/issues/{{params.issue_number}}"
       headers: { Authorization: "Bearer {{secrets.github_token}}" }
     response:
       result: { title: string }

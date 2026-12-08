@@ -222,7 +222,7 @@ export function getParameterItems(
 }
 
 /**
- * The secrets or env values the action declares when it's saved: `declared`, then each of `usedNames`, the names its
+ * The secrets or variables the action declares when it's saved: `declared`, then each of `usedNames`, the names its
  * placeholders use, that it lacks.
  */
 export function getDeclaredNames(
@@ -275,7 +275,7 @@ export function buildDefinition(
     response,
     parameters: _parameters,
     secrets,
-    env,
+    variables,
     ...rest
   } = values.http_action;
   const body = buildBody(request.body);
@@ -293,7 +293,7 @@ export function buildDefinition(
     ...nonEmpty({
       parameters: builtParameters,
       secrets: getDeclaredNames(secrets, usedNames.secrets),
-      env: getDeclaredNames(env, usedNames.env),
+      variables: getDeclaredNames(variables, usedNames.variables),
     }),
     request: buildRequest(request, body.body),
     ...(builtResponse !== undefined ? { response: builtResponse } : {}),

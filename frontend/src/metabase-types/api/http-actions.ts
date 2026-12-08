@@ -123,7 +123,7 @@ export type HttpActionResponse = {
 export type HttpActionDefinition = {
   parameters?: HttpActionParameter[];
   secrets?: string[];
-  env?: string[];
+  variables?: string[];
   request: HttpActionRequestTemplate;
   response?: HttpActionResponse;
 };
@@ -157,7 +157,7 @@ export type HttpActionProviderDefinition = HttpActionRunSettings & {
   template: string;
   config?: Record<string, HttpActionProviderConfigValue>;
   secrets?: Record<string, string>;
-  env?: Record<string, string>;
+  variables?: Record<string, string>;
   parameters?: Record<string, HttpActionProviderParameter>;
   /** How the action narrows its template's cache: `false` keeps no result, and a TTL lowers the template's. */
   cache?: false | HttpActionCache;
@@ -283,8 +283,8 @@ export type ResolveHttpActionRequest = {
 export type ResolvedHttpAction = {
   /** The definition the action runs as, its template's for a template action, which an `http_action` may have. */
   http_action: HttpActionDefinition;
-  /** The defaults of the provider's env slots that the definition relies on, by env name. */
-  env_defaults: Record<string, string>;
+  /** The defaults of the provider's variable slots that the definition relies on, by variable name. */
+  variable_defaults: Record<string, string>;
   /** Why the request can't cache its result, as a save that sets a cache would say; absent when it can. */
   cache_refusal?: string;
 };
@@ -335,7 +335,7 @@ export type ActionTestResult = {
 };
 
 /**
- * A secret or env value: a stored one, whose users are its dependents in the dependency graph, or a name that actions
+ * A secret or variable: a stored one, whose users are its dependents in the dependency graph, or a name that actions
  * use and that isn't set.
  */
 type HttpRequestItem<TStoredFields> =
@@ -367,9 +367,9 @@ export type UpdateHttpRequestSecretRequest = {
   id: HttpRequestSecretId;
 } & Partial<CreateHttpRequestSecretRequest>;
 
-export type HttpRequestEnvId = number;
+export type HttpRequestVariableId = number;
 
-export type HttpRequestEnv = HttpRequestItem<{ value: string }> & {
+export type HttpRequestVariable = HttpRequestItem<{ value: string }> & {
   /**
    * What the actions that use the name fall back to while it isn't set, such as their templates' API roots, each once.
    * Only a name that every one of them has a default for has them, since an action without one fails instead.
@@ -377,16 +377,19 @@ export type HttpRequestEnv = HttpRequestItem<{ value: string }> & {
   defaults?: string[];
 };
 
-export type StoredHttpRequestEnv = Extract<HttpRequestEnv, { set: true }>;
+export type StoredHttpRequestVariable = Extract<
+  HttpRequestVariable,
+  { set: true }
+>;
 
-export type CreateHttpRequestEnvRequest = {
+export type CreateHttpRequestVariableRequest = {
   name: string;
   value: string;
 };
 
-export type UpdateHttpRequestEnvRequest = {
-  id: HttpRequestEnvId;
-} & Partial<CreateHttpRequestEnvRequest>;
+export type UpdateHttpRequestVariableRequest = {
+  id: HttpRequestVariableId;
+} & Partial<CreateHttpRequestVariableRequest>;
 
 export type ActionProviderSecretSlot = {
   slot: string;
@@ -395,7 +398,7 @@ export type ActionProviderSecretSlot = {
   allowed_hosts: string[];
 };
 
-export type ActionProviderEnvSlot = {
+export type ActionProviderVariableSlot = {
   slot: string;
   name: string;
   description: string;
@@ -418,6 +421,6 @@ export type ActionProvider = {
   name: string;
   icon: string;
   secrets?: ActionProviderSecretSlot[];
-  env?: ActionProviderEnvSlot[];
+  variables?: ActionProviderVariableSlot[];
   templates: ActionProviderTemplate[];
 };

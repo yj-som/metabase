@@ -178,7 +178,7 @@ describe("scenarios > data apps > HTTP actions", () => {
       value: H.HTTP_ACTIONS_SLACK_BOT_TOKEN,
       allowed_hosts: [H.HTTP_ACTIONS_TEST_BACKEND_URL],
     });
-    H.createHttpRequestEnv({
+    H.createHttpRequestVariable({
       name: "slack_echo_url",
       value: `${H.HTTP_ACTIONS_TEST_BACKEND_URL}/echo`,
     });

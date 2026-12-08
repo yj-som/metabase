@@ -20,8 +20,8 @@ import { Outlet, Route } from "metabase/router";
 import * as Urls from "metabase/urls";
 import { defer } from "metabase/utils/promise";
 import {
-  createMockHttpRequestEnv,
   createMockHttpRequestSecret,
+  createMockHttpRequestVariable,
   createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
@@ -179,7 +179,7 @@ function setupDataStudioRoute({
   });
   // the pages of the Secrets and Variables tabs, and of a secret and a variable
   setupHttpRequestItemsEndpoints("secret", [createMockHttpRequestSecret()]);
-  setupHttpRequestItemsEndpoints("env", [createMockHttpRequestEnv()]);
+  setupHttpRequestItemsEndpoints("variable", [createMockHttpRequestVariable()]);
   setupStatefulSettingsEndpoints(settings.values);
   setupSettingsEndpoints([]);
   if (hasDataAppsPlugin) {

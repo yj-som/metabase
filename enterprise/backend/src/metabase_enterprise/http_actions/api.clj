@@ -30,8 +30,8 @@
 (set! *warn-on-reflection* true)
 
 (api.macros/defendpoint :get "/template" :- [:sequential ::http-actions.schema/provider]
-  "The providers of the templates that HTTP actions of type `http_action_provider` use, each with its secret and env
-  slots and its templates. Superusers only, with the data apps feature that HTTP actions need."
+  "The providers of the templates that HTTP actions of type `http_action_provider` use, each with its secret and
+  variable slots and its templates. Superusers only, with the data apps feature that HTTP actions need."
   []
   (api/check-superuser)
   (providers/all))
@@ -113,9 +113,9 @@
      :body   (execute/test-http-action! action (update-keys parameters name) {:http-grant :admin-test})}))
 
 (api.macros/defendpoint :post "/resolve" :- ::http-actions.schema/http-action.resolved
-  "Resolve `action`, a saved HTTP action's map or a draft, to the `http_action` definition it runs as, with the env slot
-  defaults it relies on as `env_defaults`, for the editor's resolved view and detaching, and, when its request can't
-  cache, why as `cache_refusal`. It is checked as a save would check it, but for its name. Superusers only."
+  "Resolve `action`, a saved HTTP action's map or a draft, to the `http_action` definition it runs as, with the variable
+  slot defaults it relies on as `variable_defaults`, for the editor's resolved view and detaching, and, when its request
+  can't cache, why as `cache_refusal`. It is checked as a save would check it, but for its name. Superusers only."
   [_route-params
    _query-params
    {:keys [action]} :- [:map {:closed true}

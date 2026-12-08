@@ -27,7 +27,7 @@ import {
   createMockDatabase,
   createMockDocumentDependencyNode,
   createMockDocumentDependencyNodeData,
-  createMockHttpRequestEnvDependencyNode,
+  createMockHttpRequestVariableDependencyNode,
   createMockHttpRequestSecretDependencyNode,
   createMockMeasureDependencyNode,
   createMockParameter,
@@ -158,7 +158,7 @@ describe("getNodeIcon", () => {
       expectedIcon: "lock",
     },
     {
-      node: createMockHttpRequestEnvDependencyNode(),
+      node: createMockHttpRequestVariableDependencyNode(),
       expectedIcon: "variable",
     },
   ])("should get the $node.type node icon", ({ node, expectedIcon }) => {
@@ -265,7 +265,7 @@ describe("getNodeLink", () => {
       },
     },
     {
-      node: createMockHttpRequestEnvDependencyNode({ id: 3 }),
+      node: createMockHttpRequestVariableDependencyNode({ id: 3 }),
       expectedLink: {
         label: "View this variable",
         url: "/data-studio/actions/variables/3",
@@ -438,7 +438,7 @@ describe("getNodeTypeInfo", () => {
       expectedTypeInfo: { label: "Secret", color: "text-secondary" },
     },
     {
-      node: createMockHttpRequestEnvDependencyNode(),
+      node: createMockHttpRequestVariableDependencyNode(),
       expectedTypeInfo: { label: "Variable", color: "text-secondary" },
     },
   ])(

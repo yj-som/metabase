@@ -12,10 +12,10 @@ describe("getUrlTemplateHost", () => {
     ["https://crm.acme.com:8443/discounts", "crm.acme.com:8443"],
     ["https://crm.acme.com?id={{params.id}}", "crm.acme.com"],
     ["http://crm.acme.com#top", "crm.acme.com"],
-    ["{{env.crm_url}}/deals/{{params.id}}", "{{env.crm_url}}"],
-    ["https://{{env.crm_host}}/deals", "{{env.crm_host}}"],
-    ["{{env.crm_url}}[[/{{params.id}}]]", "{{env.crm_url}}"],
-    ["{{env.crm_url}}", "{{env.crm_url}}"],
+    ["{{variables.crm_url}}/deals/{{params.id}}", "{{variables.crm_url}}"],
+    ["https://{{variables.crm_host}}/deals", "{{variables.crm_host}}"],
+    ["{{variables.crm_url}}[[/{{params.id}}]]", "{{variables.crm_url}}"],
+    ["{{variables.crm_url}}", "{{variables.crm_url}}"],
   ])("finds the host of %s", (url, host) => {
     expect(getUrlTemplateHost(url)).toBe(host);
   });
@@ -25,24 +25,24 @@ describe("getUrlWithoutScheme", () => {
   it.each([
     ["https://slack.com/api", "slack.com/api"],
     ["http://localhost:4600/slack", "localhost:4600/slack"],
-    ["{{env.crm_url}}/deals", "{{env.crm_url}}/deals"],
+    ["{{variables.crm_url}}/deals", "{{variables.crm_url}}/deals"],
   ])("drops the scheme of %s", (url, withoutScheme) => {
     expect(getUrlWithoutScheme(url)).toBe(withoutScheme);
   });
 });
 
 describe("scanPlaceholders", () => {
-  it("finds each parameter, secret and env name once, in order", () => {
+  it("finds each parameter, secret and variable name once, in order", () => {
     expect(
       scanPlaceholders([
-        "{{env.crm_url}}/deals/{{params.deal_id}}[[?note={{ params.note }}]]",
+        "{{variables.crm_url}}/deals/{{params.deal_id}}[[?note={{ params.note }}]]",
         "Bearer {{secrets.crm_token}}",
         "{{params.deal_id}} by {{user.email}} as {{ request.id }}",
       ]),
     ).toEqual({
       params: ["deal_id", "note"],
       secrets: ["crm_token"],
-      env: ["crm_url"],
+      variables: ["crm_url"],
     });
   });
 
@@ -50,7 +50,7 @@ describe("scanPlaceholders", () => {
     expect(scanPlaceholders(["{{params.deal_id"])).toEqual({
       params: [],
       secrets: [],
-      env: [],
+      variables: [],
     });
   });
 
@@ -94,7 +94,7 @@ describe("getPlaceholderSuggestions", () => {
   const options = getPlaceholderOptions({
     params: ["deal_id"],
     secrets: ["crm_token"],
-    env: ["crm_url"],
+    variables: ["crm_url"],
   });
 
   it("offers every placeholder after {{", () => {
@@ -102,7 +102,7 @@ describe("getPlaceholderSuggestions", () => {
       from: 7,
       options: [
         "params.deal_id",
-        "env.crm_url",
+        "variables.crm_url",
         "secrets.crm_token",
         "user.id",
         "user.email",
@@ -116,7 +116,7 @@ describe("getPlaceholderSuggestions", () => {
 
   it.each([
     ["{{params.", ["params.deal_id"]],
-    ["{{ env.", ["env.crm_url"]],
+    ["{{ variables.", ["variables.crm_url"]],
     ["{{secrets.c", ["secrets.crm_token"]],
     ["{{user.f", ["user.first_name"]],
     ["{{req", ["request.id"]],

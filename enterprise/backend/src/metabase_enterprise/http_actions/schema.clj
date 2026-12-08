@@ -93,12 +93,12 @@
           [::mc/default [:map [:type (into [:enum] (concat (keys parameter-types) ["list"]))]]]])))
 
 (mr/def ::http-action
-  "The definition of an action of type `http_action`: its typed parameters, the names of the secrets and env values it
+  "The definition of an action of type `http_action`: its typed parameters, the names of the secrets and variables it
   uses, the request it sends and how it reads the response."
   [:map {:closed true}
    [:parameters {:optional true} [:sequential ::http-action.parameter]]
    [:secrets    {:optional true} [:sequential ::http-request.schema/name]]
-   [:env        {:optional true} [:sequential ::http-request.schema/name]]
+   [:variables  {:optional true} [:sequential ::http-request.schema/name]]
    [:request    ::http-request.schema/request-template]
    [:response   {:optional true} ::http-request.schema/response]])
 
@@ -123,14 +123,14 @@
 
 (mr/def ::http-action-provider
   "The definition of an action of type `http_action_provider`: the template it uses, as `provider/template`, the values
-  of the template's config, the secret and env value each of the template's slots reads when it isn't the one the slot
+  of the template's config, the secret and variable each of the template's slots reads when it isn't the one the slot
   names, how it narrows the template's parameters, its timeout and identity overrides, and how it narrows the
   template's cache: `false` to keep no result, or a TTL that lowers the template's."
   [:map {:closed true}
    [:template      [:re {:error/message "must be provider/template"} #"^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+(?![\s\S])"]]
    [:config        {:optional true} [:map-of ::http-action.key [:or :string number? :boolean]]]
    [:secrets       {:optional true} [:map-of ::http-action.key ::http-request.schema/name]]
-   [:env           {:optional true} [:map-of ::http-action.key ::http-request.schema/name]]
+   [:variables     {:optional true} [:map-of ::http-action.key ::http-request.schema/name]]
    [:parameters    {:optional true} [:map-of ::http-action.key ::http-action-provider.parameter]]
    [:timeout_ms    {:optional true} [:int {:min 1 :max 30000}]]
    [:sign_identity {:optional true} :boolean]
@@ -151,8 +151,8 @@
    [:description   ms/NonBlankString]
    [:allowed_hosts ::http-request.schema/allowed-hosts]])
 
-(mr/def ::provider.env-slot
-  "An env slot of a provider: the name of the env value it reads unless an action binds it to another, its label and
+(mr/def ::provider.variable-slot
+  "A variable slot of a provider: the name of the variable it reads unless an action binds it to another, its label and
   description, and the root URL it reads when the instance hasn't set that value."
   [:map {:closed true}
    [:slot        ::http-request.schema/name]
@@ -170,10 +170,10 @@
    [:map [:name ms/NonBlankString]]])
 
 (mr/def ::provider.template
-  "A template of a provider: what an action of type `http_action_provider` that names it sends. Its request and
-  response are those of an `http_action`, its `{{secrets.*}}` and `{{env.*}}` placeholders name its provider's slots,
-  and its `{{config.*}}` placeholders its config entries. The timeout and identity of its request are its own keys,
-  which an action may override."
+  "A template of a provider: what an action of type `http_action_provider` that names it sends. Its request and response
+  are those of an `http_action`, its `{{secrets.*}}` and `{{variables.*}}` placeholders name its provider's slots, and
+  its `{{config.*}}` placeholders its config entries. The timeout and identity of its request are its own keys, which an
+  action may override."
   [:map {:closed true}
    [:id            ::provider.id]
    [:name          ms/NonBlankString]
@@ -187,13 +187,13 @@
 
 (mr/def ::provider
   "A provider of the templates that actions of type `http_action_provider` use, which Metabase ships: a service, the
-  secret and env slots its templates read, and the templates."
+  secret and variable slots its templates read, and the templates."
   [:map {:closed true}
    [:id        ::provider.id]
    [:name      ms/NonBlankString]
    [:icon      ms/NonBlankString]
    [:secrets   {:optional true} [:sequential ::provider.secret-slot]]
-   [:env       {:optional true} [:sequential ::provider.env-slot]]
+   [:variables {:optional true} [:sequential ::provider.variable-slot]]
    [:templates [:sequential {:min 1} ::provider.template]]])
 
 (mr/def ::http-action.draft
@@ -205,10 +205,10 @@
 
 (mr/def ::http-action.resolved
   "What an HTTP action of type `http_action_provider` resolves to: the `http_action` definition, and the default of each
-  env value it relies on that its provider gives, by the env name, and why its request can't cache, when it can't."
+  variable it relies on that its provider gives, by the variable name, and why its request can't cache, when it can't."
   [:map {:closed true}
    [:http_action  ::http-action]
-   [:env_defaults [:map-of :string :string]]
+   [:variable_defaults [:map-of :string :string]]
    [:cache_refusal {:optional true} :string]])
 
 (mr/def ::http-action.test-run

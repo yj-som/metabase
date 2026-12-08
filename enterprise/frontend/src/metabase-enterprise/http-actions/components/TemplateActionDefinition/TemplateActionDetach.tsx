@@ -3,8 +3,8 @@ import { t } from "ttag";
 
 import { Button, Checkbox, Code, Group, List, Stack, Text } from "metabase/ui";
 import {
-  useCreateHttpRequestEnvMutation,
-  useListHttpRequestEnvsQuery,
+  useCreateHttpRequestVariableMutation,
+  useListHttpRequestVariablesQuery,
   useUpdateHttpActionMutation,
 } from "metabase-enterprise/api";
 import type {
@@ -93,20 +93,20 @@ function TemplateActionDetachModal({
   resolved,
   onClose,
 }: TemplateActionDetachModalProps) {
-  const { data: envs } = useListHttpRequestEnvsQuery();
-  const [createEnv] = useCreateHttpRequestEnvMutation();
+  const { data: variables } = useListHttpRequestVariablesQuery();
+  const [createVariable] = useCreateHttpRequestVariableMutation();
   const [updateHttpAction] = useUpdateHttpActionMutation();
-  const [shouldCreateEnvs, setShouldCreateEnvs] = useState(true);
-  const setEnvNames = getSetNames(envs);
-  const unsetDefaults = Object.entries(resolved.env_defaults).filter(
-    ([name]) => !setEnvNames?.has(name),
+  const [shouldCreateVariables, setShouldCreateVariables] = useState(true);
+  const setVariableNames = getSetNames(variables);
+  const unsetDefaults = Object.entries(resolved.variable_defaults).filter(
+    ([name]) => !setVariableNames?.has(name),
   );
 
   const detach = async () => {
-    if (shouldCreateEnvs) {
+    if (shouldCreateVariables) {
       await Promise.all(
         unsetDefaults.map(([name, value]) =>
-          createEnv({ name, value }).unwrap(),
+          createVariable({ name, value }).unwrap(),
         ),
       );
     }
@@ -137,9 +137,9 @@ function TemplateActionDetachModal({
             </List>
             <Checkbox
               label={t`Create them with these values`}
-              checked={shouldCreateEnvs}
+              checked={shouldCreateVariables}
               onChange={(event) =>
-                setShouldCreateEnvs(event.currentTarget.checked)
+                setShouldCreateVariables(event.currentTarget.checked)
               }
             />
           </Stack>
@@ -147,7 +147,7 @@ function TemplateActionDetachModal({
       }
       message={t`It becomes an HTTP request with the resolved request, which you can edit in full. It no longer gets fixes to the template.`}
       confirmButtonText={t`Detach`}
-      confirmButtonProps={{ disabled: envs === undefined }}
+      confirmButtonProps={{ disabled: variables === undefined }}
       successMessage={t`${action.name} detached from its template`}
       onConfirm={detach}
       onClose={onClose}

@@ -32,9 +32,9 @@ export function getNameColumn<Stored>(
       return (
         <Stack gap={0} miw={0}>
           <Ellipsified lh="1rem">{name}</Ellipsified>
-          {kind === "env" && (
+          {kind === "variable" && (
             <Text size="sm" c="text-secondary">
-              {t`Use it as {{env.${name}}}`}
+              {t`Use it as {{variables.${name}}}`}
             </Text>
           )}
           {caseClashName !== undefined && (

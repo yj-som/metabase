@@ -11,7 +11,7 @@
    [metabase.util.malli.schema :as ms]))
 
 (mr/def ::name
-  "The name a template refers to a secret or an env value by, as `{{secrets.<name>}}` or `{{env.<name>}}`."
+  "The name a template refers to a secret or a variable by, as `{{secrets.<name>}}` or `{{variables.<name>}}`."
   [:and
    [:string {:max 254}]
    ;; `(?![\s\S])` rather than `$`, which also matches before a trailing newline, or `\z`, which JSON Schema lacks
@@ -33,8 +33,8 @@
   [:re {:error/message "must be scheme://host[:port][/path], with scheme http or https, no trailing slash and no query"}
    #"(?i)\Ahttps?://[^/\s:?#@]+(?::\d{1,5})?(?:/[^/\s?#]+)*\z"])
 
-(mr/def ::env.update
-  "An HttpRequestEnv by its `id` with the columns to change, each optional."
+(mr/def ::variable.update
+  "An HttpRequestVariable by its `id` with the columns to change, each optional."
   [:map {:closed true}
    [:id         ms/PositiveInt]
    [:name       {:optional true} ::name]
@@ -44,8 +44,9 @@
    [:updated_at {:optional true} ms/TemporalInstant]])
 
 (mr/def ::secret.update
-  ;; the description in the properties, which the merge keeps, rather than a docstring, which would leave the env's
-  (mut/merge ::env.update
+  ;; the description in the properties, which the merge keeps, rather than a docstring, which would leave the
+  ;; variable's description in place
+  (mut/merge ::variable.update
              [:map {:closed      true
                     :description "An HttpRequestSecret by its `id` with the columns to change, each optional."}
               [:value         {:optional true} ms/NonBlankString]
@@ -61,18 +62,18 @@
   "What creating an HttpRequestSecret takes: its name, value and allowed hosts, and maybe its creator."
   (create-schema ::secret.update [:name :value :allowed_hosts]))
 
-(mr/def ::env.create
-  "What creating an HttpRequestEnv takes: its name and value, and maybe its creator."
-  (create-schema ::env.update [:name :value]))
+(mr/def ::variable.create
+  "What creating an HttpRequestVariable takes: its name and value, and maybe its creator."
+  (create-schema ::variable.update [:name :value]))
 
 (mr/def ::secret
   "An HttpRequestSecret as selected from the app DB: every column but the value, which only
   [[metabase-enterprise.http-request.core/secret-values]] reads."
   (mut/dissoc ::secret.update :value))
 
-(mr/def ::env
-  "An HttpRequestEnv as selected from the app DB: every column of `:http_request_env`."
-  ::env.update)
+(mr/def ::variable
+  "An HttpRequestVariable as selected from the app DB: every column of `:http_request_variable`."
+  ::variable.update)
 
 (mr/def ::template-key
   "A key of a map of an HTTP request template, as JSON decodes it."

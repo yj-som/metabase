@@ -35,9 +35,9 @@
             :type        "http_action"
             :http_action {:parameters [{:slug "deal_id" :type "integer" :required true}]
                           :secrets    ["crm_api_token"]
-                          :env        ["crm_base_url"]
+                          :variables  ["crm_base_url"]
                           :request    {:method  "GET"
-                                       :url     "{{env.crm_base_url}}/api/v2/deals/{{params.deal_id}}"
+                                       :url     "{{variables.crm_base_url}}/api/v2/deals/{{params.deal_id}}"
                                        :headers {:Authorization "Bearer {{secrets.crm_api_token}}"}}
                           :response   {:result {:name  "string"
                                                 :owner {:path "owner" :type "json"}}}}}

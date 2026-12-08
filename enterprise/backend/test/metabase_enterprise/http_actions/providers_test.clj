@@ -41,17 +41,17 @@
         :secrets
         (update (github) :secrets conj (first (:secrets (github))))
 
-        :env
-        (update (github) :env conj (first (:env (github))))
+        :variables
+        (update (github) :variables conj (first (:variables (github))))
 
         (keyword "templates[0].secrets")
         (broken assoc-in [:request :headers :Authorization] "Bearer {{secrets.other_token}}")
 
-        (keyword "templates[0].env")
-        (broken assoc-in [:request :url] "{{env.other_url}}/repos")
+        (keyword "templates[0].variables")
+        (broken assoc-in [:request :url] "{{variables.other_url}}/repos")
 
         (keyword "templates[0].config")
-        (broken assoc-in [:request :url] "{{env.github_api_url}}/repos/{{config.org}}")
+        (broken assoc-in [:request :url] "{{variables.github_api_url}}/repos/{{config.org}}")
 
         (keyword "templates[0].config")
         (broken update :config conj {:slug "owner" :name "Owner" :type "string"})
@@ -68,11 +68,11 @@
         (keyword "templates[0].config[0].name")
         (broken update-in [:config 0] dissoc :name)
 
-        (keyword "env[0].default")
-        (assoc-in (github) [:env 0 :default] "https://api.github.com?v=3")
+        (keyword "variables[0].default")
+        (assoc-in (github) [:variables 0 :default] "https://api.github.com?v=3")
 
-        (keyword "env[0].default")
-        (assoc-in (github) [:env 0 :default] "https://api.github.com/")
+        (keyword "variables[0].default")
+        (assoc-in (github) [:variables 0 :default] "https://api.github.com/")
 
         (keyword "secrets[0].allowed_hosts[0]")
         (assoc-in (github) [:secrets 0 :allowed_hosts] ["api.github.com"])
@@ -81,7 +81,8 @@
         (assoc (github) :id "GitHub")))
     (testing "a slot named twice is named as Data Studio names it"
       (is (= "Each variable slot needs its own name: github_api_url."
-             (:env (http-actions.definition/provider-errors (update (github) :env conj (first (:env (github)))))))))
+             (:variables (http-actions.definition/provider-errors
+                          (update (github) :variables conj (first (:variables (github)))))))))
     (testing "a config entry can't be a list"
       (is (contains? (http-actions.definition/provider-errors
                       (assoc-in (github) [:templates 0 :config 0]
@@ -96,19 +97,19 @@
                                                               {:path "errors"}])))))))
 
 (deftest slots-prefixed-test
-  (doseq [{provider-id :id :keys [secrets env]} (providers/all)
-          {:keys [slot]}                        (concat secrets env)]
+  (doseq [{provider-id :id :keys [secrets variables]} (providers/all)
+          {:keys [slot]}                              (concat secrets variables)]
     (testing slot
       (is (str/starts-with? slot (str provider-id "_"))))))
 
-(deftest env-slot-defaults-test
+(deftest variable-slot-defaults-test
   (testing "the Slack API root defaults to the public API"
     (is (= "https://slack.com/api"
-           (some #(when (= "slack_api_url" (:slot %)) (:default %)) (:env (providers/provider "slack"))))))
-  (testing "each secret of a provider may be sent to the default root of its env slots, so a provider works once its
-            secrets are set"
-    (doseq [{provider-id :id :keys [secrets env]} (providers/all)
-            {:keys [slot default]}                env
+           (some #(when (= "slack_api_url" (:slot %)) (:default %)) (:variables (providers/provider "slack"))))))
+  (testing "each secret of a provider may be sent to the default root of its variable slots, so a provider works once
+            its secrets are set"
+    (doseq [{provider-id :id :keys [secrets variables]} (providers/all)
+            {:keys [slot default]}                      variables
             :when                                 default
             {:keys [allowed_hosts] :as secret}    secrets]
       (testing [provider-id slot (:slot secret)]
@@ -134,7 +135,7 @@
       (do-with-template-action!
        "slack/post_message" {:channel "C1"}
        (fn [_request] @answer)
-       {:env-name "slack_api_url" :secret-name "slack_bot_token" :secret-value "xoxb-test"}
+       {:variable-name "slack_api_url" :secret-name "slack_bot_token" :secret-value "xoxb-test"}
        (fn [call! _requests]
          (reset! answer (actions-rest.tu/json-response 200 {:ok false :error "not_in_channel"}))
          (is (= {:message "not_in_channel" :error-code "upstream-rejected" :upstream-status 200}
@@ -179,9 +180,9 @@
         (testing "resolves to a POST of a GraphQL query to the API root, with the API key as it is, and a page of
                   results, failing on any GraphQL errors"
           (is (=? {:secrets    ["linear_api_key"]
-                   :env        ["linear_api_url"]
+                   :variables  ["linear_api_url"]
                    :request    {:method  "POST"
-                                :url     "{{env.linear_api_url}}/graphql"
+                                :url     "{{variables.linear_api_url}}/graphql"
                                 :headers {:Authorization "{{secrets.linear_api_key}}"}
                                 :body    {:type "graphql" :query string?}}
                    :response   {:failure_when  [{:path "errors"}]
@@ -198,7 +199,7 @@
 
 (def ^:private linear-server
   "The options of [[do-with-template-action!]] for the Linear provider, with an API key."
-  {:env-name "linear_api_url" :secret-name "linear_api_key" :secret-value "lin_api_test"})
+  {:variable-name "linear_api_url" :secret-name "linear_api_key" :secret-value "lin_api_test"})
 
 (deftest linear-request-test
   (testing "a Linear template sends its query as written, and only the paging variables it has"
@@ -224,7 +225,8 @@
 (deftest template-lookup-test
   (provider-tu/with-fixture-providers
     (testing "a template by `provider/template`"
-      (is (=? {:id "create_issue" :request {:url "{{env.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues"}}
+      (is (=? {:id      "create_issue"
+               :request {:url "{{variables.github_api_url}}/repos/{{config.owner}}/{{config.repo}}/issues"}}
               (providers/template "github/create_issue"))))
     (testing "an unknown template or provider, or a reference that isn't `provider/template`"
       (are [template-ref] (nil? (providers/template template-ref))
@@ -245,6 +247,6 @@
                    :name      "GitHub"
                    :icon      "github"
                    :secrets   [{:slot "github_token" :allowed_hosts ["https://api.github.com"]}]
-                   :env       [{:slot "github_api_url" :default "https://api.github.com"}]
+                   :variables [{:slot "github_api_url" :default "https://api.github.com"}]
                    :templates #(some (comp #{"create_issue"} :id) %)}
                   (first response))))))))

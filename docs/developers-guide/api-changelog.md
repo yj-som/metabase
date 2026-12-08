@@ -32,9 +32,9 @@ summary: Breaking changes to the Metabase API, listed by release.
     broken. It must only narrow the template's parameters (limits only tighten, enum `values` only shrink, `required`
     and `hidden` can't be turned off, `hidden` needs a `default`, the `default` of a parameter the template hides
     can't be set, and a `default` must fit its own limits and values),
-    give a value to each required `config` entry, hold only literals and `{{env.*}}` in `config` values and bind only
-    the provider's slots; its `parameters` in responses are computed from the definition its template resolves to.
-    An `http_action` parameter's `default` must fit its own limits and values too.
+    give a value to each required `config` entry, hold only literals and `{{variables.*}}` in `config` values and bind
+    only the provider's slots; its `parameters` in responses are computed from the definition its template resolves
+    to. An `http_action` parameter's `default` must fit its own limits and values too.
   - `PUT /api/action/:id` replaces the `http_action` or `http_action_provider` map whole.
   - `GET /api/action` leaves HTTP actions out, unless `type` names an HTTP type, or `include-http=true` asks for
     them with the other actions. Without the Data Apps premium feature, the HTTP actions it lists have no definition.
@@ -43,11 +43,11 @@ summary: Breaking changes to the Metabase API, listed by release.
     `GET /api/action/:id` answers `403`. `GET /api/action/:id` returns an archived HTTP action, where it answers
     `404` for an archived action of any other type.
   - `GET /api/action` and `GET /api/action/:id` return each HTTP action with `status: {status, reasons}`. `status` is
-    `ok`, `needs-setup` when a secret or env value it uses isn't set (an env slot with a `default` counts as set) or it
-    signs the user's identity and JWT SSO isn't set up, or `broken` when its template is unknown or doesn't resolve,
-    its row holds no definition, or its definition was stored unchecked, by an import without the data apps feature,
-    and doesn't pass the checks. `reasons` say what is missing or wrong. A call of a `broken` action answers `400`
-    with the `error-code` `not-configured`.
+    `ok`, `needs-setup` when a secret or variable it uses isn't set (a variable slot with a `default` counts as set)
+    or it signs the user's identity and JWT SSO isn't set up, or `broken` when its template is unknown or doesn't
+    resolve, its row holds no definition, or its definition was stored unchecked, by an import without the data apps
+    feature, and doesn't pass the checks. `reasons` say what is missing or wrong. A call of a `broken` action answers
+    `400` with the `error-code` `not-configured`.
   - `POST /api/action/:id/execute` runs an HTTP action only for a data app that lists it in its `allowed_actions`,
     called by a user who can open the app and one of whose groups can read the action's `data-actions` collection,
     or its root for an action at the root, or for a data app's dev preview that a superuser's API key authenticates
@@ -101,22 +101,22 @@ summary: Breaking changes to the Metabase API, listed by release.
     set, is answered as an error of the endpoint. A data app can't call it: it answers `403`.
   - The new `GET /api/ee/http-action/template` lists, for superusers only, the providers of the templates that an
     action of type `http_action_provider` names as `provider/template`, such as `slack/post_message`. Each provider
-    has `id`, `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `env`, its env
-    slots `{slot, name, description, default?}`, whose `default` is the API root used when the instance hasn't set the
-    value, and `templates`. Each template has `id`, `name`, `description`, `config` and `parameters`, typed parameters
-    as in an `http_action`, `request` and `response`, as in an `http_action` but with the request's `timeout_ms` and
-    `sign_identity` on the template itself, where they are optional. A data app can't call it: it answers `403`.
-    Without the data apps feature it answers `402`, for a non-superuser too.
+    has `id`, `name`, `icon`, `secrets`, its secret slots `{slot, name, description, allowed_hosts}`, `variables`, its
+    variable slots `{slot, name, description, default?}`, whose `default` is the API root used when the instance
+    hasn't set the value, and `templates`. Each template has `id`, `name`, `description`, `config` and `parameters`,
+    typed parameters as in an `http_action`, `request` and `response`, as in an `http_action` but with the request's
+    `timeout_ms` and `sign_identity` on the template itself, where they are optional. A data app can't call it: it
+    answers `403`. Without the data apps feature it answers `402`, for a non-superuser too.
   - The new `POST /api/ee/http-action/resolve` takes `action`, a draft or a saved action's map, as
     `{type, http_action}` or `{type, http_action_provider}`, and checks it as a save would, but for its name. It
-    answers, for superusers only, `{http_action, env_defaults}`. `http_action` is the definition the action runs as:
-    an `http_action`'s own, or the one a template action's template resolves to, which an action of type
-    `http_action` may save as it is. `env_defaults` maps each env name that the definition reads, after the action's
-    bindings, to its provider slot's default, which applies while the instance hasn't set it; it is empty for an
-    `http_action`. The answer also has `cache_refusal`, why the definition's request can't cache its result, when it
-    can't, whether or not the action sets a cache. An action that a save would refuse, including one with an unknown
-    template, is a `400` whose `errors` map the path of each wrong part to what is wrong. A data app can't call it: it
-    answers `403`. Without the data apps feature it answers `402`, for a non-superuser too.
+    answers, for superusers only, `{http_action, variable_defaults}`. `http_action` is the definition the action runs
+    as: an `http_action`'s own, or the one a template action's template resolves to, which an action of type
+    `http_action` may save as it is. `variable_defaults` maps each variable name that the definition reads, after the
+    action's bindings, to its provider slot's default, which applies while the instance hasn't set it; it is empty for
+    an `http_action`. The answer also has `cache_refusal`, why the definition's request can't cache its result, when
+    it can't, whether or not the action sets a cache. An action that a save would refuse, including one with an
+    unknown template, is a `400` whose `errors` map the path of each wrong part to what is wrong. A data app can't
+    call it: it answers `403`. Without the data apps feature it answers `402`, for a non-superuser too.
   - The new `POST /api/ee/http-action/:id/cache/invalidate` clears, for superusers only, the result cache of the HTTP
     action with `id`, its id or entity id, on every node, and answers `{cache_invalidated_at}`: a result stored before
     that time isn't served again. An action that doesn't cache has nothing to clear and is answered the same way. Any
@@ -126,18 +126,18 @@ summary: Breaking changes to the Metabase API, listed by release.
     `PUT /api/action/:id` have `cache_invalidated_at`, `null` until the action's cache is first cleared.
   - A dashcard can't hold an HTTP action: `PUT /api/dashboard/:id` answers a dashcard with the `action_id` of one with
     `400`, and a serialization import refuses it. The dashcards of `GET /api/dashboard/:id` have no `action` for one.
-  - The new `/api/ee/http-request/secret` and `/api/ee/http-request/env` endpoints manage, for superusers only, the
-    secrets and env values that HTTP actions name: `GET` lists them, `GET /:id` reads one, `POST` creates one,
-    `PUT /:id` changes one and `DELETE /:id` deletes one. A secret's `value` is never returned. Its `allowed_hosts`, origins
-    such as `https://api.example.com`, are where it may be sent, and a `PUT` that changes them needs the `value`
-    again. Each item has `set: true`, and a list ends with `{name, set: false}` for each name that actions use and no
-    item has. The actions that use a stored item are its dependents in the dependency graph: the
-    `/api/ee/dependencies` endpoints take and return the entity types `http-action-secret` and `http-action-env`, for
-    superusers only, and an HTTP action depends on each stored secret and env value it names. For a node of one of
+  - The new `/api/ee/http-request/secret` and `/api/ee/http-request/variable` endpoints manage, for superusers only,
+    the secrets and variables that HTTP actions name: `GET` lists them, `GET /:id` reads one, `POST` creates one,
+    `PUT /:id` changes one and `DELETE /:id` deletes one. A secret's `value` is never returned. Its `allowed_hosts`,
+    origins such as `https://api.example.com`, are where it may be sent, and a `PUT` that changes them needs the
+    `value` again. Each item has `set: true`, and a list ends with `{name, set: false}` for each name that actions use
+    and no item has. The actions that use a stored item are its dependents in the dependency graph: the
+    `/api/ee/dependencies` endpoints take and return the entity types `http-action-secret` and `http-action-variable`,
+    for superusers only, and an HTTP action depends on each stored secret and variable it names. For a node of one of
     these types, `GET /api/ee/dependencies/graph` and `GET /api/ee/dependencies/graph/dependents` bring the
-    dependencies of the HTTP actions up to date first, so they count a write of a secret or env value at once.
-    A `used_by` item of an env value has `default` when the action's template gives one: the value the action falls
-    back to while the env value isn't set.
+    dependencies of the HTTP actions up to date first, so they count a write of a secret or variable at once. A
+    `used_by` item of a variable has `default` when the action's template gives one: the value the action falls back
+    to while the variable isn't set.
   - The data apps of `GET /api/ee/apps`, `GET /api/ee/apps/:slug` and `PUT /api/ee/apps/:slug` have
     `allowed_actions` for superusers: the entity ids of the HTTP actions the app may call, sorted. The new
     `PUT /api/ee/apps/:slug/allowed-actions` takes `{entity_ids}` and replaces the list, for superusers only, and

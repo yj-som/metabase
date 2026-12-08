@@ -61,10 +61,10 @@
                               {:slug "priority" :type "enum" :values ["low" "normal" "high"] :default "normal"}
                               {:slug "source" :type "string" :hidden true :default "metabase"}]
                  :secrets    ["crm_api_token"]
-                 :env        ["crm_base_url"]
+                 :variables  ["crm_base_url"]
                  :request    {:method  "POST"
-                              :url     "{{env.crm_base_url}}/api/v2/deals/{{params.deal_id}}/discounts"
-                              :headers {:Authorization     "Bearer {{secrets.crm_api_token}}"
+                              :url  "{{variables.crm_base_url}}/api/v2/deals/{{params.deal_id}}/discounts"
+                              :headers {:Authorization  "Bearer {{secrets.crm_api_token}}"
                                         :X-Idempotency-Key "{{request.id}}"}
                               :body    {:type    "json"
                                         :content {:discount     "{{params.discount_pct}}"
@@ -112,9 +112,9 @@
    :http_action (cond-> {:parameters [{:slug "team" :type "string" :required true}
                                       {:slug "first" :type "integer"}]
                          :secrets    ["crm_api_token"]
-                         :env        ["crm_base_url"]
+                         :variables  ["crm_base_url"]
                          :request    {:method  "POST"
-                                      :url     "{{env.crm_base_url}}/graphql"
+                                      :url     "{{variables.crm_base_url}}/graphql"
                                       :headers {:Authorization "Bearer {{secrets.crm_api_token}}"}
                                       :body    {:type      "graphql"
                                                 :query     graphql-query
@@ -223,13 +223,13 @@
 (defn do-with-http-setup!
   "Calls `f` with the base URL of a local server answering with `handler` and an atom of the requests it got, the
   server being reachable and the calls of HTTP actions that earlier tests made not counting toward the throttle. The
-  env value `:env-name` holds the server's URL followed by `:env-path`, and the secret `:secret-name` holds
+  variable `:variable-name` holds the server's URL followed by `:variable-path`, and the secret `:secret-name` holds
   `:secret-value`, bound to the server; the defaults are those [[request-discount]] uses."
-  [handler {:keys [env-name env-path secret-name secret-value]
-            :or   {env-name     "crm_base_url"
-                   env-path     ""
-                   secret-name  "crm_api_token"
-                   secret-value "token-123"}} f]
+  [handler {:keys [variable-name variable-path secret-name secret-value]
+            :or   {variable-name "crm_base_url"
+                   variable-path ""
+                   secret-name   "crm_api_token"
+                   secret-value  "token-123"}} f]
   (do-with-fresh-http-action-throttle!
    (fn []
      (mt/with-premium-features #{:data-apps}
@@ -237,10 +237,10 @@
          (http-request.tu/do-with-server
           handler
           (fn [base-url requests]
-            (mt/with-temp [:model/HttpRequestEnv    _ {:name env-name :value (str base-url env-path)}
-                           :model/HttpRequestSecret _ {:name          secret-name
-                                                       :value         secret-value
-                                                       :allowed_hosts [base-url]}]
+            (mt/with-temp [:model/HttpRequestVariable _ {:name variable-name :value (str base-url variable-path)}
+                           :model/HttpRequestSecret   _ {:name          secret-name
+                                                         :value         secret-value
+                                                         :allowed_hosts [base-url]}]
               (f base-url requests)))))))))
 
 (defn do-with-http-action!

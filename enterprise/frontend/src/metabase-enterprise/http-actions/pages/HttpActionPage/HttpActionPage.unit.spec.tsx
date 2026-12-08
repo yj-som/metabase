@@ -76,10 +76,10 @@ const REQUEST_DISCOUNT = createMockHttpRequestAction({
       { slug: "legacy", type: "string" },
     ],
     secrets: ["crm_api_token"],
-    env: ["crm_base_url"],
+    variables: ["crm_base_url"],
     request: {
       method: "POST",
-      url: "{{env.crm_base_url}}/deals/{{params.deal_id}}",
+      url: "{{variables.crm_base_url}}/deals/{{params.deal_id}}",
       headers: { Authorization: "Bearer {{secrets.crm_api_token}}" },
       body: { type: "json", content: { source: "metabase" } },
     },
@@ -186,7 +186,7 @@ type SetupOpts = Partial<SetupHttpActionPageOpts> & {
 
 const RESOLVED = {
   http_action: { request: { method: "POST", url: "https://x.test" } },
-  env_defaults: {},
+  variable_defaults: {},
 } as const;
 
 function setup({
@@ -642,7 +642,7 @@ describe("HttpActionPage", () => {
       fetchMock.modifyRoute("action-resolve", {
         response: () => ({
           http_action: TEAM_NAME.http_action,
-          env_defaults: {},
+          variable_defaults: {},
         }),
       });
       await replaceText(screen.getByLabelText("GraphQL query"), TEAM_QUERY);
@@ -976,7 +976,7 @@ describe("HttpActionPage", () => {
 
       await replaceText(
         await screen.findByLabelText("URL"),
-        "{{env.crm_base_url}}/deals/{{params.deal_id}}?note={{params.note}}",
+        "{{variables.crm_base_url}}/deals/{{params.deal_id}}?note={{params.note}}",
       );
       await userEvent.click(screen.getByRole("tab", { name: "Parameters" }));
 

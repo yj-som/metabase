@@ -1,5 +1,5 @@
 (ns metabase-enterprise.http-request.api
-  "`/api/ee/http-request/` endpoints: the secrets and env values that HTTP requests refer to by name. Superusers only,
+  "`/api/ee/http-request/` endpoints: the secrets and variables that HTTP requests refer to by name. Superusers only,
   and outside the data-app scope."
   (:require
    [clojure.string :as str]
@@ -17,19 +17,19 @@
 (set! *warn-on-reflection* true)
 
 (mr/def ::defaults
-  "What the items that use the name of an env value fall back to while it isn't set, each once, sorted. Only a name
+  "What the items that use the name of a variable fall back to while it isn't set, each once, sorted. Only a name
   that every one of them has a default for has them, as an item without one fails instead."
   [:sequential :string])
 
 (mr/def ::stored
-  "What a response adds to the columns of a stored secret or env value: that it is set, and its creator. The items that
+  "What a response adds to the columns of a stored secret or variable: that it is set, and its creator. The items that
   use it are its dependents in the dependency graph."
   [:map {:closed true}
    [:set     [:= true]]
    [:creator {:optional true} [:maybe :metabase.users.schema/user]]])
 
 (mr/def ::not-set
-  "A name that items use and no stored secret or env value has. The items that use it are left out, as those of a stored
+  "A name that items use and no stored secret or variable has. The items that use it are left out, as those of a stored
   one are."
   [:map {:closed true}
    [:name     :string]
@@ -40,12 +40,12 @@
   "A secret as the API returns it, without its value."
   [:merge ::http-request.schema/secret ::stored])
 
-(mr/def ::env
-  "An env value as the API returns it, with the defaults of the items that use its name."
-  [:merge ::http-request.schema/env ::stored [:map [:defaults {:optional true} ::defaults]]])
+(mr/def ::variable
+  "A variable as the API returns it, with the defaults of the items that use its name."
+  [:merge ::http-request.schema/variable ::stored [:map [:defaults {:optional true} ::defaults]]])
 
 (defn- presented
-  "`rows`, stored secrets or env values, as the API returns them: with their creator, and set."
+  "`rows`, stored secrets or variables, as the API returns them: with their creator, and set."
   [rows]
   (mapv #(assoc % :set true) (http-request.db/hydrate-creators rows)))
 
@@ -57,7 +57,7 @@
     (and (seq used-by) (every? :default used-by)) (assoc :defaults (vec (sort (distinct (map :default used-by)))))))
 
 (defn- listed
-  "`rows`, stored secrets or env values, as the API lists them, followed by a not-set row for each name of
+  "`rows`, stored secrets or variables, as the API lists them, followed by a not-set row for each name of
   `name->used-by` that none of them has, each with the defaults of the items that use its name when `defaults?`."
   [rows name->used-by defaults?]
   (let [stored   (into #{} (map :name) rows)
@@ -75,15 +75,15 @@
    :update! models/update-http-request-secrets!
    :delete! models/delete-http-request-secrets!})
 
-(def ^:private env-values
-  "The env values: their model, their key in [[http-request/all-usages]], that a read one has the defaults of the items
+(def ^:private variable-values
+  "The variables: their model, their key in [[http-request/all-usages]], that a read one has the defaults of the items
   that use its name, and their write functions."
-  {:model     :model/HttpRequestEnv
-   :usages    :env
+  {:model     :model/HttpRequestVariable
+   :usages    :variables
    :defaults? true
-   :create!   models/create-http-request-envs!
-   :update!   models/update-http-request-envs!
-   :delete!   models/delete-http-request-envs!})
+   :create!   models/create-http-request-variables!
+   :update!   models/update-http-request-variables!
+   :delete!   models/delete-http-request-variables!})
 
 (defn- list-rows
   "The stored rows of `kind` as the API lists them, followed by the names that items use and none of them has."
@@ -91,7 +91,7 @@
   (listed (http-request.db/stored-rows model) (usages (http-request/all-usages)) defaults?))
 
 (defn- present
-  "The stored row of `kind` with `id` as the API returns it, an env value with the defaults of the items that use its
+  "The stored row of `kind` with `id` as the API returns it, a variable with the defaults of the items that use its
   name; a 404 for no row."
   [{:keys [model usages defaults?]} id]
   (let [row (first (presented [(api/check-404 (http-request.db/stored-row model id))]))]
@@ -158,41 +158,41 @@
                     [:id ms/PositiveInt]]]
   (delete-row! secrets id))
 
-(api.macros/defendpoint :get "/env" :- [:sequential [:or ::env ::not-set]]
-  "The env values that HTTP requests can use, followed by the names that items use and no env value has."
+(api.macros/defendpoint :get "/variable" :- [:sequential [:or ::variable ::not-set]]
+  "The variables that HTTP requests can use, followed by the names that items use and no variable has."
   []
-  (list-rows env-values))
+  (list-rows variable-values))
 
-(api.macros/defendpoint :get "/env/:id" :- ::env
-  "The env value with `id`."
+(api.macros/defendpoint :get "/variable/:id" :- ::variable
+  "The variable with `id`."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (present env-values id))
+  (present variable-values id))
 
-(api.macros/defendpoint :post "/env" :- ::env
-  "Create an env value."
+(api.macros/defendpoint :post "/variable" :- ::variable
+  "Create a variable."
   [_route-params
    _query-params
    body :- [:map {:closed true}
             [:name  ::http-request.schema/name]
             [:value :string]]]
-  (create-row! env-values body))
+  (create-row! variable-values body))
 
-(api.macros/defendpoint :put "/env/:id" :- ::env
-  "Update an env value."
+(api.macros/defendpoint :put "/variable/:id" :- ::variable
+  "Update a variable."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]
    _query-params
    body :- [:map {:closed true}
             [:name  {:optional true} ::http-request.schema/name]
             [:value {:optional true} :string]]]
-  (update-row! env-values id body))
+  (update-row! variable-values id body))
 
-(api.macros/defendpoint :delete "/env/:id" :- ::api/generic-204-no-content
-  "Delete an env value. Items that use its name see it as not set."
+(api.macros/defendpoint :delete "/variable/:id" :- ::api/generic-204-no-content
+  "Delete a variable. Items that use its name see it as not set."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]]
-  (delete-row! env-values id))
+  (delete-row! variable-values id))
 
 (def routes
   "`/api/ee/http-request` routes."

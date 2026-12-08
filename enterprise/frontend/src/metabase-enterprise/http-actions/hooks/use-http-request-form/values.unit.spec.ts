@@ -24,10 +24,10 @@ const REQUEST_DISCOUNT: HttpActionDefinition = {
     },
   ],
   secrets: ["crm_api_token"],
-  env: ["crm_base_url"],
+  variables: ["crm_base_url"],
   request: {
     method: "POST",
-    url: "{{env.crm_base_url}}/api/v2/deals/{{params.deal_id}}/discounts",
+    url: "{{variables.crm_base_url}}/api/v2/deals/{{params.deal_id}}/discounts",
     headers: {
       Authorization: "Bearer {{secrets.crm_api_token}}",
       "X-Idempotency-Key": "{{request.id}}",
@@ -215,7 +215,7 @@ describe("buildKeepingStored with the stored definition", () => {
       },
     ],
     secrets: [],
-    env: [],
+    variables: [],
     request: {
       method: "POST",
       url: "https://crm.acme.com/deals/{{params.deal_id}} ",

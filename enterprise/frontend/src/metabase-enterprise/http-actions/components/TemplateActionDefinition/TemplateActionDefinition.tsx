@@ -1,7 +1,7 @@
 import { t } from "ttag";
 
 import { Card, Group, Icon, Stack, Text } from "metabase/ui";
-import { useListHttpRequestEnvsQuery } from "metabase-enterprise/api";
+import { useListHttpRequestVariablesQuery } from "metabase-enterprise/api";
 import type {
   ActionProvider,
   ActionProviderTemplate,
@@ -26,10 +26,10 @@ import { TemplateParameterOverrides } from "./TemplateParameterOverrides";
 import {
   CACHE_KEY,
   CONFIG_KEY,
-  ENV_KEY,
   PARAMETERS_KEY,
   SECRETS_KEY,
   TEMPLATE_KEY,
+  VARIABLES_KEY,
 } from "./utils";
 
 type TemplateActionDefinitionProps = {
@@ -61,14 +61,14 @@ export function TemplateActionDefinition({
   const config = template.config ?? [];
   const parameters = template.parameters ?? [];
   const hasBindings =
-    (provider.secrets ?? []).length + (provider.env ?? []).length > 0;
+    (provider.secrets ?? []).length + (provider.variables ?? []).length > 0;
   const isDetachable = action !== undefined && !readOnly;
   // a section with nothing in it isn't shown, so the resolved request lists its errors
   const placedErrorKeys = [
     "name",
     TEMPLATE_KEY,
     ...(config.length > 0 ? [CONFIG_KEY] : []),
-    ...(hasBindings ? [SECRETS_KEY, ENV_KEY] : []),
+    ...(hasBindings ? [SECRETS_KEY, VARIABLES_KEY] : []),
     ...(parameters.length > 0 ? [PARAMETERS_KEY] : []),
     ...(templateCache !== undefined ? [CACHE_KEY] : []),
   ];
@@ -128,13 +128,15 @@ type TemplateConfigSectionProps = {
 };
 
 function TemplateConfigSection({ entries }: TemplateConfigSectionProps) {
-  const { data: envs } = useListHttpRequestEnvsQuery();
-  const placeholderOptions = (envs ?? []).map(({ name }) => `env.${name}`);
+  const { data: variables } = useListHttpRequestVariablesQuery();
+  const placeholderOptions = (variables ?? []).map(
+    ({ name }) => `variables.${name}`,
+  );
 
   return (
     <TemplateListSection
       label={t`Settings`}
-      description={t`The action always uses these values; the app that runs it can't change them. Text can include a variable, written as {{env.name}}. Numbers and dates can't.`}
+      description={t`The action always uses these values; the app that runs it can't change them. Text can include a variable, written as {{variables.name}}. Numbers and dates can't.`}
       prefix={CONFIG_KEY}
       slugs={entries.map(({ slug }) => slug)}
     >

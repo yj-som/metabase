@@ -108,11 +108,11 @@
         (is (= "token-456" (stored-value "crm_api_token")))))))
 
 (deftest name-format-test
-  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
     (doseq [[path body kind] [["ee/http-request/secret" secret-body "A secret"]
-                              ["ee/http-request/env"
+                              ["ee/http-request/variable"
                                {:name "crm_api_token" :value "https://crm.example.com"}
-                               "An env value"]]]
+                               "A variable"]]]
       (testing path
         (doseq [bad ["1abc" "_abc" "crm-api-token" "crm.api" "abc\n" ""]]
           (testing (pr-str bad)
@@ -127,25 +127,25 @@
                                                   "/api/ee/http-request"))
         required  #(set (map name (get-in paths [% :post :requestBody :content "application/json" :schema :required])))
         responses #(pr-str (get-in paths [%1 %2 :responses]))]
-    (testing "secrets and env values have routes of their own, each documenting the body it takes"
+    (testing "secrets and variables have routes of their own, each documenting the body it takes"
       (is (= #{"name" "value" "allowed_hosts"} (required "/api/ee/http-request/secret")))
-      (is (= #{"name" "value"} (required "/api/ee/http-request/env"))))
+      (is (= #{"name" "value"} (required "/api/ee/http-request/variable"))))
     (testing "and answering with its own kind only"
       (doseq [[path method] [["/api/ee/http-request/secret" :get] ["/api/ee/http-request/secret/{id}" :get]]]
         (is (str/includes? (responses path method) "http-request.api.secret"))
-        (is (not (str/includes? (responses path method) "http-request.api.env")))))))
+        (is (not (str/includes? (responses path method) "http-request.api.variable")))))))
 
-(deftest env-crud-test
-  (mt/with-model-cleanup [:model/HttpRequestEnv]
-    (let [{:keys [id] :as created} (mt/user-http-request :crowberto :post 200 "ee/http-request/env"
+(deftest variable-crud-test
+  (mt/with-model-cleanup [:model/HttpRequestVariable]
+    (let [{:keys [id] :as created} (mt/user-http-request :crowberto :post 200 "ee/http-request/variable"
                                                          {:name "crm_base_url" :value "https://crm.example.com"})
-          path                     (str "ee/http-request/env/" id)]
-      (testing "an env value is readable"
+          path                     (str "ee/http-request/variable/" id)]
+      (testing "a variable is readable"
         (is (=? {:name "crm_base_url" :value "https://crm.example.com" :set true
                  :creator {:id (mt/user->id :crowberto)}}
                 created))
-        (is (=? {:value "https://crm.example.com"} (listed :crowberto "ee/http-request/env" "crm_base_url")))
-        (is (= {"crm_base_url" "https://crm.example.com"} (http-request/env-values ["crm_base_url"]))))
+        (is (=? {:value "https://crm.example.com"} (listed :crowberto "ee/http-request/variable" "crm_base_url")))
+        (is (= {"crm_base_url" "https://crm.example.com"} (http-request/variable-values ["crm_base_url"]))))
       (testing "an update replaces the value, also with an empty one"
         (is (=? {:value "https://staging.example.com"}
                 (mt/user-http-request :crowberto :put 200 path {:value "https://staging.example.com"})))
@@ -155,23 +155,23 @@
         (mt/user-http-request :crowberto :get 404 path)))))
 
 (deftest not-set-rows-test
-  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestEnv]
-    (let [used-by     [{:id 1 :name "Create ticket"}]
-          env-used-by (conj used-by {:id 2 :name "Post a message" :default "https://crm.example.com"})]
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
+    (let [used-by          [{:id 1 :name "Create ticket"}]
+          variable-used-by (conj used-by {:id 2 :name "Post a message" :default "https://crm.example.com"})]
       (do-with-usages
-       {:secrets {"crm_api_token" used-by} :env {"crm_base_url" env-used-by}}
+       {:secrets {"crm_api_token" used-by} :variables {"crm_base_url" variable-used-by}}
        (fn []
          (testing "a used name that is not set is listed by its name, without the items that use it"
            (is (= {:name "crm_api_token" :set false}
                   (listed :crowberto "ee/http-request/secret" "crm_api_token")))
            (is (= {:name "crm_base_url" :set false}
-                  (listed :crowberto "ee/http-request/env" "crm_base_url"))))
+                  (listed :crowberto "ee/http-request/variable" "crm_base_url"))))
          (testing "once set, it is listed once, without the items that use it, which the dependency graph holds"
-           (let [{secret-id :id} (mt/user-http-request :crowberto :post 200 "ee/http-request/secret" secret-body)
-                 {env-id :id}    (mt/user-http-request :crowberto :post 200 "ee/http-request/env"
-                                                       {:name "crm_base_url" :value "https://crm.example.com"})]
+           (let [{secret-id :id}   (mt/user-http-request :crowberto :post 200 "ee/http-request/secret" secret-body)
+                 {variable-id :id} (mt/user-http-request :crowberto :post 200 "ee/http-request/variable"
+                                                         {:name "crm_base_url" :value "https://crm.example.com"})]
              (doseq [[path id row-name] [["ee/http-request/secret" secret-id "crm_api_token"]
-                                         ["ee/http-request/env" env-id "crm_base_url"]]]
+                                         ["ee/http-request/variable" variable-id "crm_base_url"]]]
                (testing path
                  (let [row (listed :crowberto path row-name)]
                    (is (=? {:id id :set true} row))
@@ -179,29 +179,29 @@
                  (is (= 1 (count (filter (comp #{row-name} :name) (mt/user-http-request :crowberto :get 200 path)))))
                  (is (not (contains? (mt/user-http-request :crowberto :get 200 (str path "/" id)) :used_by))))))))))))
 
-(deftest env-defaults-test
-  (mt/with-model-cleanup [:model/HttpRequestEnv]
+(deftest variable-defaults-test
+  (mt/with-model-cleanup [:model/HttpRequestVariable]
     (let [all-default [{:id 1 :name "Create an issue" :default "https://b.example.com"}
                        {:id 2 :name "List issues" :default "https://a.example.com"}
                        {:id 3 :name "Get an issue" :default "https://b.example.com"}]
           defaults    ["https://a.example.com" "https://b.example.com"]
-          path        "ee/http-request/env"]
+          path        "ee/http-request/variable"]
       (do-with-usages
-       {:env {"api_url" all-default}}
+       {:variables {"api_url" all-default}}
        (fn []
          (testing "a name that every item using it has a default for has those defaults, each once, sorted"
            (is (= {:name     "api_url"
                    :set      false
                    :defaults defaults}
                   (listed :crowberto path "api_url"))))
-         (testing "and so does the stored env value of that name, listed and read"
+         (testing "and so does the stored variable of that name, listed and read"
            (let [{:keys [id] :as created} (mt/user-http-request :crowberto :post 200 path
                                                                 {:name "api_url" :value "https://c.example.com"})]
              (is (=? {:defaults defaults} created))
              (is (=? {:id id :defaults defaults} (listed :crowberto path "api_url")))
              (is (=? {:defaults defaults} (mt/user-http-request :crowberto :get 200 (str path "/" id))))))))
       (do-with-usages
-       {:env {"api_url" (conj all-default {:id 4 :name "Raw request"})} :secrets {"crm_api_token" all-default}}
+       {:variables {"api_url" (conj all-default {:id 4 :name "Raw request"})} :secrets {"crm_api_token" all-default}}
        (fn []
          (testing "an item without a default leaves the name without defaults, as that item fails instead"
            (let [{:keys [id] :as row} (listed :crowberto path "api_url")]
@@ -211,27 +211,27 @@
            (is (not (contains? (listed :crowberto "ee/http-request/secret" "crm_api_token") :defaults)))))))))
 
 (defn- routes
-  "Each route of the secret and env endpoints, as `[method path body]`, for the stored secret and env value."
-  [secret-id env-id]
-  [[:get    "ee/http-request/secret"                     nil]
-   [:post   "ee/http-request/secret"                     (assoc secret-body :name "other_token")]
-   [:get    (str "ee/http-request/secret/" secret-id)    nil]
-   [:put    (str "ee/http-request/secret/" secret-id)    {:value "token-456"}]
-   [:delete (str "ee/http-request/secret/" secret-id)    nil]
-   [:get    "ee/http-request/env"                        nil]
-   [:post   "ee/http-request/env"                        {:name "other_url" :value "https://other.example.com"}]
-   [:get    (str "ee/http-request/env/" env-id)          nil]
-   [:put    (str "ee/http-request/env/" env-id)          {:value "https://other.example.com"}]
-   [:delete (str "ee/http-request/env/" env-id)          nil]])
+  "Each route of the secret and variable endpoints, as `[method path body]`, for the stored secret and variable."
+  [secret-id variable-id]
+  [[:get    "ee/http-request/secret"                      nil]
+   [:post   "ee/http-request/secret"                      (assoc secret-body :name "other_token")]
+   [:get    (str "ee/http-request/secret/" secret-id)     nil]
+   [:put    (str "ee/http-request/secret/" secret-id)     {:value "token-456"}]
+   [:delete (str "ee/http-request/secret/" secret-id)     nil]
+   [:get    "ee/http-request/variable"                    nil]
+   [:post   "ee/http-request/variable"                    {:name "other_url" :value "https://other.example.com"}]
+   [:get    (str "ee/http-request/variable/" variable-id) nil]
+   [:put    (str "ee/http-request/variable/" variable-id) {:value "https://other.example.com"}]
+   [:delete (str "ee/http-request/variable/" variable-id) nil]])
 
 (deftest routes-refused-test
-  (mt/with-temp [:model/HttpRequestSecret {secret-id :id} {:name          "crm_api_token"
-                                                           :value         "token-123"
-                                                           :allowed_hosts ["https://api.example.com"]}
-                 :model/HttpRequestEnv    {env-id :id}    {:name "crm_base_url" :value "https://crm.example.com"}]
-    (let [stored (fn [] [(t2/select :model/HttpRequestSecret) (t2/select :model/HttpRequestEnv)])
+  (mt/with-temp [:model/HttpRequestSecret   {secret-id :id}   {:name          "crm_api_token"
+                                                               :value         "token-123"
+                                                               :allowed_hosts ["https://api.example.com"]}
+                 :model/HttpRequestVariable {variable-id :id} {:name "crm_base_url" :value "https://crm.example.com"}]
+    (let [stored (fn [] [(t2/select :model/HttpRequestSecret) (t2/select :model/HttpRequestVariable)])
           before (stored)]
-      (doseq [[method path body] (routes secret-id env-id)
+      (doseq [[method path body] (routes secret-id variable-id)
               :let [request (fn [user status & request-options]
                               (apply mt/user-http-request user method status path
                                      (concat request-options (some-> body vector))))]]
@@ -254,10 +254,10 @@
             (testing "and to a non-admin, as every /api/ee/ route checks the feature first"
               (request :rasta 402)))))
       (testing "a non-admin's invalid body is refused as a non-admin's, before the body is checked"
-        (doseq [path ["ee/http-request/secret" "ee/http-request/env"]]
+        (doseq [path ["ee/http-request/secret" "ee/http-request/variable"]]
           (is (= "You don't have permissions to do that."
                  (mt/user-http-request :rasta :post 403 path {:name "1abc"})))))
       (testing "and nothing changes"
         (is (= before (stored)))
         (is (= "token-123" (stored-value "crm_api_token")))
-        (is (= {"crm_base_url" "https://crm.example.com"} (http-request/env-values ["crm_base_url"])))))))
+        (is (= {"crm_base_url" "https://crm.example.com"} (http-request/variable-values ["crm_base_url"])))))))

@@ -10,7 +10,7 @@ import type { Dashboard } from "./dashboard";
 import type { DataApp } from "./data-app";
 import type { Document } from "./document";
 import type {
-  StoredHttpRequestEnv,
+  StoredHttpRequestVariable,
   StoredHttpRequestSecret,
 } from "./http-actions";
 import type { Measure } from "./measure";
@@ -50,7 +50,7 @@ export const DEPENDENCY_TYPES = [
   "action",
   "data-app",
   "http-action-secret",
-  "http-action-env",
+  "http-action-variable",
 ] as const;
 export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
 
@@ -69,7 +69,7 @@ export const DEPENDENCY_GROUP_TYPES = [
   "action",
   "data-app",
   "http-action-secret",
-  "http-action-env",
+  "http-action-variable",
 ] as const;
 export type DependencyGroupType = (typeof DEPENDENCY_GROUP_TYPES)[number];
 
@@ -266,14 +266,14 @@ export type HttpRequestSecretDependencyNode = BaseDependencyNode<
   HttpRequestSecretDependencyNodeData
 >;
 
-export type HttpRequestEnvDependencyNodeData = Pick<
-  StoredHttpRequestEnv,
+export type HttpRequestVariableDependencyNodeData = Pick<
+  StoredHttpRequestVariable,
   "name" | "created_at"
 >;
 
-export type HttpRequestEnvDependencyNode = BaseDependencyNode<
-  "http-action-env",
-  HttpRequestEnvDependencyNodeData
+export type HttpRequestVariableDependencyNode = BaseDependencyNode<
+  "http-action-variable",
+  HttpRequestVariableDependencyNodeData
 >;
 
 export type DependencyNode =
@@ -289,7 +289,7 @@ export type DependencyNode =
   | ActionDependencyNode
   | DataAppDependencyNode
   | HttpRequestSecretDependencyNode
-  | HttpRequestEnvDependencyNode;
+  | HttpRequestVariableDependencyNode;
 
 export type AnalysisFindingErrorId = number;
 

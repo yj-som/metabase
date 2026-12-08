@@ -28,14 +28,14 @@
 
 (def ^:private namespace-names
   "The placeholder namespaces, each with the names it has, or `:any`."
-  {:params  :any
-   :user    #{"id" "email" "first_name" "last_name" "groups"}
-   :env     :any
-   :secrets :any
-   :request #{"id"}
-   :app     #{"slug" "entity_id"}
-   :action  #{"entity_id"}
-   :config  :any})
+  {:params    :any
+   :user      #{"id" "email" "first_name" "last_name" "groups"}
+   :variables :any
+   :secrets   :any
+   :request   #{"id"}
+   :app       #{"slug" "entity_id"}
+   :action    #{"entity_id"}
+   :config    :any})
 
 (def ^:private default-content-types
   {:json    "application/json"
@@ -351,9 +351,9 @@
         entries))
 
 (def ^:private raw-url-namespaces
-  "The namespaces whose values go in a URL as they are before its query, so an env value can be a base URL and a secret
+  "The namespaces whose values go in a URL as they are before its query, so a variable can be a base URL and a secret
   a path."
-  #{:env :secrets})
+  #{:variables :secrets})
 
 (defn- host-end
   "The index in `url` where its scheme and authority end: the first `/`, `?` or `#` after `scheme://`, or without
@@ -390,15 +390,15 @@
          (and (string? first-token) (boolean (re-find #"^[/?#]" first-token))))))
 
 (defn- url-template-error
-  "What [[render-request]] refuses in the URL template `url` whatever the values, or nil: a value other than an env
-  value in the scheme and host of its [[sample-url]], or a literal scheme and host that [[check-url]] refuses. The
+  "What [[render-request]] refuses in the URL template `url` whatever the values, or nil: a value other than a
+  variable in the scheme and host of its [[sample-url]], or a literal scheme and host that [[check-url]] refuses. The
   sample leaves out each [[after-host-block?]], since what follows one is in the host when it is left out."
   [url]
   (let [{:keys [s values]} (sample-url (remove after-host-block? (tokens url)))
         end                (host-end s)
         in-host            (filter (fn [[_ _ start]] (< start end)) values)]
     (cond
-      (some (fn [[ns-key]] (not= :env ns-key)) in-host)
+      (some (fn [[ns-key]] (not= :variables ns-key)) in-host)
       (host-message)
 
       ;; the rendered URL starts with this scheme and host, and the rest of it can't change them
@@ -451,7 +451,7 @@
   (let [[ns-key placeholder-name] (placeholder token)
         value                     (get-in ctx [ns-key placeholder-name])]
     ;; never left out like a missing parameter: a request without its credentials or base URL is a misconfiguration
-    (when (and (nil? value) (#{:env :secrets} ns-key))
+    (when (and (nil? value) (#{:variables :secrets} ns-key))
       (throw (send/error 400 "not-configured" (tru "{0} is not set." (str "{{" (:k token) "}}")))))
     value))
 
@@ -507,7 +507,7 @@
                                         :else                               (str before-fragment "?" query))
                                       (subs base fragment-start))
         end                      (host-end base)]
-    ;; again on the rendered URL, since an env value can hold `:` or `/` and so move the end of the host
+    ;; again on the rendered URL, since a variable can hold `:` or `/` and so move the end of the host
     (when (some (fn [[ns-key _ start]] (and (not (raw-url-namespaces ns-key)) (< start end))) values)
       (throw (invalid-parameters (host-message))))
     (check-url url)
@@ -542,7 +542,7 @@
 (mu/defn render-request
   "`request-template`, the `request` map of an HTTP action, filled in from `ctx`, the values by namespace and name, as
   `{:method :url :headers :body-bytes :content-type :secret-names}`. Throws a 400 `invalid-parameters` for
-  what it can't render or send, and a 400 `not-configured` for an env value or secret `ctx` lacks."
+  what it can't render or send, and a 400 `not-configured` for a variable or secret `ctx` lacks."
   [{:keys [method url headers query body] :as request-template} :- ::http-request.schema/request-template
    ctx                                                          :- ::http-request.schema/render-context]
   (let [body-type (body-type-key body)]
@@ -645,8 +645,8 @@
 
 (mu/defn config-value-check
   "What the string config value `value` holds, read as template text: `{:text s}` for text only, its escapes read
-  (`{{x}}` for `\\{{x}}`); `{:template true}` with `{{env.*}}` placeholders too; else `{:error message}`, for another
-  placeholder, a `[[...]]` block, a lone `{{` or `[[`, or a template that doesn't parse."
+  (`{{x}}` for `\\{{x}}`); `{:template true}` with `{{variables.*}}` placeholders too; else `{:error message}`, for
+  another placeholder, a `[[...]]` block, a lone `{{` or `[[`, or a template that doesn't parse."
   [value :- :string]
   (try
     (let [value-tokens (tokens value)]
@@ -654,11 +654,11 @@
         (every? string? value-tokens)
         {:text (apply str value-tokens)}
 
-        (every? #(or (string? %) (and (lib/parsed-param? %) (= :env (first (placeholder %))))) value-tokens)
+        (every? #(or (string? %) (and (lib/parsed-param? %) (= :variables (first (placeholder %))))) value-tokens)
         {:template true}
 
         :else
-        {:error (tru "A config value can only hold text and {0} placeholders." "{{env.*}}")}))
+        {:error (tru "A config value can only hold text and {0} placeholders." "{{variables.*}}")}))
     (catch ExceptionInfo e
       {:error (ex-message e)})))
 
@@ -670,7 +670,7 @@
 
 (defn- config-tokens
   "The tokens the config value `value` puts in place of its placeholder: its literal text through `(encode :config s)`,
-  and its `{{env.*}}` placeholders renamed through `renames`."
+  and its `{{variables.*}}` placeholders renamed through `renames`."
   [value renames encode]
   (if (string? value)
     ;; for a row written past the check of its config: a config value can't add placeholders of its own
@@ -712,9 +712,9 @@
   "`request-template`, a template's request, with each `{{config.*}}` placeholder replaced by its value in `config`, by
   slug, as data, and each other placeholder renamed through `renames` (`{:secrets {\"github_token\" \"gh_support\"}}`).
   A value goes in as rendering would put it, keeps its type as a whole JSON or variables value, and is left out as
-  rendering leaves out a missing parameter; its `{{env.*}}` placeholders stay, renamed, and its text, escaped pairs
-  included, stays text. A GraphQL query is left as it is. Throws a 400 `invalid-parameters` for a template that doesn't
-  parse, a missing value outside an optional block, and a value [[config-value-check]] refuses."
+  rendering leaves out a missing parameter; its `{{variables.*}}` placeholders stay, renamed, and its text, escaped
+  pairs included, stays text. A GraphQL query is left as it is. Throws a 400 `invalid-parameters` for a template that
+  doesn't parse, a missing value outside an optional block, and a value [[config-value-check]] refuses."
   [{:keys [headers query body] :as request-template} :- ::http-request.schema/request-template
    config                                            :- [:map-of :string [:maybe [:or :string number? :boolean]]]
    renames                                           :- [:map-of :keyword [:map-of :string :string]]]

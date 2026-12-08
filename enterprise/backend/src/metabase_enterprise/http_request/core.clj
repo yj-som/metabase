@@ -64,11 +64,11 @@
     (:result (map-response response-spec response (map :value (vals secrets))))))
 
 (defmulti usages
-  "The names of the secrets and env values that `consumer`, the keyword of a module whose items send HTTP requests,
-  uses, each with the items that use it: `{:secrets {name [{:id :name}]} :env {name [{:id :name :default?}]}}`, an env
-  item's `:default` being what it falls back to while the env value isn't set. Each consumer implements it for its own
-  keyword. The API lists from it the names that are used and that no row has, which can't be entities of the
-  dependency graph; the items that use a stored row are its dependents there."
+  "The names of the secrets and variables that `consumer`, the keyword of a module whose items send HTTP requests,
+  uses, each with the items that use it: `{:secrets {name [{:id :name}]} :variables {name [{:id :name :default?}]}}`,
+  the `:default` of an item that uses a variable being what it falls back to while the variable isn't set. Each
+  consumer implements it for its own keyword. The API lists from it the names that are used and that no row has, which
+  can't be entities of the dependency graph; the items that use a stored row are its dependents there."
   {:arglists '([consumer])}
   identity)
 
@@ -103,26 +103,26 @@
         (exactly-named names (partial http-request.db/rows-with-values :model/HttpRequestSecret))))
 
 (mu/defn set-names :- [:map {:closed true}
-                       [:secrets [:set :string]]
-                       [:env     [:set :string]]]
-  "Which of `names`, the names of secrets and env values as `{:secrets names :env names}`, this instance has set, in
-  the same shape, matching names exactly. Reads no value, and runs one statement for each kind it is given names of."
-  [{:keys [secrets env]} :- [:map {:closed true}
-                             [:secrets {:optional true} Names]
-                             [:env     {:optional true} Names]]]
-  {:secrets (set (exactly-named secrets #(http-request.db/stored-names :model/HttpRequestSecret %)))
-   :env     (set (exactly-named env #(http-request.db/stored-names :model/HttpRequestEnv %)))})
+                       [:secrets   [:set :string]]
+                       [:variables [:set :string]]]
+  "Which of `names`, the names of secrets and variables as `{:secrets names :variables names}`, this instance has set,
+  in the same shape, matching names exactly. Reads no value, and runs one statement for each kind it is given names of."
+  [{:keys [secrets variables]} :- [:map {:closed true}
+                                   [:secrets   {:optional true} Names]
+                                   [:variables {:optional true} Names]]]
+  {:secrets   (set (exactly-named secrets #(http-request.db/stored-names :model/HttpRequestSecret %)))
+   :variables (set (exactly-named variables #(http-request.db/stored-names :model/HttpRequestVariable %)))})
 
 (def ^:private kind-models
-  {:secrets :model/HttpRequestSecret
-   :env     :model/HttpRequestEnv})
+  {:secrets   :model/HttpRequestSecret
+   :variables :model/HttpRequestVariable})
 
 (mu/defn ids-by-name :- [:map-of (into [:enum] (keys kind-models)) [:map-of :string ms/PositiveInt]]
-  "The id of each secret and env value named exactly one of `names`, `{:secrets names :env names}`, by name, in the
-  same shape. Runs one statement for each kind it is given names of."
+  "The id of each secret and variable named exactly one of `names`, `{:secrets names :variables names}`, by name, in
+  the same shape. Runs one statement for each kind it is given names of."
   [names :- [:map {:closed true}
-             [:secrets {:optional true} Names]
-             [:env     {:optional true} Names]]]
+             [:secrets   {:optional true} Names]
+             [:variables {:optional true} Names]]]
   (into {}
         (map (fn [[kind kind-names]]
                [kind (into {}
@@ -130,7 +130,9 @@
                            (exactly-named kind-names (partial http-request.db/ids-named (kind-models kind))))]))
         names))
 
-(mu/defn env-values :- [:map-of :string :string]
-  "The value of each env value named exactly one of `names`, by name."
+(mu/defn variable-values :- [:map-of :string :string]
+  "The value of each variable named exactly one of `names`, by name."
   [names :- Names]
-  (into {} (map (juxt :name :value)) (exactly-named names (partial http-request.db/rows-with-values :model/HttpRequestEnv))))
+  (into {}
+        (map (juxt :name :value))
+        (exactly-named names (partial http-request.db/rows-with-values :model/HttpRequestVariable))))

@@ -17,11 +17,11 @@ import { idTag, invalidateTags, listTag } from "./tags";
 
 const HTTP_ACTION_TYPES = ["http_action", "http_action_provider"] as const;
 
-// The secrets and env values a list shows depend on which actions use them.
+// The secrets and variables a list shows depend on which actions use them.
 const HTTP_ACTION_CHANGE_TAGS = [
   listTag("action"),
   listTag("http-action-secret"),
-  listTag("http-action-env"),
+  listTag("http-action-variable"),
 ];
 
 export const httpActionApi = EnterpriseApi.injectEndpoints({
@@ -59,7 +59,7 @@ export const httpActionApi = EnterpriseApi.injectEndpoints({
         method: "GET",
         url: `/api/action/${id}`,
       }),
-      // a secret or env write changes the status of an action, and invalidates the list
+      // a secret or variable write changes the status of an action, and invalidates the list
       providesTags: (action) => [
         listTag("action"),
         ...(action ? [idTag("action", action.id)] : []),

@@ -1,5 +1,4 @@
 export { NewHttpActionPage, SavedHttpActionPage } from "./HttpActionPage";
-export { HttpRequestEnvListPage } from "./HttpRequestEnvListPage";
 export { HttpRequestSecretListPage } from "./HttpRequestSecretListPage";
 export {
   HttpRequestEnvPage,
@@ -7,3 +6,4 @@ export {
   NewHttpRequestEnvPage,
   NewHttpRequestSecretPage,
 } from "./HttpRequestValuePage";
+export { HttpRequestVariableListPage } from "./HttpRequestVariableListPage";

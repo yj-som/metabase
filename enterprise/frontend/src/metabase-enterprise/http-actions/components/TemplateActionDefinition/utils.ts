@@ -24,7 +24,7 @@ const DEFINITION_KEY = "http_action_provider";
 export const TEMPLATE_KEY = `${DEFINITION_KEY}.template`;
 export const CONFIG_KEY = `${DEFINITION_KEY}.config`;
 export const SECRETS_KEY = `${DEFINITION_KEY}.secrets`;
-export const ENV_KEY = `${DEFINITION_KEY}.env`;
+export const VARIABLES_KEY = `${DEFINITION_KEY}.variables`;
 export const PARAMETERS_KEY = `${DEFINITION_KEY}.parameters`;
 export const CACHE_KEY = `${DEFINITION_KEY}.cache`;
 

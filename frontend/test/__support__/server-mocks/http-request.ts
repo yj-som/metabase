@@ -1,21 +1,24 @@
 import fetchMock from "fetch-mock";
 
-import type { HttpRequestEnv, HttpRequestSecret } from "metabase-types/api";
+import type {
+  HttpRequestSecret,
+  HttpRequestVariable,
+} from "metabase-types/api";
 import {
-  createMockHttpRequestEnv,
   createMockHttpRequestSecret,
+  createMockHttpRequestVariable,
 } from "metabase-types/api/mocks";
 
 import { parseObjectRequestBody } from "./util";
 
 type HttpRequestItems = {
   secret: HttpRequestSecret;
-  env: HttpRequestEnv;
+  variable: HttpRequestVariable;
 };
 
 const createStoredItem = {
   secret: createMockHttpRequestSecret,
-  env: createMockHttpRequestEnv,
+  variable: createMockHttpRequestVariable,
 };
 
 /**

@@ -1,12 +1,12 @@
 import type {
-  CreateHttpRequestEnvRequest,
   CreateHttpRequestSecretRequest,
-  HttpRequestEnv,
+  CreateHttpRequestVariableRequest,
   HttpRequestSecret,
-  StoredHttpRequestEnv,
+  HttpRequestVariable,
   StoredHttpRequestSecret,
-  UpdateHttpRequestEnvRequest,
+  StoredHttpRequestVariable,
   UpdateHttpRequestSecretRequest,
+  UpdateHttpRequestVariableRequest,
 } from "metabase-types/api";
 
 import { EnterpriseApi } from "./api";
@@ -28,17 +28,17 @@ type HttpRequestItemTypes = {
     create: CreateHttpRequestSecretRequest;
     update: UpdateHttpRequestSecretRequest;
   };
-  env: {
-    item: HttpRequestEnv;
-    stored: StoredHttpRequestEnv;
-    create: CreateHttpRequestEnvRequest;
-    update: UpdateHttpRequestEnvRequest;
+  variable: {
+    item: HttpRequestVariable;
+    stored: StoredHttpRequestVariable;
+    create: CreateHttpRequestVariableRequest;
+    update: UpdateHttpRequestVariableRequest;
   };
 };
 
 // A write can make the actions that use the item ready, or not, so the action list goes too.
 const getItemChangeTags = (
-  type: "http-action-secret" | "http-action-env",
+  type: "http-action-secret" | "http-action-variable",
   id?: number,
 ) => [
   listTag(type),
@@ -88,18 +88,18 @@ function getItemEndpoints<K extends keyof HttpRequestItemTypes>(
 export const httpRequestApi = EnterpriseApi.injectEndpoints({
   endpoints: (builder) => {
     const secret = getItemEndpoints(builder, "secret");
-    const env = getItemEndpoints(builder, "env");
+    const variable = getItemEndpoints(builder, "variable");
     return {
       listHttpRequestSecrets: secret.list,
       getHttpRequestSecret: secret.get,
       createHttpRequestSecret: secret.create,
       updateHttpRequestSecret: secret.update,
       deleteHttpRequestSecret: secret.delete,
-      listHttpRequestEnvs: env.list,
-      getHttpRequestEnv: env.get,
-      createHttpRequestEnv: env.create,
-      updateHttpRequestEnv: env.update,
-      deleteHttpRequestEnv: env.delete,
+      listHttpRequestVariables: variable.list,
+      getHttpRequestVariable: variable.get,
+      createHttpRequestVariable: variable.create,
+      updateHttpRequestVariable: variable.update,
+      deleteHttpRequestVariable: variable.delete,
     };
   },
 });
@@ -110,9 +110,9 @@ export const {
   useCreateHttpRequestSecretMutation,
   useUpdateHttpRequestSecretMutation,
   useDeleteHttpRequestSecretMutation,
-  useListHttpRequestEnvsQuery,
-  useGetHttpRequestEnvQuery,
-  useCreateHttpRequestEnvMutation,
-  useUpdateHttpRequestEnvMutation,
-  useDeleteHttpRequestEnvMutation,
+  useListHttpRequestVariablesQuery,
+  useGetHttpRequestVariableQuery,
+  useCreateHttpRequestVariableMutation,
+  useUpdateHttpRequestVariableMutation,
+  useDeleteHttpRequestVariableMutation,
 } = httpRequestApi;

@@ -56,7 +56,7 @@
         (mt/with-premium-features features
           (let [yaml   @http-actions.tu/request-discount-yaml
                 edited (-> yaml
-                           (with-text-after "  env: [crm_base_url]\n" "  version: 2\n")
+                           (with-text-after "  variables: [crm_base_url]\n" "  version: 2\n")
                            (with-text-after "      max_length: 500\n" "      max_lenght: 5\n")
                            (with-text-after "        priority: \"{{params.priority}}\"\n" "        retries: 3\n")
                            (with-text-after "    sign_identity: true\n" "    retries: 3\n")
