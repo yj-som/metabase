@@ -407,7 +407,7 @@
    (prometheus/gauge :metabase-search/queue-size
                      {:description "Number of updates on the search indexing queue."})
    (prometheus/histogram :metabase-search/operation-duration-ms
-                         {:description "Application search duration in milliseconds, once per API handler or Metabot search invocation."
+                         {:description "Application search duration in milliseconds, once per API handler, Metabot search or MCP search call."
                           :labels      [:caller :outcome]
                           ;; Three edges per decade (1, 2.5, 5), so a percentile read from these buckets is within a
                           ;; factor of 2.5 anywhere in the range. 30000 replaces 25000 because it is the search-permit
@@ -425,6 +425,11 @@
                           ;; connection takes up to the 30 s checkout timeout, and successful in-place ranks pass
                           ;; 10 s on the slowest searches, so the list keeps 30000.
                           :buckets     [5 10 25 50 100 250 500 1000 2500 5000 10000 30000]})
+   (prometheus/counter :metabase-search/stage-ms
+                       {:description (str "Total milliseconds spent in each search stage, by caller, blank queries included. "
+                                          "Stages do not nest, so their totals add up. Metabot ranks its queries in "
+                                          "parallel, so its rank total can exceed wall-clock time.")
+                        :labels      [:caller :stage]})
    (prometheus/counter :metabase-search/response-ok
                        {:description "Number of successful search requests."})
    (prometheus/counter :metabase-search/response-error

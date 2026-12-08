@@ -17,11 +17,18 @@
     :mixed "mixed"
     "unknown"))
 
-(defn- observe! [metric labels value]
+(defn- record! [f metric labels value]
   (try
-    (analytics/observe! metric labels value)
+    (f metric labels value)
     (catch Exception e
       (log/debugf e "Could not record search metric %s" metric))))
+
+(defn- observe! [metric labels value]
+  (record! analytics/observe! metric labels value))
+
+(def ^:private instrumented-caller? #{:api :metabot :mcp})
+
+(def ^:private summed-stage? #{:rank :page :enrich :model-set})
 
 (defn- exception-outcome [e]
   (let [status (:status-code (ex-data e))]
@@ -62,16 +69,20 @@
         (observe! :metabase-metabot/search-permit-wait-ms {:outcome @outcome} (u/since-ms started))))))
 
 (mu/defn with-stage :- :any
-  "Trace a search stage, and time the rank stage of a nonblank query from an instrumented caller, failures included."
+  "Trace a search stage, and time it for an instrumented caller, failures included.
+  Every rank, page, enrich and model-set stage adds to the stage total.
+  The rank of a nonblank query is also observed in the rank histogram."
   [{:keys [search-engine telemetry-engine search-string telemetry-caller telemetry-query-length models]} :- :map
    stage :- [:enum :request :queue :rank :page :enrich :query :model-set]
    thunk :- fn?]
   (let [engine      (engine-label (or telemetry-engine search-engine))
-        timed-rank? (and (= stage :rank)
-                         (#{:api :metabot} telemetry-caller)
+        caller?     (instrumented-caller? telemetry-caller)
+        summed?     (and caller? (summed-stage? stage))
+        timed-rank? (and caller?
+                         (= stage :rank)
                          (#{"appdb" "in-place" "semantic"} engine)
                          (not (str/blank? search-string)))
-        started     (when timed-rank? (u/start-timer))
+        started     (when summed? (u/start-timer))
         outcome     (volatile! "error")]
     (tracing/with-span :search (if (= stage :request) "search.execute" (str "search." (name stage)))
       (let [length (or telemetry-query-length (count search-string))]
@@ -90,8 +101,13 @@
           (vreset! outcome (exception-outcome e))
           (throw e))
         (finally
-          (when timed-rank?
-            (observe! :metabase-search/rank-duration-ms
-                      {:caller (name telemetry-caller), :engine engine, :outcome @outcome}
-                      (u/since-ms started)))
+          (when summed?
+            (let [ms (u/since-ms started)]
+              (record! analytics/inc! :metabase-search/stage-ms
+                       {:caller (name telemetry-caller), :stage (name stage)}
+                       ms)
+              (when timed-rank?
+                (observe! :metabase-search/rank-duration-ms
+                          {:caller (name telemetry-caller), :engine engine, :outcome @outcome}
+                          ms))))
           (tracing/add-span-attrs! :search {:search/outcome @outcome}))))))
