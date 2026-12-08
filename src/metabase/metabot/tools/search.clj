@@ -336,8 +336,8 @@
         acquired? (volatile! false)]
     (try
       (search/with-stage {:telemetry-engine :shared, :search-string query, :models models} :queue
-        #(if (.tryAcquire permits wait-ms TimeUnit/MILLISECONDS)
-           (vreset! acquired? true)
+        #(when-not (search/with-permit-wait
+                     (fn [] (vreset! acquired? (.tryAcquire permits wait-ms TimeUnit/MILLISECONDS))))
            (throw (ex-info "Too many searches are running; try again shortly." {:status-code 503}))))
       (thunk)
       (finally
@@ -386,27 +386,10 @@
   concurrently."
   10)
 
-(defn search
-  "Search for data sources (tables, models, cards, dashboards, metrics, measures, segments, transforms) in Metabase.
-  Abstracted from the API endpoint logic.
-
-  Optional filter keys threaded straight into the search context: `created-by` (set of user ids),
-  `archived`, `collection-id` (numeric, scopes to the collection subtree; overrides the metabot's
-  own confined collection), `offset`. `filters-only?` makes a call with no queries run a single
-  nil-query search — a pure listing over the active filters — instead of returning nothing.
-  `partial-results?` keeps the other queries' results when a query's search fails, unless every
-  search failed; without it, any failure fails the call.
-  `vector-selection` overrides the configured vector selection rule for this caller.
-
-  Each query fetches its full ranked pool (`ranked-results`), the pools are fused by rank, and the
-  fused ranking is paginated (`offset`/`limit`) exactly once (`search-results`) — so paging a
-  multi-query search is coherent. The result carries the size of the fused, deduped match set as
-  `:total` metadata, the number of strong matches as `:strong-total`, and the queries whose
-  search failed as `:failed-queries`.
-  Throws a 400 when `term-queries` or `semantic-queries` holds more than [[max-queries-per-list]] distinct queries."
+(defn- search*
   [{:keys [term-queries semantic-queries database-id created-at last-edited-at
            entity-types limit metabot profile-id weights
-           created-by archived collection-id offset filters-only? partial-results? vector-selection]}]
+           created-by archived collection-id offset filters-only? partial-results? vector-selection telemetry-caller]}]
   (log/infof "[METABOT-SEARCH] Starting search with params: %s"
              {:term-query-count     (count term-queries)
               :semantic-query-count (count semantic-queries)
@@ -477,6 +460,8 @@
                                                   (assoc :created-by (set created-by))
                                                   collection-id
                                                   (assoc :collection collection-id)))
+                                search-context (cond-> search-context
+                                                 telemetry-caller (assoc :telemetry-caller telemetry-caller))
                                 _              (log/infof "[METABOT-SEARCH] Search context models: %s"
                                                           (:models search-context))
                                 ;; No :limit/:offset in the per-query context — ranked-results returns the
@@ -570,6 +555,29 @@
                    :total (count fused-ranked)
                    :strong-total (count strong)
                    :failed-queries (into [] (comp (mapcat :queries) (distinct)) failed)))))
+
+(defn search
+  "Search for data sources (tables, models, cards, dashboards, metrics, measures, segments, transforms) in Metabase.
+  Abstracted from the API endpoint logic.
+
+  Optional filter keys threaded straight into the search context: `created-by` (set of user ids),
+  `archived`, `collection-id` (numeric, scopes to the collection subtree; overrides the metabot's
+  own confined collection), `offset`. `filters-only?` makes a call with no queries run a single
+  nil-query search — a pure listing over the active filters — instead of returning nothing.
+  `partial-results?` keeps the other queries' results when a query's search fails, unless every
+  search failed; without it, any failure fails the call.
+  `vector-selection` overrides the configured vector selection rule for this caller.
+
+  Each query fetches its full ranked pool (`ranked-results`), the pools are fused by rank, and the
+  fused ranking is paginated (`offset`/`limit`) exactly once (`search-results`) — so paging a
+  multi-query search is coherent. The result carries the size of the fused, deduped match set as
+  `:total` metadata, the number of strong matches as `:strong-total`, and the queries whose
+  search failed as `:failed-queries`.
+  Throws a 400 when `term-queries` or `semantic-queries` holds more than [[max-queries-per-list]] distinct queries."
+  [{:keys [telemetry-caller] :as opts}]
+  (if telemetry-caller
+    (search/with-operation telemetry-caller #(search* opts))
+    (search* opts)))
 
 (defn- table-refs->results
   [ids]
@@ -827,7 +835,8 @@
                              :term-queries     keyword_queries
                              :entity-types     (or (seq entity_types) (vec default-types))
                              :limit            limit
-                             :partial-results? true}
+                             :partial-results? true
+                             :telemetry-caller :metabot}
                             search-opts)
         results      (try
                        (search opts)
