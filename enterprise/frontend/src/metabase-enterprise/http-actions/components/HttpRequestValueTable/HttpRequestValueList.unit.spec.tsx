@@ -4,6 +4,7 @@ import fetchMock from "fetch-mock";
 import {
   getRouteRequestBodies,
   setupHttpRequestItemsEndpoints,
+  setupListGraphNodeDependentsEndpoint,
 } from "__support__/server-mocks";
 import { mockRemoteSyncSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -16,10 +17,17 @@ import {
 } from "__support__/ui";
 import { reinitialize } from "metabase/plugins";
 import { Route } from "metabase/router";
-import type { HttpRequestEnv, HttpRequestSecret } from "metabase-types/api";
+import type {
+  DependencyNode,
+  HttpRequestEnv,
+  HttpRequestSecret,
+} from "metabase-types/api";
 import {
+  createMockActionDependencyNode,
+  createMockActionDependencyNodeData,
   createMockHttpRequestEnv,
   createMockHttpRequestSecret,
+  createMockTokenFeatures,
   createMockUser,
 } from "metabase-types/api/mocks";
 
@@ -27,15 +35,22 @@ import { clickButton } from "../../pages/HttpActionPage/tests/setup";
 import { HttpRequestEnvListPage } from "../../pages/HttpRequestEnvListPage";
 import { HttpRequestSecretListPage } from "../../pages/HttpRequestSecretListPage";
 
+const createActionNode = (id: number, name: string) =>
+  createMockActionDependencyNode({
+    id,
+    data: createMockActionDependencyNodeData({ name }),
+  });
+
 const CRM_API_TOKEN = createMockHttpRequestSecret({
   id: 1,
   name: "crm_api_token",
   allowed_hosts: ["https://crm.acme.com"],
-  used_by: [
-    { id: 1, name: "requestDiscount" },
-    { id: 3, name: "lookupDeal" },
-  ],
 });
+
+const CRM_API_TOKEN_DEPENDENTS = [
+  createActionNode(1, "requestDiscount"),
+  createActionNode(3, "lookupDeal"),
+];
 
 const SLACK_BOT_TOKEN: HttpRequestSecret = {
   name: "slack_bot_token",
@@ -47,8 +62,9 @@ const CRM_BASE_URL = createMockHttpRequestEnv({
   id: 1,
   name: "crm_base_url",
   value: "https://crm.acme.com",
-  used_by: [{ id: 3, name: "lookupDeal" }],
 });
+
+const CRM_BASE_URL_DEPENDENTS = [createActionNode(3, "lookupDeal")];
 
 const ERP_URL: HttpRequestEnv = {
   name: "erp_url",
@@ -62,6 +78,9 @@ type SetupOpts = {
   page?: "secrets" | "variables";
   secrets?: HttpRequestSecret[];
   envs?: HttpRequestEnv[];
+  /** The actions that use the stored value with id 1 of the page's kind, as the dependency graph has them. */
+  dependents?: DependencyNode[];
+  hasDependencies?: boolean;
   isRemoteSyncReadOnly?: boolean;
 };
 
@@ -69,11 +88,24 @@ function setup({
   page = "secrets",
   secrets = [CRM_API_TOKEN, SLACK_BOT_TOKEN],
   envs = [CRM_BASE_URL, ERP_URL],
+  dependents = page === "secrets"
+    ? CRM_API_TOKEN_DEPENDENTS
+    : CRM_BASE_URL_DEPENDENTS,
+  hasDependencies = true,
   isRemoteSyncReadOnly = false,
 }: SetupOpts = {}) {
-  const settings = mockRemoteSyncSettings(isRemoteSyncReadOnly);
+  const settings = mockRemoteSyncSettings(isRemoteSyncReadOnly, {
+    "token-features": createMockTokenFeatures({
+      dependencies: hasDependencies,
+    }),
+  });
   setupHttpRequestItemsEndpoints("secret", secrets);
   setupHttpRequestItemsEndpoints("env", envs);
+  setupListGraphNodeDependentsEndpoint(dependents, {
+    id: ["1"],
+    type: [page === "secrets" ? "http-request-secret" : "http-request-env"],
+    "dependent-types": ["action"],
+  });
   const state = createMockState({
     currentUser: createMockUser({ is_superuser: true }),
     settings,
@@ -129,6 +161,7 @@ const PAGES = [
       { name: "requestDiscount", href: "/data-studio/actions/1" },
       { name: "lookupDeal", href: "/data-studio/actions/3" },
     ],
+    usedByCount: "2 actions",
     unset: SLACK_BOT_TOKEN,
     createDialog: "Create secret",
     fillCreate: async (dialog: HTMLElement) => {
@@ -161,6 +194,7 @@ const PAGES = [
     page: "variables",
     stored: CRM_BASE_URL,
     usedBy: [{ name: "lookupDeal", href: "/data-studio/actions/3" }],
+    usedByCount: "1 action",
     unset: ERP_URL,
     createDialog: "Create variable",
     fillCreate: async (dialog: HTMLElement) => {
@@ -228,6 +262,27 @@ describe("HttpRequestValueList", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("shows how many actions use a stored value from the dependency graph, and a name that isn't set from the list", async () => {
+      setup({ page: kind.page });
+
+      expect(
+        await within(await findRow(kind.stored.name)).findByText(
+          kind.usedByCount,
+        ),
+      ).toBeInTheDocument();
+      expect(
+        within(await findRow(kind.unset.name)).getByText("1 action"),
+      ).toBeInTheDocument();
+    });
+
+    it("has no Used by column without the dependencies feature", async () => {
+      setup({ page: kind.page, hasDependencies: false });
+
+      await findRow(kind.stored.name);
+      expect(screen.queryByText("Used by")).not.toBeInTheDocument();
+      expect(screen.queryByText("1 action")).not.toBeInTheDocument();
+    });
+
     it("deletes a value after a confirmation that lists the actions that use it", async () => {
       setup({ page: kind.page });
 
@@ -235,15 +290,36 @@ describe("HttpRequestValueList", () => {
       const dialog = await screen.findByRole("dialog", {
         name: `Delete ${kind.stored.name}?`,
       });
-      kind.usedBy.forEach(({ name }) =>
-        expect(within(dialog).getByText(name)).toBeInTheDocument(),
-      );
+      for (const { name } of kind.usedBy) {
+        expect(await within(dialog).findByText(name)).toBeInTheDocument();
+      }
 
       await clickButton(dialog, "Delete");
 
       await waitFor(() =>
         expect(fetchMock.callHistory.called(kind.deleteRoute)).toBe(true),
       );
+    });
+
+    it("says nothing about the actions that use a value in the confirmation without the dependencies feature", async () => {
+      setup({ page: kind.page, hasDependencies: false });
+
+      await openRowMenuItem(kind.stored.name, /Delete/);
+      const dialog = await screen.findByRole("dialog", {
+        name: `Delete ${kind.stored.name}?`,
+      });
+
+      expect(
+        within(dialog).getByText("This can't be undone."),
+      ).toBeInTheDocument();
+      kind.usedBy.forEach(({ name }) =>
+        expect(within(dialog).queryByText(name)).not.toBeInTheDocument(),
+      );
+      expect(
+        fetchMock.callHistory.called(
+          "path:/api/ee/dependencies/graph/dependents",
+        ),
+      ).toBe(false);
     });
 
     it("edits a stored value from its row menu, showing what's stored, and saves what the form holds", async () => {

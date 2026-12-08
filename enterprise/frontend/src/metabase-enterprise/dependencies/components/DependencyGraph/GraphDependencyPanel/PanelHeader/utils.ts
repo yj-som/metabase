@@ -39,5 +39,9 @@ export function getHeaderLabel(
       return t`Data actions that use ${nodeLabel}`;
     case "data-app":
       return t`Data apps that use ${nodeLabel}`;
+    case "http-request-secret":
+      return t`Secrets that use ${nodeLabel}`;
+    case "http-request-env":
+      return t`Variables that use ${nodeLabel}`;
   }
 }

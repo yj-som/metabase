@@ -251,6 +251,9 @@ export function provideDependencyNodeTags(
       return provideActionDependencyNodeTags(node);
     case "data-app":
       return provideDataAppDependencyNodeTags(node);
+    case "http-request-secret":
+    case "http-request-env":
+      return [idTag(node.type, node.id)];
   }
 }
 

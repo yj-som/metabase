@@ -20,7 +20,8 @@ export type HttpRequestValueRow<Stored> = {
   /** The name: a stored name never matches a name that isn't set exactly. */
   id: string;
   name: string;
-  usedBy: HttpRequestUsage[];
+  /** The actions that use a name that isn't set; undefined for a stored one, whose users the dependency graph holds. */
+  usedBy: HttpRequestUsage[] | undefined;
   /** Undefined for a name that isn't set. */
   stored: Stored | undefined;
   /** For a name that isn't set, a stored name that differs from it only in case. */
@@ -45,7 +46,7 @@ export function getHttpRequestValueRows<Stored extends StoredHttpRequestValue>(
   return items.map((item) => ({
     id: item.name,
     name: item.name,
-    usedBy: item.used_by,
+    usedBy: item.set ? undefined : item.used_by,
     stored: isStored(item) ? item : undefined,
     caseClashName: isStored(item)
       ? undefined

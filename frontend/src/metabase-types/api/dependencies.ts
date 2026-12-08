@@ -9,6 +9,10 @@ import type { Collection } from "./collection";
 import type { Dashboard } from "./dashboard";
 import type { DataApp } from "./data-app";
 import type { Document } from "./document";
+import type {
+  StoredHttpRequestEnv,
+  StoredHttpRequestSecret,
+} from "./http-actions";
 import type { Measure } from "./measure";
 import type { PaginationRequest, PaginationResponse } from "./pagination";
 import type { Segment } from "./segment";
@@ -45,6 +49,8 @@ export const DEPENDENCY_TYPES = [
   "measure",
   "action",
   "data-app",
+  "http-request-secret",
+  "http-request-env",
 ] as const;
 export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
 
@@ -62,6 +68,8 @@ export const DEPENDENCY_GROUP_TYPES = [
   "measure",
   "action",
   "data-app",
+  "http-request-secret",
+  "http-request-env",
 ] as const;
 export type DependencyGroupType = (typeof DEPENDENCY_GROUP_TYPES)[number];
 
@@ -247,6 +255,27 @@ export type DataAppDependencyNode = BaseDependencyNode<
   DataAppDependencyNodeData
 >;
 
+// The API sends these nodes to superusers only, and never a secret's value.
+export type HttpRequestSecretDependencyNodeData = Pick<
+  StoredHttpRequestSecret,
+  "name" | "created_at"
+>;
+
+export type HttpRequestSecretDependencyNode = BaseDependencyNode<
+  "http-request-secret",
+  HttpRequestSecretDependencyNodeData
+>;
+
+export type HttpRequestEnvDependencyNodeData = Pick<
+  StoredHttpRequestEnv,
+  "name" | "created_at"
+>;
+
+export type HttpRequestEnvDependencyNode = BaseDependencyNode<
+  "http-request-env",
+  HttpRequestEnvDependencyNodeData
+>;
+
 export type DependencyNode =
   | TableDependencyNode
   | TransformDependencyNode
@@ -258,7 +287,9 @@ export type DependencyNode =
   | SegmentDependencyNode
   | MeasureDependencyNode
   | ActionDependencyNode
-  | DataAppDependencyNode;
+  | DataAppDependencyNode
+  | HttpRequestSecretDependencyNode
+  | HttpRequestEnvDependencyNode;
 
 export type AnalysisFindingErrorId = number;
 

@@ -10,6 +10,7 @@ import { DataActionsHeader } from "../DataActionsTabs";
 import { HttpListTable } from "../HttpListTable";
 
 import { type HttpRequestValueModalState, getActionsColumn } from "./columns";
+import { useHttpRequestValueUsages } from "./use-http-request-value-usages";
 import {
   type HttpRequestValueKind,
   type HttpRequestValueRow,
@@ -85,23 +86,52 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
         <Modal stored={modal.stored} onClose={closeModal} />
       )}
       {modal?.type === "delete" && (
-        <ChangeConfirmModal
-          title={t`Delete ${modal.stored.name}?`}
-          affected={{
-            label: t`These actions use it and will see it as not set:`,
-            items: modal.stored.used_by,
-          }}
-          message={
-            modal.stored.used_by.length > 0
-              ? t`This can't be undone.`
-              : t`No action uses it. This can't be undone.`
-          }
-          confirmButtonText={t`Delete`}
-          successMessage={t`${modal.stored.name} deleted`}
-          onConfirm={() => onDelete(modal.stored)}
+        <HttpRequestValueDeleteModal
+          kind={kind}
+          stored={modal.stored}
+          onDelete={onDelete}
           onClose={closeModal}
         />
       )}
     </PageContainer>
+  );
+}
+
+type HttpRequestValueDeleteModalProps<Stored extends StoredHttpRequestValue> = {
+  kind: HttpRequestValueKind;
+  stored: Stored;
+  onDelete: (stored: Stored) => Promise<unknown>;
+  onClose: () => void;
+};
+
+function HttpRequestValueDeleteModal<Stored extends StoredHttpRequestValue>({
+  kind,
+  stored,
+  onDelete,
+  onClose,
+}: HttpRequestValueDeleteModalProps<Stored>) {
+  const usages = useHttpRequestValueUsages(kind, { stored });
+
+  return (
+    <ChangeConfirmModal
+      title={t`Delete ${stored.name}?`}
+      affected={
+        usages === undefined
+          ? undefined
+          : {
+              label: t`These actions use it and will see it as not set:`,
+              items: usages,
+            }
+      }
+      message={
+        usages === undefined || usages.length > 0
+          ? t`This can't be undone.`
+          : t`No action uses it. This can't be undone.`
+      }
+      confirmButtonText={t`Delete`}
+      successMessage={t`${stored.name} deleted`}
+      onConfirm={() => onDelete(stored)}
+      onClose={onClose}
+    />
   );
 }

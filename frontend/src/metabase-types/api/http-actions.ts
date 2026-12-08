@@ -243,13 +243,15 @@ export type HttpRequestUsage = {
   name: string;
 };
 
-/** A secret or env value: a stored one, or a name that actions use and that isn't set. */
+/**
+ * A secret or env value: a stored one, whose users are its dependents in the dependency graph, or a name that actions
+ * use and that isn't set.
+ */
 type HttpRequestItem<TStoredFields> =
   | (TStoredFields & {
       id: number;
       name: string;
       set: true;
-      used_by: HttpRequestUsage[];
       creator?: UserInfo | null;
       creator_id?: UserId | null;
       created_at: string;

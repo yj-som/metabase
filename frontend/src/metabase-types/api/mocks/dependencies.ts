@@ -13,6 +13,10 @@ import type {
   DependencyGraph,
   DocumentDependencyNode,
   DocumentDependencyNodeData,
+  HttpRequestEnvDependencyNode,
+  HttpRequestEnvDependencyNodeData,
+  HttpRequestSecretDependencyNode,
+  HttpRequestSecretDependencyNodeData,
   ListBreakingGraphNodesRequest,
   ListBreakingGraphNodesResponse,
   ListUnreferencedGraphNodesRequest,
@@ -348,6 +352,50 @@ export function createMockDataAppDependencyNode(
     id: 1,
     type: "data-app",
     data: createMockDataAppDependencyNodeData(),
+    dependents_count: {},
+    ...opts,
+  };
+}
+
+export function createMockHttpRequestSecretDependencyNodeData(
+  opts?: Partial<HttpRequestSecretDependencyNodeData>,
+): HttpRequestSecretDependencyNodeData {
+  return {
+    name: "crm_api_token",
+    created_at: "2020-01-01T00:00:00Z",
+    ...opts,
+  };
+}
+
+export function createMockHttpRequestSecretDependencyNode(
+  opts?: Partial<HttpRequestSecretDependencyNode>,
+): HttpRequestSecretDependencyNode {
+  return {
+    id: 1,
+    type: "http-request-secret",
+    data: createMockHttpRequestSecretDependencyNodeData(),
+    dependents_count: {},
+    ...opts,
+  };
+}
+
+export function createMockHttpRequestEnvDependencyNodeData(
+  opts?: Partial<HttpRequestEnvDependencyNodeData>,
+): HttpRequestEnvDependencyNodeData {
+  return {
+    name: "crm_base_url",
+    created_at: "2020-01-01T00:00:00Z",
+    ...opts,
+  };
+}
+
+export function createMockHttpRequestEnvDependencyNode(
+  opts?: Partial<HttpRequestEnvDependencyNode>,
+): HttpRequestEnvDependencyNode {
+  return {
+    id: 1,
+    type: "http-request-env",
+    data: createMockHttpRequestEnvDependencyNodeData(),
     dependents_count: {},
     ...opts,
   };

@@ -12,6 +12,7 @@ import {
 
 import { getRowMenuColumn } from "../HttpListTable";
 
+import { useHttpRequestValueUsages } from "./use-http-request-value-usages";
 import {
   type HttpRequestValueKind,
   type HttpRequestValueRow,
@@ -59,19 +60,29 @@ export function getNameColumn<Stored>(
   };
 }
 
-export function getUsedByColumn<Stored>(): TreeTableColumnDef<
-  HttpRequestValueRow<Stored>
-> {
+/** How many actions use each row; a stored row's come from the dependency graph, so callers need its feature. */
+export function getUsedByColumn<Stored extends { id: number }>(
+  kind: HttpRequestValueKind,
+): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
   return {
     id: "used-by",
-    accessorFn: (row) => row.usedBy.length,
     header: t`Used by`,
     minWidth: 100,
-    cell: ({ row }) => {
-      const count = row.original.usedBy.length;
-      return ngettext(msgid`${count} action`, `${count} actions`, count);
-    },
+    cell: ({ row }) => <UsedByCount kind={kind} row={row.original} />,
   };
+}
+
+function UsedByCount({
+  kind,
+  row,
+}: {
+  kind: HttpRequestValueKind;
+  row: HttpRequestValueRow<{ id: number }>;
+}) {
+  const count = useHttpRequestValueUsages(kind, row)?.length;
+  return count === undefined
+    ? null
+    : ngettext(msgid`${count} action`, `${count} actions`, count);
 }
 
 export function getActionsColumn<Stored>(

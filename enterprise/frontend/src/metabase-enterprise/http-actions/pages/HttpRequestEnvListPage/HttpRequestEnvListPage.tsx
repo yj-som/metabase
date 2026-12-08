@@ -6,6 +6,7 @@ import {
   useDeleteHttpRequestEnvMutation,
   useListHttpRequestEnvsQuery,
 } from "metabase-enterprise/api";
+import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type { HttpRequestEnv, StoredHttpRequestEnv } from "metabase-types/api";
 
 import { HttpRequestEnvModal } from "../../components/HttpRequestEnvModal";
@@ -71,6 +72,8 @@ function getColumns(
         );
       },
     },
-    getUsedByColumn(),
+    ...(hasPremiumFeature("dependencies")
+      ? [getUsedByColumn<StoredHttpRequestEnv>("env")]
+      : []),
   ];
 }

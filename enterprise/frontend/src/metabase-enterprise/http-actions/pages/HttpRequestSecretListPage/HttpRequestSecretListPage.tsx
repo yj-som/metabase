@@ -6,6 +6,7 @@ import {
   useDeleteHttpRequestSecretMutation,
   useListHttpRequestSecretsQuery,
 } from "metabase-enterprise/api";
+import { hasPremiumFeature } from "metabase-enterprise/settings";
 import type { StoredHttpRequestSecret } from "metabase-types/api";
 
 import { getStatusColumn } from "../../components/HttpListTable";
@@ -58,7 +59,9 @@ function getColumns(): TreeTableColumnDef<
       ),
       100,
     ),
-    getUsedByColumn(),
+    ...(hasPremiumFeature("dependencies")
+      ? [getUsedByColumn<StoredHttpRequestSecret>("secret")]
+      : []),
     {
       id: "creator",
       accessorFn: (row) => row.stored?.creator?.common_name ?? "",

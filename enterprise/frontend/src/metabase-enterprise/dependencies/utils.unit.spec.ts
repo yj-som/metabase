@@ -27,6 +27,8 @@ import {
   createMockDatabase,
   createMockDocumentDependencyNode,
   createMockDocumentDependencyNodeData,
+  createMockHttpRequestEnvDependencyNode,
+  createMockHttpRequestSecretDependencyNode,
   createMockMeasureDependencyNode,
   createMockParameter,
   createMockSandboxDependencyNode,
@@ -151,6 +153,14 @@ describe("getNodeIcon", () => {
       node: createMockDataAppDependencyNode(),
       expectedIcon: "app",
     },
+    {
+      node: createMockHttpRequestSecretDependencyNode(),
+      expectedIcon: "lock",
+    },
+    {
+      node: createMockHttpRequestEnvDependencyNode(),
+      expectedIcon: "variable",
+    },
   ])("should get the $node.type node icon", ({ node, expectedIcon }) => {
     expect(getNodeIcon(node)).toBe(expectedIcon);
   });
@@ -245,6 +255,20 @@ describe("getNodeLink", () => {
       expectedLink: {
         label: "View this data app",
         url: "/apps/bird-sightings",
+      },
+    },
+    {
+      node: createMockHttpRequestSecretDependencyNode(),
+      expectedLink: {
+        label: "View the secrets",
+        url: "/data-studio/actions/secrets",
+      },
+    },
+    {
+      node: createMockHttpRequestEnvDependencyNode(),
+      expectedLink: {
+        label: "View the variables",
+        url: "/data-studio/actions/variables",
       },
     },
   ])("should get the $node.type node link", ({ node, expectedLink }) => {
@@ -408,6 +432,14 @@ describe("getNodeTypeInfo", () => {
     {
       node: createMockSnippetDependencyNode(),
       expectedTypeInfo: { label: "SQL snippet", color: "text-secondary" },
+    },
+    {
+      node: createMockHttpRequestSecretDependencyNode(),
+      expectedTypeInfo: { label: "Secret", color: "text-secondary" },
+    },
+    {
+      node: createMockHttpRequestEnvDependencyNode(),
+      expectedTypeInfo: { label: "Variable", color: "text-secondary" },
     },
   ])(
     "should get the $node.type node type info",
