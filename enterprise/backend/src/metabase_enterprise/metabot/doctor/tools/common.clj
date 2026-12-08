@@ -10,8 +10,9 @@
   The tools read instance state only through the `:api` functions of the modules that own it (for example
   `premium-features`), never through app-DB queries of their own, so the rules of that state stay in its module.
 
-  Everything a tool returns goes to the AI provider and into the saved conversation. So an output never holds setting
-  values, and each area names the data that its outputs hold. [[tool-output]] puts the whole text through
+  Everything a tool returns goes to the AI provider and into the saved conversation. So an output holds no setting
+  values that a tool reads, and each area names the data that its outputs hold. A log line from `read_logs` can quote
+  a setting value, for example the host of a failed SMTP or LDAP test. [[tool-output]] puts the whole text through
   [[redact/redact]], which does not change the text yet."
   (:require
    [clojure.string :as str]

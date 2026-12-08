@@ -4,6 +4,7 @@
   (:require
    [metabase-enterprise.metabot.doctor.tools.docs :as doctor.docs]
    [metabase-enterprise.metabot.doctor.tools.instance :as doctor.instance]
+   [metabase-enterprise.metabot.doctor.tools.logs :as doctor.logs]
    [metabase-enterprise.metabot.doctor.tools.question :as doctor.question]
    [metabase-enterprise.metabot.doctor.tools.warehouse :as doctor.warehouse]
    [metabase.metabot.agent.profiles :as profiles]
@@ -26,6 +27,7 @@
                      #'doctor.warehouse/database-status-tool
                      #'doctor.warehouse/check-database-connection-tool
                      #'doctor.question/question-status-tool
+                     #'doctor.logs/read-logs-tool
                      #'metabot.tools/read-resource-tool
                      #'metabot.tools/search-tool
                      #'doctor.docs/search-docs-tool
