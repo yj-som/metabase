@@ -25,34 +25,36 @@ import {
 } from "./HttpRequestValuePage";
 
 /** The page of the variable at `variables/:id`, on the tab of the optional `:tab` segment. */
-export function HttpRequestEnvPage() {
+export function HttpRequestVariablePage() {
   const params = useParams<{ id: string; tab?: string }>();
-  const envId = Urls.extractEntityId(params.id);
+  const variableId = Urls.extractEntityId(params.id);
   const {
-    currentData: env,
+    currentData: variable,
     isFetching,
     error,
-  } = useGetHttpRequestVariableQuery(envId ?? skipToken);
+  } = useGetHttpRequestVariableQuery(variableId ?? skipToken);
 
-  if (env === undefined) {
+  if (variable === undefined) {
     return (
       <Center h="100%">
         <LoadingAndErrorWrapper
           loading={isFetching}
-          error={envId === undefined ? t`Variable not found.` : error}
+          error={variableId === undefined ? t`Variable not found.` : error}
         />
       </Center>
     );
   }
-  return <EnvPage key={env.id} env={env} tab={params.tab} />;
+  return (
+    <VariablePage key={variable.id} variable={variable} tab={params.tab} />
+  );
 }
 
 /** The page that creates a variable, named after the `name` search parameter when there is one. */
-export function NewHttpRequestEnvPage() {
+export function NewHttpRequestVariablePage() {
   const [searchParams] = useSearchParams();
   return (
-    <EnvPage
-      env={undefined}
+    <VariablePage
+      variable={undefined}
       initialName={searchParams.get("name") ?? ""}
       tab={undefined}
     />
@@ -69,20 +71,20 @@ const getValidationSchema = () =>
 const getDefaultedValidationSchema = () =>
   getValidationSchema().shape({ value: Yup.string().default("") });
 
-type HttpRequestEnvValues = Yup.InferType<
+type HttpRequestVariableValues = Yup.InferType<
   ReturnType<typeof getValidationSchema>
 >;
 
 const getValues = (
-  env: StoredHttpRequestVariable | undefined,
+  variable: StoredHttpRequestVariable | undefined,
   initialName = "",
-): HttpRequestEnvValues => ({
-  name: env?.name ?? initialName,
-  value: env?.value ?? "",
+): HttpRequestVariableValues => ({
+  name: variable?.name ?? initialName,
+  value: variable?.value ?? "",
 });
 
-type EnvPageProps = {
-  env: StoredHttpRequestVariable | undefined;
+type VariablePageProps = {
+  variable: StoredHttpRequestVariable | undefined;
   initialName?: string;
   tab: string | undefined;
 };
@@ -91,30 +93,30 @@ type EnvPageProps = {
  * The page of a variable of this instance, which requests read as `{{variables.name}}`, or of a new one. Saving a
  * variable with a default with an empty value deletes it, so that its actions use the default again.
  */
-function EnvPage({ env, initialName, tab }: EnvPageProps) {
-  const [createEnv] = useCreateHttpRequestVariableMutation();
-  const [updateEnv] = useUpdateHttpRequestVariableMutation();
-  const [deleteEnv] = useDeleteHttpRequestVariableMutation();
+function VariablePage({ variable, initialName, tab }: VariablePageProps) {
+  const [createVariable] = useCreateHttpRequestVariableMutation();
+  const [updateVariable] = useUpdateHttpRequestVariableMutation();
+  const [deleteVariable] = useDeleteHttpRequestVariableMutation();
   const validationSchema = useMemo(getValidationSchema, []);
   const defaultedValidationSchema = useMemo(getDefaultedValidationSchema, []);
   const defaultLabel =
-    env !== undefined ? getVariableDefaultLabel(env) : undefined;
+    variable !== undefined ? getVariableDefaultLabel(variable) : undefined;
   const form: HttpRequestValueForm<
-    HttpRequestEnvValues,
+    HttpRequestVariableValues,
     StoredHttpRequestVariable
   > = {
-    initialValues: getValues(env, initialName),
+    initialValues: getValues(variable, initialName),
     validationSchema:
       defaultLabel === undefined ? validationSchema : defaultedValidationSchema,
     submit: async ({ name, value }) => {
-      if (env === undefined) {
-        return createEnv({ name, value }).unwrap();
+      if (variable === undefined) {
+        return createVariable({ name, value }).unwrap();
       }
       if (value === "" && defaultLabel !== undefined) {
-        await deleteEnv(env.id).unwrap();
+        await deleteVariable(variable.id).unwrap();
         return undefined;
       }
-      return updateEnv({ id: env.id, name, value }).unwrap();
+      return updateVariable({ id: variable.id, name, value }).unwrap();
     },
     getValues: (saved) => getValues(saved),
   };
@@ -122,10 +124,10 @@ function EnvPage({ env, initialName, tab }: EnvPageProps) {
   return (
     <HttpRequestValuePage
       kind="variable"
-      stored={env}
+      stored={variable}
       tabSegment={tab}
       form={form}
-      onDelete={(stored) => deleteEnv(stored.id).unwrap()}
+      onDelete={(stored) => deleteVariable(stored.id).unwrap()}
     >
       <FormTextInput
         name="value"

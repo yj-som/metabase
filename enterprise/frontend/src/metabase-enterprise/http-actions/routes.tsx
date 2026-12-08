@@ -13,8 +13,8 @@ type PageName =
   | "HttpRequestSecretPage"
   | "NewHttpRequestSecretPage"
   | "HttpRequestVariableListPage"
-  | "HttpRequestEnvPage"
-  | "NewHttpRequestEnvPage";
+  | "HttpRequestVariablePage"
+  | "NewHttpRequestVariablePage";
 
 const page = (name: PageName) => () =>
   loadPages().then((pages) => ({ Component: pages[name] }));
@@ -59,8 +59,11 @@ export function getDataActionRoutes(IsAdmin: ComponentType) {
       <Route path="secrets/new" lazy={page("NewHttpRequestSecretPage")} />
       <Route path="secrets/:id/:tab?" lazy={page("HttpRequestSecretPage")} />
       <Route path="variables" lazy={page("HttpRequestVariableListPage")} />
-      <Route path="variables/new" lazy={page("NewHttpRequestEnvPage")} />
-      <Route path="variables/:id/:tab?" lazy={page("HttpRequestEnvPage")} />
+      <Route path="variables/new" lazy={page("NewHttpRequestVariablePage")} />
+      <Route
+        path="variables/:id/:tab?"
+        lazy={page("HttpRequestVariablePage")}
+      />
       <Route path="new/http/:tab?" lazy={newHttpActionPage} />
       <Route
         path="new/template/:providerId/:templateId/:tab?"

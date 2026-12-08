@@ -162,11 +162,11 @@ export function newDataStudioHttpActionSecret(name?: string) {
 }
 
 export function dataStudioHttpActionVariable(
-  envId: number,
+  variableId: number,
   tab?: DataStudioHttpRequestValueTab,
 ) {
   return withHttpRequestValueTab(
-    `${dataStudioHttpActionVariables()}/${envId}`,
+    `${dataStudioHttpActionVariables()}/${variableId}`,
     tab,
   );
 }
