@@ -1,9 +1,15 @@
+import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
 import {
+  setupDeleteTestFixtureEndpoint,
+  setupDeleteTestFixtureEndpointError,
   setupGetTestFixtureEndpoint,
   setupGetTestFixtureEndpointError,
+  setupUpdateTestFixtureEndpoint,
 } from "__support__/server-mocks";
+import { mockSettings } from "__support__/settings";
+import { createMockState } from "__support__/state";
 import {
   mockGetBoundingClientRect,
   renderWithProviders,
@@ -31,21 +37,49 @@ const FIXTURE = createMockTestFixture({
 
 type SetupOpts = {
   initialRoute?: string;
+  isRemoteSyncReadOnly?: boolean;
 };
 
 function setup({
   initialRoute = Urls.dataStudioTestFixture(FIXTURE.id),
+  isRemoteSyncReadOnly = false,
 }: SetupOpts = {}) {
   mockGetBoundingClientRect({ width: 1000, height: 600 });
   setupGetTestFixtureEndpoint(FIXTURE);
   setupGetTestFixtureEndpointError(99, 404, "Not found.");
   renderWithProviders(
-    <Route
-      path="/data-studio/test-fixtures/:fixtureId"
-      element={<TestFixturePage />}
-    />,
-    { withRouter: true, initialRoute },
+    <>
+      <Route
+        path="/data-studio/test-fixtures/:fixtureId"
+        element={<TestFixturePage />}
+      />
+      <Route
+        path="/data-studio/test-fixtures"
+        element={<div>Fixture list</div>}
+      />
+    </>,
+    {
+      withRouter: true,
+      withUndos: true,
+      initialRoute,
+      storeInitialState: createMockState({
+        settings: mockSettings({
+          "remote-sync-enabled": isRemoteSyncReadOnly,
+          "remote-sync-type": isRemoteSyncReadOnly ? "read-only" : null,
+        }),
+      }),
+    },
   );
+}
+
+async function openDeleteModal() {
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Test fixture options" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: /Delete/ }),
+  );
+  return screen.findByRole("dialog");
 }
 
 describe("TestFixturePage", () => {
@@ -87,5 +121,89 @@ describe("TestFixturePage", () => {
     expect(
       fetchMock.callHistory.called("path:/api/ee/test-fixture/not-a-number"),
     ).toBe(false);
+  });
+
+  it("saves an edited cell", async () => {
+    setupUpdateTestFixtureEndpoint(
+      {
+        id: FIXTURE.id,
+        name: "Two orders",
+        columns: FIXTURE.columns,
+        rows: [
+          { id: 1, total: 12.5 },
+          { id: 2, total: 25 },
+        ],
+      },
+      FIXTURE,
+    );
+    setup();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Edit/ }));
+    await userEvent.clear(screen.getByLabelText("Row 1, total"));
+    await userEvent.type(screen.getByLabelText("Row 1, total"), "12.5");
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Test fixture updated")).toBeInTheDocument();
+    expect(fetchMock.callHistory.called("update-test-fixture")).toBe(true);
+    expect(screen.getByRole("button", { name: /Edit/ })).toBeInTheDocument();
+  });
+
+  it("drops the edits on cancel", async () => {
+    setup();
+
+    await userEvent.click(await screen.findByRole("button", { name: /Edit/ }));
+    await userEvent.clear(screen.getByLabelText("Row 1, total"));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    const rows = screen.getByRole("region", { name: "Rows" });
+    expect(within(rows).getByText("10.5")).toBeInTheDocument();
+    expect(fetchMock.callHistory.called("update-test-fixture")).toBe(false);
+  });
+
+  it("deletes the fixture and goes back to the list", async () => {
+    setupDeleteTestFixtureEndpoint(FIXTURE.id);
+    setup();
+
+    const dialog = await openDeleteModal();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete" }),
+    );
+
+    expect(await screen.findByText("Fixture list")).toBeInTheDocument();
+    expect(fetchMock.callHistory.called("delete-test-fixture")).toBe(true);
+  });
+
+  it("shows why a fixture that tests use cannot be deleted", async () => {
+    setupDeleteTestFixtureEndpointError(
+      FIXTURE.id,
+      'Test fixture "Two orders" is used by these tests: "Keeps paid orders".',
+    );
+    setup();
+
+    const dialog = await openDeleteModal();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete" }),
+    );
+
+    expect(
+      await within(dialog).findByText(
+        'Test fixture "Two orders" is used by these tests: "Keeps paid orders".',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Fixture list")).not.toBeInTheDocument();
+  });
+
+  it("cannot be edited or deleted when synced content is read-only", async () => {
+    setup({ isRemoteSyncReadOnly: true });
+
+    expect(
+      await screen.findByRole("region", { name: "Rows" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Edit/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Test fixture options" }),
+    ).not.toBeInTheDocument();
   });
 });

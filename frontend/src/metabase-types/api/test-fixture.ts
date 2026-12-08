@@ -14,3 +14,11 @@ export type TestFixture = {
   created_at: string;
   updated_at: string;
 };
+
+export type CreateTestFixtureRequest = Pick<
+  TestFixture,
+  "name" | "columns" | "rows"
+>;
+
+export type UpdateTestFixtureRequest = Pick<TestFixture, "id"> &
+  Partial<CreateTestFixtureRequest>;

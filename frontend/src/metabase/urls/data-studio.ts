@@ -418,6 +418,10 @@ export function dataStudioTestFixtures() {
   return `${dataStudio()}/test-fixtures`;
 }
 
+export function newDataStudioTestFixture() {
+  return `${dataStudioTestFixtures()}/new`;
+}
+
 export function dataStudioTestFixture(fixtureId: TestFixtureId) {
   return `${dataStudioTestFixtures()}/${fixtureId}`;
 }
