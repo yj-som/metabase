@@ -1,18 +1,18 @@
 import { useCallback } from "react";
 import { t } from "ttag";
 
-import { VERIFIED_MODELS_SETTING_KEY } from "metabase/browse/models";
-import type { ModelFilterControlsProps } from "metabase/plugins";
 import { useUserSetting } from "metabase/settings";
 
-import { VerifiedToggle } from "./VerifiedToggle";
+import { VerifiedToggle } from "../components/VerifiedToggle";
 
-/**
- * This was originally designed to support multiple filters but it currently
- * just supports one.
- *
- * The Browse metrics page has a similar component
- */
+import { VERIFIED_MODELS_SETTING_KEY } from "./selectors";
+import type { ModelFilterSettings } from "./types";
+
+type ModelFilterControlsProps = {
+  modelFilters: ModelFilterSettings;
+  setModelFilters: (settings: ModelFilterSettings) => void;
+};
+
 export const ModelFilterControls = ({
   modelFilters,
   setModelFilters,
