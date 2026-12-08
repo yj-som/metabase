@@ -78,7 +78,9 @@
                   (first (sql/format (#'semantic.index/semantic-search-query
                                       {:table-name "idx_tbl"}
                                       [0.1 0.2 0.3]
-                                      (cond-> {:search-string "pasta" :archived? false :vector-search-strategy strategy}
+                                      (cond-> {:search-string "pasta"
+                                               :archived?     false
+                                               :vector-search {:strategy strategy}}
                                         selection (assoc :vector-selection selection)))
                                      :quoted true)))]
         (testing "the default and :cutoff drop hits past the cutoff in SQL"
@@ -161,9 +163,9 @@
                                   :embeddable_text title
                                   :legacy_input {:id id, :model "card"}))
               embedding  [1.0 0.0 0.0 0.0]
-              ctx        {:search-string          "quixotic"
-                          :archived?              false
-                          :vector-search-strategy :brute-force}
+              ctx        {:search-string "quixotic"
+                          :archived?     false
+                          :vector-search {:strategy :brute-force}}
               scored     (fn [rule]
                            (let [query (#'semantic.index/scored-search-query
                                         @index embedding (assoc ctx :vector-selection rule) {})]
