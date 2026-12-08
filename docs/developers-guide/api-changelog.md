@@ -44,10 +44,10 @@ summary: Breaking changes to the Metabase API, listed by release.
     `404` for an archived action of any other type.
   - `GET /api/action` and `GET /api/action/:id` return each HTTP action with `status: {status, reasons}`. `status` is
     `ok`, `needs-setup` when a secret or env value it uses isn't set (an env slot with a `default` counts as set) or it
-    signs the user's identity and JWT SSO or the identity origins aren't set up, or `broken` when its template is
-    unknown or doesn't resolve, its row holds no definition, or its definition was stored unchecked, by an import
-    without the data apps feature, and doesn't pass the checks. `reasons` say what is missing or wrong. A call of a
-    `broken` action answers `400` with the `error-code` `not-configured`.
+    signs the user's identity and JWT SSO isn't set up, or `broken` when its template is unknown or doesn't resolve,
+    its row holds no definition, or its definition was stored unchecked, by an import without the data apps feature,
+    and doesn't pass the checks. `reasons` say what is missing or wrong. A call of a `broken` action answers `400`
+    with the `error-code` `not-configured`.
   - `POST /api/action/:id/execute` runs an HTTP action only for a data app that lists it in its `allowed_actions`,
     called by a user who can open the app and one of whose groups can read the action's `data-actions` collection,
     or its root for an action at the root, or for a data app's dev preview that a superuser's API key authenticates

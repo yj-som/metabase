@@ -11,7 +11,7 @@ type DataActionsHeaderProps = {
   actions?: ReactNode;
 };
 
-/** The header of the Data actions page's Secrets, Variables and Identity tabs. */
+/** The header of the Data actions page's Secrets and Variables tabs. */
 export function DataActionsHeader({ actions }: DataActionsHeaderProps) {
   return (
     <PaneHeader

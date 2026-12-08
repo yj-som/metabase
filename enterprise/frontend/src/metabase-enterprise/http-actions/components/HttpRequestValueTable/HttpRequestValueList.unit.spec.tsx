@@ -313,17 +313,5 @@ describe("HttpRequestValueList", () => {
         within(row).getByRole("button", { name: "crm_api_token options" }),
       ).toBeEnabled();
     });
-
-    it("doesn't show the identity setup, which has its own tab", async () => {
-      setup();
-
-      await findRow("crm_api_token");
-      expect(
-        screen.queryByRole("region", { name: "Identity" }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByLabelText("Origins that receive the identity"),
-      ).not.toBeInTheDocument();
-    });
   });
 });

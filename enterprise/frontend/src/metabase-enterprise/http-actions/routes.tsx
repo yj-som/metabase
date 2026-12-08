@@ -14,8 +14,7 @@ type PageName =
   | "NewHttpRequestSecretPage"
   | "HttpRequestEnvListPage"
   | "HttpRequestEnvPage"
-  | "NewHttpRequestEnvPage"
-  | "HttpRequestIdentityPage";
+  | "NewHttpRequestEnvPage";
 
 const page = (name: PageName) => () =>
   loadPages().then((pages) => ({ Component: pages[name] }));
@@ -62,7 +61,6 @@ export function getDataActionRoutes(IsAdmin: ComponentType) {
       <Route path="variables" lazy={page("HttpRequestEnvListPage")} />
       <Route path="variables/new" lazy={page("NewHttpRequestEnvPage")} />
       <Route path="variables/:id/:tab?" lazy={page("HttpRequestEnvPage")} />
-      <Route path="identity" lazy={page("HttpRequestIdentityPage")} />
       <Route path="new/http/:tab?" lazy={newHttpActionPage} />
       <Route
         path="new/template/:providerId/:templateId/:tab?"

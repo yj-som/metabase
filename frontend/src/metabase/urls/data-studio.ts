@@ -175,10 +175,6 @@ export function newDataStudioHttpActionVariable(name?: string) {
   return newHttpRequestValue(dataStudioHttpActionVariables(), name);
 }
 
-export function dataStudioHttpActionIdentity() {
-  return `${dataStudioActions()}/identity`;
-}
-
 /** The tabs of an HTTP action's page besides its definition, by their URL segment. */
 export type DataStudioHttpActionTab =
   | "parameters"

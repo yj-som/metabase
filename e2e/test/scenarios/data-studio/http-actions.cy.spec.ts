@@ -443,17 +443,6 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       "contain",
       H.HTTP_ACTIONS_TEST_BACKEND_URL,
     );
-
-    cy.findByRole("tab", { name: "Identity" }).click();
-    cy.findByLabelText("Origins that receive the identity").type(
-      H.HTTP_ACTIONS_TEST_BACKEND_URL,
-    );
-    cy.findByTestId("data-actions-header")
-      .findByRole("button", { name: "Save" })
-      .click();
-    cy.findByTestId("data-actions-header")
-      .findByRole("button", { name: "Save" })
-      .should("not.exist");
   });
 });
 

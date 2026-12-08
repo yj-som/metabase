@@ -177,7 +177,7 @@ function setupDataStudioRoute({
       "data-apps": hasDataAppsFeature,
     }),
   });
-  // the pages of the Secrets, Variables and Identity tabs, and of a secret and a variable
+  // the pages of the Secrets and Variables tabs, and of a secret and a variable
   setupHttpRequestItemsEndpoints("secret", [createMockHttpRequestSecret()]);
   setupHttpRequestItemsEndpoints("env", [createMockHttpRequestEnv()]);
   setupStatefulSettingsEndpoints(settings.values);
@@ -219,10 +219,6 @@ describe("Data Studio HTTP action routes under Data actions", () => {
     {
       route: "/data-studio/actions/variables",
       testId: "http-action-variables-page",
-    },
-    {
-      route: "/data-studio/actions/identity",
-      testId: "http-action-identity-page",
     },
     {
       route: "/data-studio/actions/secrets/1",

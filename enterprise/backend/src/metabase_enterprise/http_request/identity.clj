@@ -8,7 +8,6 @@
    [clojure.string :as str]
    [metabase-enterprise.http-request.schema :as http-request.schema]
    [metabase-enterprise.http-request.send :as send]
-   [metabase-enterprise.http-request.settings :as http-request.settings]
    [metabase-enterprise.sso.identity-token :as identity-token]
    [metabase-enterprise.sso.settings :as sso-settings]
    [metabase.premium-features.core :as premium-features]
@@ -34,17 +33,6 @@
 
     (str/blank? (sso-settings/jwt-shared-secret))
     (tru "Sending the user''s identity requires the JWT SSO secret, which isn''t set.")))
-
-(defn- check-origin
-  "Throws a 400 `not-configured` unless `request-origin` is among `http-request-identity-allowed-origins`."
-  [request-origin]
-  (when-not (send/allowed-origin? request-origin (http-request.settings/http-request-identity-allowed-origins))
-    (throw (send/error
-            400 "not-configured"
-            (if request-origin
-              (tru "The user''s identity can''t be sent to {0}, which isn''t among the origins allowed to receive it."
-                   (send/origin-string request-origin))
-              (tru "The user''s identity can only be sent to an http or https URL with a host."))))))
 
 (defn- user-claims
   "The claims about `user`, under the names JWT SSO login reads them from."
@@ -85,12 +73,15 @@
                            [:claims [:map-of :string :any]]]
   "The JWT for the `X-Metabase-Identity` header of a request, as `:token`: who `user` is, bound to the request, valid
   for 60 seconds, signed with the JWT SSO shared secret and marked so JWT login refuses it. `:claims` leave out `jti`,
-  `iat` and `exp`, which are new on each call. Throws a 400 `not-configured` when it can't sign for the origin."
+  `iat` and `exp`, which are new on each call. Throws a 400 `not-configured` when this instance can't sign, or `url`
+  isn't an http or https URL with a host."
   [{:keys [user url] :as identity-request} :- ::http-request.schema/identity-request]
   (when-let [error (signing-error)]
     (throw (send/error 400 "not-configured" error)))
   (let [request-origin (send/origin url)]
-    (check-origin request-origin)
+    (when-not request-origin
+      (throw (send/error 400 "not-configured"
+                         (tru "The user''s identity can only be sent to an http or https URL with a host."))))
     ;; string keys throughout, and the request's claims last, so an attribute setting named like one of them (`aud`)
     ;; is replaced rather than sent twice
     (let [claims (merge (user-claims user) (request-claims identity-request request-origin (buddy-util/now)))]
@@ -98,12 +89,7 @@
        :claims (dissoc claims "jti" "iat" "exp")})))
 
 (mu/defn identity-setup-errors :- [:sequential :string]
-  "What keeps this instance from signing any user's identity, in [[sign-identity]]'s words: no JWT SSO, no shared
-  secret, or no origin allowed to receive it. A request's own origin is for [[sign-identity]] to check."
+  "What keeps this instance from signing any user's identity, in [[sign-identity]]'s words: no JWT SSO, or no shared
+  secret."
   []
-  (let [error (signing-error)]
-    (cond-> []
-      error (conj error)
-      (and (premium-features/has-feature? :sso-jwt)
-           (empty? (http-request.settings/http-request-identity-allowed-origins)))
-      (conj (tru "No origin is allowed to receive the user''s identity: add one to Origins that receive the identity, on the Identity tab.")))))
+  (if-let [error (signing-error)] [error] []))

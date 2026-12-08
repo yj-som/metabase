@@ -32,11 +32,10 @@ describe("scenarios > data apps > HTTP actions", () => {
     H.activateToken("bleeding-edge");
     H.launchHttpActionsTestBackend();
 
-    cy.log("point the actions at the test backend, and let it get identity");
+    cy.log(
+      "point the actions at the test backend, and sign the identity with the JWT SSO secret",
+    );
     enableJwtAuth();
-    H.updateSetting("http-request-identity-allowed-origins", [
-      H.HTTP_ACTIONS_TEST_BACKEND_URL,
-    ]);
     H.createHttpActionsCrmValues();
 
     cy.log("import the app and the actions it lists");

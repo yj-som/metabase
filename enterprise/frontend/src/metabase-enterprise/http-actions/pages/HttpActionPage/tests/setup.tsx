@@ -14,6 +14,7 @@ import {
   setupHttpRequestItemsEndpoints,
   setupListDataAppsEndpoint,
   setupResolveHttpActionEndpoint,
+  setupSettingsEndpoints,
 } from "__support__/server-mocks";
 import { mockRemoteSyncSettings } from "__support__/settings";
 import { createMockState } from "__support__/state";
@@ -35,7 +36,12 @@ import type {
   HttpRequestEnv,
   HttpRequestSecret,
 } from "metabase-types/api";
-import { createMockCollection, createMockUser } from "metabase-types/api/mocks";
+import {
+  createMockCollection,
+  createMockSettingDefinition,
+  createMockTokenFeatures,
+  createMockUser,
+} from "metabase-types/api/mocks";
 
 import { getDataActionRoutes } from "../../../routes";
 import { SavedHttpActionPage } from "../HttpActionPage";
@@ -54,6 +60,9 @@ export type SetupHttpActionPageOpts = {
   hasDependencies?: boolean;
   /** The Data actions folders the actions are in, besides the root. */
   collections?: Collection[];
+  /** Whether the JWT SSO secret, which signs the user's identity, is set. */
+  isJwtSecretSet?: boolean;
+  hasJwtFeature?: boolean;
 };
 
 function DependencyGraphPageStub() {
@@ -91,6 +100,8 @@ export function setupHttpActionPage({
   isRemoteSyncReadOnly = false,
   hasDependencies = false,
   collections = [],
+  isJwtSecretSet = true,
+  hasJwtFeature = true,
 }: SetupHttpActionPageOpts) {
   mockGetBoundingClientRect({ width: 1000, height: 1000 });
   setupCollectionByIdEndpoint({
@@ -105,6 +116,12 @@ export function setupHttpActionPage({
   if (resolution !== undefined) {
     setupResolveHttpActionEndpoint(resolution);
   }
+  setupSettingsEndpoints([
+    createMockSettingDefinition({
+      key: "jwt-shared-secret",
+      value: isJwtSecretSet ? "**********cret" : null,
+    }),
+  ]);
   setupListDataAppsEndpoint(apps);
   apps.forEach(({ slug }) => {
     setupDataAppGroupsEndpoint(slug, []);
@@ -112,7 +129,9 @@ export function setupHttpActionPage({
   });
   const state = createMockState({
     currentUser: createMockUser({ is_superuser: true }),
-    settings: mockRemoteSyncSettings(isRemoteSyncReadOnly),
+    settings: mockRemoteSyncSettings(isRemoteSyncReadOnly, {
+      "token-features": createMockTokenFeatures({ sso_jwt: hasJwtFeature }),
+    }),
   });
 
   if (hasDependencies) {

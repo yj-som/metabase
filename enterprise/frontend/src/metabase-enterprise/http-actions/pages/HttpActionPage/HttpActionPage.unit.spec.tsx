@@ -667,6 +667,69 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
     });
 
+    it("can't send the identity until the JWT SSO secret is set, and links to its settings", async () => {
+      setup({ isJwtSecretSet: false });
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      await waitFor(() => expect(identity).toBeDisabled());
+      expect(
+        screen.getByText(
+          "Sending the user's identity requires the JWT SSO secret, which isn't set.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("link", { name: "JWT SSO settings" }),
+      ).toHaveAttribute("href", "/admin/settings/authentication/jwt");
+    });
+
+    it("can't send the identity on a plan without JWT SSO", async () => {
+      setup({ hasJwtFeature: false });
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      await waitFor(() => expect(identity).toBeDisabled());
+      expect(
+        screen.getByText(
+          "Sending the user's identity requires JWT SSO, which isn't available on your plan.",
+        ),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "JWT SSO settings" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("turns off the identity of an action that sends it without the JWT SSO secret, and not back on", async () => {
+      const { http_action } = REQUEST_DISCOUNT;
+      setup({
+        action: {
+          ...REQUEST_DISCOUNT,
+          http_action: {
+            ...http_action,
+            request: { ...http_action.request, sign_identity: true },
+          },
+        },
+        isJwtSecretSet: false,
+      });
+
+      const identity = await screen.findByRole("switch", {
+        name: /^Send the user's identity/,
+      });
+      expect(
+        await screen.findByText(
+          "Sending the user's identity requires the JWT SSO secret, which isn't set.",
+        ),
+      ).toBeInTheDocument();
+      expect(identity).toBeChecked();
+      expect(identity).toBeEnabled();
+
+      await userEvent.click(identity);
+      expect(identity).not.toBeChecked();
+      expect(identity).toBeDisabled();
+    });
+
     it("drops a field that is set, saved and then cleared, and writes back what the server stored", async () => {
       setup();
       // as a server that stores an empty query map the save didn't send

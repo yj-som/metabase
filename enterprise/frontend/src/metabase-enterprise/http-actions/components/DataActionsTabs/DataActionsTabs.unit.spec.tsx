@@ -8,7 +8,6 @@ describe("DataActionsTabs", () => {
     { tab: "Actions", href: "/data-studio/actions" },
     { tab: "Secrets", href: "/data-studio/actions/secrets" },
     { tab: "Variables", href: "/data-studio/actions/variables" },
-    { tab: "Identity", href: "/data-studio/actions/identity" },
   ])(
     "selects the $tab tab at its URL with a trailing slash, and links it to $href",
     ({ tab, href }) => {

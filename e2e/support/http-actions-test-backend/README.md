@@ -17,8 +17,7 @@ Metabase needs:
 - `MB_HTTP_REQUEST_ALLOWED_NETWORKS=allow-all`, since the default blocks localhost. The e2e runner sets it.
 - Secret `crm_api_token` = `crm-test-token` with allowed origin `http://127.0.0.1:4600`, and env value `crm_base_url` =
   `http://127.0.0.1:4600`. Use `127.0.0.1`, not `localhost`, which can resolve to `::1`.
-- For `sign_identity`: JWT SSO with the same shared secret, and `http://127.0.0.1:4600` in
-  `http-request-identity-allowed-origins`.
+- For `sign_identity`: JWT SSO with the same shared secret.
 - Read on the Data actions root for the viewers' groups, so they can run the actions there in the apps that list them.
 
 `data_actions/` holds HTTP actions that call it, which `syncHttpActionsRepository` copies to the Data actions root

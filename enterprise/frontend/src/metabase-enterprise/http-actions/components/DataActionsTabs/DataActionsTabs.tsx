@@ -3,11 +3,10 @@ import { t } from "ttag";
 import { PillTabNavigation } from "metabase/common/components/PillTabNavigation";
 import * as Urls from "metabase/urls";
 
-/** The Data actions page's tabs: the actions, the secrets, the variables and the identity of HTTP actions. */
+/** The Data actions page's tabs: the actions, and the secrets and variables of HTTP actions. */
 export function DataActionsTabs() {
   const secretsUrl = Urls.dataStudioHttpActionSecrets();
   const variablesUrl = Urls.dataStudioHttpActionVariables();
-  const identityUrl = Urls.dataStudioHttpActionIdentity();
   // by prefix, so that a URL with a trailing slash selects its tab too
   const isUnder = (url: string) => (pathname: string) =>
     pathname.startsWith(url);
@@ -20,9 +19,7 @@ export function DataActionsTabs() {
           to: Urls.dataStudioActions(),
           icon: "bolt",
           isSelected: (pathname) =>
-            !isUnder(secretsUrl)(pathname) &&
-            !isUnder(variablesUrl)(pathname) &&
-            !isUnder(identityUrl)(pathname),
+            !isUnder(secretsUrl)(pathname) && !isUnder(variablesUrl)(pathname),
         },
         {
           label: t`Secrets`,
@@ -35,12 +32,6 @@ export function DataActionsTabs() {
           to: variablesUrl,
           icon: "variable",
           isSelected: isUnder(variablesUrl),
-        },
-        {
-          label: t`Identity`,
-          to: identityUrl,
-          icon: "person",
-          isSelected: isUnder(identityUrl),
         },
       ]}
     />

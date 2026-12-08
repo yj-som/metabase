@@ -30,15 +30,14 @@ import {
   ErrorList,
   FormSection,
   NumberField,
-  SwitchField,
   useFormReadOnly,
 } from "../HttpActionForm";
 import { getSetNames } from "../HttpRequestValueTable";
-import { IdentityTrustAlert } from "../IdentityTrustAlert";
 
 import { DeclaredNamesSection } from "./DeclaredNamesSection";
 import { HttpRequestBodyEditor } from "./HttpRequestBodyEditor";
 import { EMPTY_ROW, HttpRequestEntryList } from "./HttpRequestEntryList";
+import { IdentitySection } from "./IdentitySection";
 import { PlaceholderField } from "./PlaceholderInput";
 
 const REQUEST_KEY = "http_action.request";
@@ -167,15 +166,10 @@ export function HttpRequestEditor({ envDefaults }: HttpRequestEditorProps) {
           aria-label={t`Timeout`}
         />
       </FormSection>
-      <FormSection label={t`Identity`}>
-        <SwitchField
-          name={`${REQUEST_KEY}.sign_identity`}
-          label={t`Send the user's identity`}
-          // eslint-disable-next-line metabase/no-literal-metabase-strings -- HTTP header name
-          description={t`Adds an X-Metabase-Identity header: a token that says who the user is, signed with the JWT SSO secret, which the service checks with the same secret.`}
-        />
-        {request.sign_identity && <IdentityTrustAlert />}
-      </FormSection>
+      <IdentitySection
+        name={`${REQUEST_KEY}.sign_identity`}
+        isOn={request.sign_identity ?? false}
+      />
       <DeclaredNamesSection
         name="http_action.secrets"
         label={t`Secrets`}

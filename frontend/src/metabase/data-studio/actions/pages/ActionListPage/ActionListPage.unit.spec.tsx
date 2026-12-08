@@ -259,12 +259,12 @@ describe("ActionListPage", () => {
     },
   );
 
-  it("shows the Actions, Secrets, Variables and Identity tabs with the feature, and no tabs without it", async () => {
+  it("shows the Actions, Secrets and Variables tabs with the feature, and no tabs without it", async () => {
     setup({ hasDataAppsFeature: true });
 
     expect(
       (await screen.findAllByRole("tab")).map((tab) => tab.textContent),
-    ).toEqual(["Actions", "Secrets", "Variables", "Identity"]);
+    ).toEqual(["Actions", "Secrets", "Variables"]);
     expect(screen.getByRole("tab", { name: "Actions" })).toHaveAttribute(
       "aria-selected",
       "true",
