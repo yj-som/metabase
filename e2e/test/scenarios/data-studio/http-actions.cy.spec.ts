@@ -90,14 +90,12 @@ describe("scenarios > data studio > HTTP actions", () => {
     // typing would trigger the editor's bracket closing and completions
     H.codeMirrorHelpers("http-request-editor", {}).paste(TAG_DEAL_BODY);
     cy.findByRole("region", { name: "Secrets" }).within(() => {
-      cy.findByRole("button", { name: /crm_api_token/ }).click();
       cy.findByRole("listitem", { name: "crm_api_token" }).should(
         "contain",
         "Set",
       );
     });
     cy.findByRole("region", { name: "Variables" }).within(() => {
-      cy.findByRole("button", { name: /crm_base_url/ }).click();
       cy.findByRole("listitem", { name: "crm_base_url" }).should(
         "contain",
         "Set",
