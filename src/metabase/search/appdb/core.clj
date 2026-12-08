@@ -63,8 +63,9 @@
       (update :last_edited_at parse-datetime)))
 
 (defn- view-count-percentiles*
-  [p-value]
-  (into {} (for [{:keys [model vcp]} (search.db/view-count-percentile-rows (search.index/active-table) p-value)]
+  "The `p-value` percentile of the view counts of each model in the index `table`."
+  [table p-value]
+  (into {} (for [{:keys [model vcp]} (search.db/view-count-percentile-rows table p-value)]
              [model vcp])))
 
 (def ^{:private true
@@ -78,7 +79,7 @@
 (defn- query-index
   [table {:keys [search-string] :as search-ctx}]
   (let [weights     (search.config/weights search-ctx)
-        percentiles (view-count-percentiles search.config/view-count-scaling-percentile)
+        percentiles (view-count-percentiles table search.config/view-count-scaling-percentile)
         scorers     (search.scoring/scorers search-ctx percentiles)]
     (->> (search.db/scored-search-rows table search-ctx search-string scorers)
          (map (partial rehydrate weights (keys scorers))))))
