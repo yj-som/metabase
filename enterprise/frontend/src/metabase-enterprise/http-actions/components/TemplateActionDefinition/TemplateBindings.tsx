@@ -3,7 +3,7 @@ import { c, t } from "ttag";
 import _ from "underscore";
 
 import { Link } from "metabase/common/components/Link";
-import { Button, Group, Select, Stack, Text } from "metabase/ui";
+import { Box, Button, Group, Select, Stack, Text } from "metabase/ui";
 import * as Urls from "metabase/urls";
 import {
   useListHttpRequestEnvsQuery,
@@ -21,97 +21,98 @@ import { ErrorList, FormSection, useHttpActionField } from "../HttpActionForm";
 import { HttpRequestSecretModal } from "../HttpRequestSecretModal";
 import { HttpRequestValueStatusBadge } from "../HttpRequestValueTable";
 
-import { DEFINITION_KEY } from "./utils";
+import { ENV_KEY, SECRETS_KEY } from "./utils";
 
-type BindingKind = "secrets" | "env";
-
-/** The secret and variable slots of `provider`, each bound to a name of this instance. */
+/** The secret and variable slots of `provider`, a row each that binds it to a name of this instance. */
 export function TemplateBindings({ provider }: { provider: ActionProvider }) {
   const { secrets: secretSlots = [], env: envSlots = [] } = provider;
   return (
-    <>
-      <TemplateListSection
-        label={t`Secret bindings`}
-        description={c(
-          "{0} is a link to the Secrets tab that reads 'the Secrets tab'",
-        )
-          .jt`The secret each slot of the template sends. Its value is set on this instance, on ${(
-          <Link
-            key="secrets"
-            to={Urls.dataStudioHttpActionSecrets()}
-            variant="brand"
-          >
-            {t`the Secrets tab`}
-          </Link>
-        )}.`}
-        emptyText={t`The template sends no secrets.`}
-        prefix={`${DEFINITION_KEY}.secrets`}
-        slugs={secretSlots.map(({ slot }) => slot)}
-      >
+    <FormSection
+      label={t`Connection`}
+      description={c(
+        "{0} is the name of a service, such as Linear. {1} is a link to the Secrets tab that reads 'the Secrets tab'. {2} is a link to the Variables tab that reads 'the Variables tab'.",
+      )
+        .jt`What the action needs to call ${provider.name}. The values are kept on this instance, on ${(
+        <Link
+          key="secrets"
+          to={Urls.dataStudioHttpActionSecrets()}
+          variant="brand"
+        >
+          {t`the Secrets tab`}
+        </Link>
+      )} and ${(
+        <Link
+          key="variables"
+          to={Urls.dataStudioHttpActionVariables()}
+          variant="brand"
+        >
+          {t`the Variables tab`}
+        </Link>
+      )}.`}
+    >
+      <Stack gap="md">
         {secretSlots.map((slot) => (
           <SecretBinding key={slot.slot} slot={slot} />
         ))}
-      </TemplateListSection>
-      <TemplateListSection
-        label={t`Variable bindings`}
-        description={c(
-          "{0} is a link to the Variables tab that reads 'the Variables tab'",
-        )
-          .jt`The variable each slot of the template reads, such as its API root. Its value is set on this instance, on ${(
-          <Link
-            key="variables"
-            to={Urls.dataStudioHttpActionVariables()}
-            variant="brand"
-          >
-            {t`the Variables tab`}
-          </Link>
-        )}.`}
-        emptyText={t`The template reads no variables.`}
-        prefix={`${DEFINITION_KEY}.env`}
-        slugs={envSlots.map(({ slot }) => slot)}
-      >
         {envSlots.map((slot) => (
           <EnvBinding key={slot.slot} slot={slot} />
         ))}
-      </TemplateListSection>
-    </>
+      </Stack>
+      <ItemErrors
+        prefix={SECRETS_KEY}
+        slugs={secretSlots.map(({ slot }) => slot)}
+      />
+      <ItemErrors prefix={ENV_KEY} slugs={envSlots.map(({ slot }) => slot)} />
+    </FormSection>
   );
 }
 
-type TemplateListSectionProps = {
-  label: string;
-  description: ReactNode;
-  emptyText: string;
-  /** Where the section's errors are. */
+type ItemErrorsProps = {
+  /** Where the errors are. */
   prefix: string;
   /** The items' keys under `prefix`: a slot's name, or an entry's or a parameter's slug. */
   slugs: string[];
   /** Whether an item shows the errors under its key, and not only the one at it. */
   showsNestedErrors?: boolean;
-  children: ReactNode;
 };
 
-/** A section of a template's items, or `emptyText` while it has none, followed by the errors no item shows. */
-export function TemplateListSection({
-  emptyText,
+/** The errors at `prefix` and under it that no item shows. */
+function ItemErrors({
   prefix,
   slugs,
   showsNestedErrors = false,
+}: ItemErrorsProps) {
+  const itemKeys = slugs.map((slug) => `${prefix}.${slug}`);
+  return (
+    <ErrorList
+      prefix={prefix}
+      fieldKeys={showsNestedErrors ? [] : itemKeys}
+      except={showsNestedErrors ? itemKeys : []}
+    />
+  );
+}
+
+type TemplateListSectionProps = ItemErrorsProps & {
+  label: string;
+  description: ReactNode;
+  children: ReactNode;
+};
+
+/** A section of a template's items, followed by the errors no item shows. */
+export function TemplateListSection({
+  prefix,
+  slugs,
+  showsNestedErrors,
   children,
   ...sectionProps
 }: TemplateListSectionProps) {
-  const itemKeys = slugs.map((slug) => `${prefix}.${slug}`);
   return (
     <FormSection {...sectionProps}>
-      {slugs.length > 0 ? (
-        <Stack gap="md">{children}</Stack>
-      ) : (
-        <Text c="text-secondary">{emptyText}</Text>
-      )}
-      <ErrorList
+      <Stack gap="md">{children}</Stack>
+      <ItemErrors
         prefix={prefix}
-        fieldKeys={showsNestedErrors ? [] : itemKeys}
-        except={showsNestedErrors ? itemKeys : []}
+        slugs={slugs}
+        showsNestedErrors={showsNestedErrors}
       />
     </FormSection>
   );
@@ -119,20 +120,21 @@ export function TemplateListSection({
 
 function SecretBinding({ slot }: { slot: ActionProviderSecretSlot }) {
   const { data: secrets } = useListHttpRequestSecretsQuery();
-  const binding = useBinding("secrets", slot);
+  const binding = useBinding(SECRETS_KEY, slot);
   const [isCreating, setIsCreating] = useState(false);
   // undefined while the secrets load
   const isSet = secrets?.some(({ name, set }) => name === binding.name && set);
 
   return (
-    <Group gap="sm" align="flex-end" wrap="nowrap">
-      <BindingSelect binding={binding} values={secrets} />
-      {isSet !== undefined && (
-        <HttpRequestValueStatusBadge isSet={isSet} mb="sm" />
-      )}
-      {!binding.readOnly && isSet === false && (
-        <Button onClick={() => setIsCreating(true)}>{t`Create secret`}</Button>
-      )}
+    <>
+      <BindingSelect binding={binding} values={secrets}>
+        {isSet !== undefined && <HttpRequestValueStatusBadge isSet={isSet} />}
+        {!binding.readOnly && isSet === false && (
+          <Button onClick={() => setIsCreating(true)}>
+            {t`Create secret`}
+          </Button>
+        )}
+      </BindingSelect>
       {isCreating && (
         <HttpRequestSecretModal
           initialName={binding.name}
@@ -141,50 +143,23 @@ function SecretBinding({ slot }: { slot: ActionProviderSecretSlot }) {
           onClose={() => setIsCreating(false)}
         />
       )}
-    </Group>
+    </>
   );
 }
 
-/**
- * A slot shows the value it reads. Another variable is only for an instance that talks to two hosts, so its choice is
- * hidden until it's asked for.
- */
 function EnvBinding({ slot }: { slot: ActionProviderEnvSlot }) {
   const { data: envs } = useListHttpRequestEnvsQuery();
-  const binding = useBinding("env", slot);
-  const [isExpanded, setIsExpanded] = useState(false);
-  const valueInUse = getEnvValueInUse(slot, binding.name, envs);
+  const binding = useBinding(ENV_KEY, slot);
 
   return (
-    <Stack gap="xs">
-      {isExpanded ? (
-        <Group gap="sm" align="flex-end" wrap="nowrap">
-          <BindingSelect binding={binding} values={envs} />
-          <Button variant="subtle" onClick={() => setIsExpanded(false)}>
-            {t`Done`}
-          </Button>
-        </Group>
-      ) : (
-        <Group gap="md" justify="space-between" wrap="nowrap">
-          <Stack gap="xs">
-            <Text fw="bold">{slot.name}</Text>
-            <Text c="text-secondary">{slot.description}</Text>
-          </Stack>
-          {!binding.readOnly && (
-            <Button variant="subtle" onClick={() => setIsExpanded(true)}>
-              {t`Use another variable`}
-            </Button>
-          )}
-        </Group>
+    <BindingSelect binding={binding} values={envs}>
+      {envs !== undefined && (
+        <EnvValueInUse
+          slot={slot}
+          env={envs.find(({ name }) => name === binding.name)}
+        />
       )}
-      <Group gap="sm">
-        <Text ff="monospace">{binding.name}</Text>
-        {valueInUse !== undefined && <Text>{valueInUse}</Text>}
-      </Group>
-      {!isExpanded && binding.error !== undefined && (
-        <ErrorList messages={[binding.error]} />
-      )}
-    </Stack>
+    </BindingSelect>
   );
 }
 
@@ -192,11 +167,11 @@ type Binding = ReturnType<typeof useBinding>;
 
 /** The name `slot` reads, its own while the action binds it to none. */
 function useBinding(
-  kind: BindingKind,
+  prefix: string,
   slot: { slot: string; name: string; description: string },
 ) {
   const { value, setValue, error, readOnly } = useHttpActionField<string>(
-    `${DEFINITION_KEY}.${kind}.${slot.slot}`,
+    `${prefix}.${slot.slot}`,
     { keepBlank: true },
   );
   return {
@@ -209,48 +184,63 @@ function useBinding(
   };
 }
 
+type BindingSelectProps = {
+  binding: Binding;
+  /** This instance's secrets or variables; undefined while they load. */
+  values: { name: string }[] | undefined;
+  /** What shows next to the input, such as whether the picked name is set. */
+  children: ReactNode;
+};
+
 /** Picks what a slot reads among this instance's secrets or variables, `values`, and the slot's own name. */
 function BindingSelect({
   binding: { slot, name, error, readOnly, bind },
   values = [],
-}: {
-  binding: Binding;
-  values: { name: string }[] | undefined;
-}) {
+  children,
+}: BindingSelectProps) {
   return (
     <Select
       label={slot.name}
       description={slot.description}
-      w={SHORT_INPUT_WIDTH}
       data={_.uniq([slot.slot, name, ...values.map((value) => value.name)])}
       value={name}
       error={error}
       disabled={readOnly}
       allowDeselect={false}
       searchable
+      // caps the input only, so that a long description takes the row's width
+      inputContainer={(input) => (
+        <Group gap="sm" wrap="nowrap">
+          <Box w={SHORT_INPUT_WIDTH}>{input}</Box>
+          {children}
+        </Group>
+      )}
       onChange={(next) => next !== null && bind(next)}
     />
   );
 }
 
+type EnvValueInUseProps = {
+  slot: ActionProviderEnvSlot;
+  /** The variable the slot reads; undefined for a name this instance doesn't know. */
+  env: HttpRequestEnv | undefined;
+};
+
 /**
- * The value an env slot reads from `name`, without its scheme, as an API root reads most clearly: the one this
- * instance has set, else the slot's default, which applies whatever the binding, else "Not set". Undefined while the
- * variables load.
+ * Whether this instance sets the variable a slot reads, and the value it sends: the variable's, else the slot's
+ * default, which applies whatever the binding. A value is shown without its scheme, as an API root reads most clearly.
  */
-function getEnvValueInUse(
-  slot: ActionProviderEnvSlot,
-  name: string,
-  envs: HttpRequestEnv[] | undefined,
-): string | undefined {
-  if (envs === undefined) {
-    return undefined;
-  }
-  const env = envs.find((other) => other.name === name);
-  if (env?.set) {
-    return getUrlWithoutScheme(env.value);
-  }
-  return slot.default !== undefined
-    ? t`${getUrlWithoutScheme(slot.default)} (default)`
-    : t`Not set`;
+function EnvValueInUse({ slot, env }: EnvValueInUseProps) {
+  const value = env?.set ? env.value : slot.default;
+  return (
+    <>
+      <HttpRequestValueStatusBadge
+        isSet={env?.set ?? false}
+        defaultLabel={
+          slot.default !== undefined ? t`Default in use` : undefined
+        }
+      />
+      {value !== undefined && <Text>{getUrlWithoutScheme(value)}</Text>}
+    </>
+  );
 }

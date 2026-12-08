@@ -215,7 +215,7 @@ describe("HttpProviderActionPage", () => {
         initialRoute: "/data-studio/actions/new/template/tracker/create_ticket",
       });
 
-      const config = await screen.findByRole("region", { name: "Config" });
+      const config = await screen.findByRole("region", { name: "Settings" });
       expect(
         within(config).getByRole("textbox", { name: "Project" }),
       ).toBeRequired();
@@ -224,7 +224,7 @@ describe("HttpProviderActionPage", () => {
       ).not.toBeRequired();
     });
 
-    it("says when a template has no config", async () => {
+    it("creates an action from a template without config with only its name", async () => {
       setup({
         initialRoute: "/data-studio/actions/new/template/tracker/create_ticket",
         providers: [
@@ -236,10 +236,18 @@ describe("HttpProviderActionPage", () => {
           }),
         ],
       });
+      setupCreateHttpActionEndpoint(
+        createMockHttpProviderAction({ ...FILE_TICKET, id: 7 }),
+      );
 
-      expect(
-        await screen.findByText("This template has no config."),
-      ).toBeInTheDocument();
+      await screen.findByRole("button", { name: "Save" });
+      await userEvent.type(screen.getByPlaceholderText("Name"), "fileTicket");
+
+      expect(await saveAndGetBody("http-action-post")).toEqual({
+        name: "fileTicket",
+        type: "http_action_provider",
+        http_action_provider: { template: "tracker/create_ticket" },
+      });
     });
 
     it("creates the action with its name and config, and opens it", async () => {
@@ -315,7 +323,7 @@ describe("HttpProviderActionPage", () => {
       setup();
 
       const secrets = await screen.findByRole("region", {
-        name: "Secret bindings",
+        name: "Connection",
       });
       expect(await within(secrets).findByText("Not set")).toBeInTheDocument();
       await clickButton(secrets, "Create secret");
@@ -351,10 +359,10 @@ describe("HttpProviderActionPage", () => {
         ],
       });
 
-      await screen.findByRole("region", { name: "Secret bindings" });
+      await screen.findByRole("region", { name: "Connection" });
       await pickOption("Slack bot token", "ops_slack_token");
       expect(
-        within(getRegion("Secret bindings")).getByText("Set"),
+        within(getRegion("Connection")).getByText("Set"),
       ).toBeInTheDocument();
       await pickOption("Slack bot token", "slack_bot_token");
       expect(
@@ -372,7 +380,7 @@ describe("HttpProviderActionPage", () => {
     });
 
     it.each([
-      { envs: [], value: "slack.com/api (default)", defaultCount: 1 },
+      { envs: [], value: "slack.com/api", defaultCount: 1 },
       {
         envs: [
           createMockHttpRequestEnv({
@@ -384,27 +392,24 @@ describe("HttpProviderActionPage", () => {
         defaultCount: 0,
       },
     ])(
-      "shows the variable a slot reads, collapsed, with the value this instance sets or the default: $value",
+      "shows the variable a slot reads, with the value this instance sets or the default: $value",
       async ({ envs, value, defaultCount }) => {
         setup({ envs });
 
         const variables = await screen.findByRole("region", {
-          name: "Variable bindings",
+          name: "Connection",
         });
         expect(await within(variables).findByText(value)).toBeInTheDocument();
-        expect(
-          within(variables).getByText("slack_api_url"),
-        ).toBeInTheDocument();
-        expect(within(variables).queryAllByText(/\(default\)/)).toHaveLength(
+        expect(within(variables).getByLabelText("Slack API URL")).toHaveValue(
+          "slack_api_url",
+        );
+        expect(within(variables).queryAllByText("Default in use")).toHaveLength(
           defaultCount,
         );
-        expect(
-          within(variables).queryByRole("textbox"),
-        ).not.toBeInTheDocument();
       },
     );
 
-    it("binds a variable slot to another variable, and hides the other variables again once it's chosen", async () => {
+    it("binds a variable slot to another variable", async () => {
       setup({
         envs: [
           createMockHttpRequestEnv({
@@ -415,17 +420,11 @@ describe("HttpProviderActionPage", () => {
       });
 
       const variables = await screen.findByRole("region", {
-        name: "Variable bindings",
+        name: "Connection",
       });
-      await clickButton(variables, "Use another variable");
       await pickOption("Slack API URL", "ops_slack_api_url");
       expect(
         within(variables).getByText("slack.ops.test/api"),
-      ).toBeInTheDocument();
-      await clickButton(variables, "Done");
-      expect(screen.queryByLabelText("Slack API URL")).not.toBeInTheDocument();
-      expect(
-        within(variables).getByRole("button", { name: "Use another variable" }),
       ).toBeInTheDocument();
 
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
@@ -654,6 +653,29 @@ describe("HttpProviderActionPage", () => {
       },
     );
 
+    it("shows in the Resolved request section what a resolve refuses at the config of a template without config", async () => {
+      const message = "The template has no config entry project.";
+      setup({
+        action: FILE_TICKET,
+        providers: [
+          createMockActionProvider({
+            ...TRACKER_PROVIDER,
+            templates: [
+              { ...TRACKER_PROVIDER.templates[0], config: undefined },
+            ],
+          }),
+        ],
+        resolution: () =>
+          refusal({ "http_action_provider.config.project": message }),
+      });
+
+      const section = await screen.findByRole("region", {
+        name: "Resolved request",
+      });
+      expect(await within(section).findByText(message)).toBeInTheDocument();
+      expect(screen.getAllByText(message)).toHaveLength(1);
+    });
+
     it("writes back what an edit doesn't change as it's stored", async () => {
       const action = createMockHttpProviderAction({
         ...FILE_TICKET,
@@ -862,7 +884,7 @@ describe("HttpProviderActionPage", () => {
       expect(screen.getByLabelText("Due")).toHaveAttribute("type", "date");
       expect(
         screen.getByText(
-          "Fixed when the action is defined. A text entry can use a variable, as {{env.name}}; a date or a number can't.",
+          "The action always uses these values; the app that runs it can't change them. Text can include a variable, written as {{env.name}}. Numbers and dates can't.",
         ),
       ).toBeInTheDocument();
     });
@@ -1072,9 +1094,7 @@ describe("HttpProviderActionPage", () => {
       expect(
         screen.queryByRole("button", { name: "Create secret" }),
       ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: "Use another variable" }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Tracker API URL")).toBeDisabled();
       expect(
         screen.queryByRole("button", { name: "Save" }),
       ).not.toBeInTheDocument();

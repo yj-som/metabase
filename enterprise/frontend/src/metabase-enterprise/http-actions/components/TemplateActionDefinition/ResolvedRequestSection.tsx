@@ -33,8 +33,8 @@ export function ResolvedRequestSection({
       label={t`Resolved request`}
       description={
         isDetachable
-          ? t`What the action sends, from the template with this config and these bindings. Detach the action to edit it.`
-          : t`What the action sends, from the template with this config and these bindings.`
+          ? t`What the action sends: the template, filled in with the values above. Detach the action to edit it.`
+          : t`What the action sends: the template, filled in with the values above.`
       }
     >
       <ErrorList prefix="" except={placedErrorKeys} />
