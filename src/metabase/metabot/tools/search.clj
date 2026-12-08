@@ -535,15 +535,15 @@
         ;; Paginate and hydrate the fused ranking exactly once. `search-results` slices to
         ;; [offset, offset+limit), so only the returned page is hydrated.
         {:keys [data]} (search/search-results
-                              (search/search-context (merge restrictions
-                                                            {:search-string   nil
-                                                             :models          search-models
-                                                             :current-user-id api/*current-user-id*
-                                                             :is-superuser?   api/*is-superuser?*
-                                                             :offset-int      (or offset 0)
-                                                             :limit-int       limit}))
-                              search/model-set
-                              (vec fused-ranked))]
+                        (search/search-context (merge restrictions
+                                                      {:search-string   nil
+                                                       :models          search-models
+                                                       :current-user-id api/*current-user-id*
+                                                       :is-superuser?   api/*is-superuser?*
+                                                       :offset-int      (or offset 0)
+                                                       :limit-int       limit}))
+                        search/model-set
+                        (vec fused-ranked))]
     ;; validate-and-enrich-documents drops stale/unreadable document hits and attaches live write
     ;; permission. Transforms need no such post-filter: they are :visibility :superuser in search, so
     ;; a non-superuser never has one in results to begin with.
