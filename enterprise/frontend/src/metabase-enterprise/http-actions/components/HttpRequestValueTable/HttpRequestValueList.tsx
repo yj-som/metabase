@@ -34,10 +34,7 @@ type HttpRequestValueListProps<Stored extends StoredHttpRequestValue> = {
     onClose: () => void;
   }>;
   onDelete: (stored: Stored) => Promise<unknown>;
-  /**
-   * What the button that sets a name that isn't set reads instead of Set value, for a name it gives a label; the row
-   * actions widen for it.
-   */
+  /** What the menu item that sets a name that isn't set reads instead of Set value, for a name it gives a label. */
   getSetValueLabel?: (name: string) => string | undefined;
 };
 

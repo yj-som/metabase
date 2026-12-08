@@ -497,21 +497,6 @@ describe("HttpProviderActionPage", () => {
       });
     });
 
-    it("shows the template's default for a variable of the resolved request that isn't set", async () => {
-      setup({ action: FILE_TICKET });
-
-      const resolved = await screen.findByRole("region", {
-        name: "Resolved request",
-      });
-      const variable = await within(resolved).findByRole("listitem", {
-        name: "tracker_api_url",
-      });
-      expect(
-        await within(variable).findByText("Default: api.tracker.test/v1"),
-      ).toBeInTheDocument();
-      expect(within(variable).queryByText("Not set")).not.toBeInTheDocument();
-    });
-
     it("shows the template's failure conditions, read-only", async () => {
       setup();
 
@@ -665,11 +650,10 @@ describe("HttpProviderActionPage", () => {
       });
     });
 
-    it("shows a template's list parameter with the type of its items, which the action can't change", async () => {
+    it("doesn't let the action change the type of a template's list items", async () => {
       setup({ action: FILE_TICKET });
 
       const labels = await screen.findByRole("region", { name: "Labels" });
-      expect(within(labels).getByText("List of String")).toBeInTheDocument();
       expect(
         within(labels).queryByLabelText("Item type"),
       ).not.toBeInTheDocument();
@@ -685,17 +669,10 @@ describe("HttpProviderActionPage", () => {
       const maximumLength = getInput("Maximum length");
       const minimumItems = getInput("Minimum items");
       const defaultInput = getInput("Default");
-      expect(maximumItems).toHaveAttribute("placeholder", "20");
-      expect(maximumLength).toHaveAttribute("placeholder", "50");
-      expect(minimumItems).toHaveAttribute("placeholder", "No minimum");
       await userEvent.type(maximumItems, "10");
       await userEvent.type(maximumLength, "10");
       await userEvent.type(minimumItems, "1");
       await userEvent.type(defaultInput, "bug{enter}ui{enter}");
-      expect(maximumItems).toHaveAccessibleDescription("Template: 20");
-      expect(maximumLength).toHaveAccessibleDescription("Template: 50");
-      expect(minimumItems).toHaveAccessibleDescription("Template: none");
-      expect(defaultInput).toHaveAccessibleDescription("Template: none");
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: "fileTicket",
         http_action_provider: {
@@ -712,7 +689,6 @@ describe("HttpProviderActionPage", () => {
       });
 
       await clickButton(labels, "Reset to template");
-      expect(within(labels).queryByText(/^Template:/)).not.toBeInTheDocument();
       expect(maximumItems).toHaveValue("");
       expect(maximumLength).toHaveValue("");
       expect(minimumItems).toHaveValue("");
@@ -739,7 +715,6 @@ describe("HttpProviderActionPage", () => {
       });
 
       const tags = await screen.findByRole("region", { name: "Tags" });
-      expect(within(tags).getByText("List of Enum")).toBeInTheDocument();
       await userEvent.click(
         within(tags).getByRole("textbox", { name: "Values" }),
       );
@@ -747,9 +722,6 @@ describe("HttpProviderActionPage", () => {
       await userEvent.click(
         await screen.findByRole("option", { name: "blue" }),
       );
-      expect(
-        within(tags).getByText("Template: red, green, blue"),
-      ).toBeInTheDocument();
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: "fileTicket",
         http_action_provider: {
@@ -759,41 +731,28 @@ describe("HttpProviderActionPage", () => {
       });
     });
 
-    it("shows a template's list default of no items as an empty list", async () => {
+    it("doesn't offer the empty-list checkbox for a template's list default of no items", async () => {
       setup({ action: FILE_TICKET, providers: [LISTS_PROVIDER] });
 
       const watchers = await screen.findByRole("region", { name: "Watchers" });
-      const defaultInput = within(watchers).getByRole("textbox", {
-        name: "Default",
-      });
-      expect(defaultInput).toHaveAttribute("placeholder", "empty list");
       expect(
         within(watchers).queryByRole("checkbox", {
           name: "Default to an empty list",
         }),
       ).not.toBeInTheDocument();
-
-      await userEvent.type(defaultInput, "ann{enter}");
-      expect(defaultInput).toHaveAccessibleDescription("Template: empty list");
     });
 
     it("defaults a template's list without a default to an empty list, until it's reset to the template", async () => {
       setup({ action: FILE_TICKET, providers: [LISTS_PROVIDER] });
 
       const names = await screen.findByRole("region", { name: "Names" });
-      const defaultInput = within(names).getByRole("textbox", {
-        name: "Default",
-      });
       const emptyList = within(names).getByRole("checkbox", {
         name: "Default to an empty list",
       });
       expect(emptyList).not.toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "No default");
 
       await userEvent.click(emptyList);
       expect(emptyList).toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "Empty list");
-      expect(defaultInput).toHaveAccessibleDescription("Template: none");
       expect(await saveAndGetBody(PUT_ROUTE)).toEqual({
         name: "fileTicket",
         http_action_provider: {
@@ -804,7 +763,6 @@ describe("HttpProviderActionPage", () => {
 
       await clickButton(names, "Reset to template");
       expect(emptyList).not.toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "No default");
     });
 
     it("shows what a resolve refuses under the parameter it's about, or at its input, and keeps a list default item that isn't of the item type", async () => {

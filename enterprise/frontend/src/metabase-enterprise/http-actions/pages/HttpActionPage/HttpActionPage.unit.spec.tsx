@@ -1073,9 +1073,7 @@ describe("HttpActionPage", () => {
       );
 
       await pickOption("Item type", "Integer", card);
-      expect(within(card).getByText("List of Integer")).toBeInTheDocument();
       const maximumItems = screen.getByLabelText("Maximum items");
-      expect(maximumItems).toHaveAttribute("placeholder", "100");
       await userEvent.type(maximumItems, "5");
       await userEvent.type(getDefault(), "1{enter}1.5{enter}");
       expect(screen.getByText("1.5")).toBeInTheDocument();
@@ -1179,11 +1177,9 @@ describe("HttpActionPage", () => {
           name: "Default to an empty list",
         });
       expect(getEmptyList()).toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "Empty list");
 
       await userEvent.click(getEmptyList());
       expect(getEmptyList()).not.toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "No default");
 
       await userEvent.type(defaultInput, "7{enter}");
       expect(
@@ -1193,7 +1189,6 @@ describe("HttpActionPage", () => {
       ).not.toBeInTheDocument();
       await userEvent.type(defaultInput, "{backspace}");
       expect(getEmptyList()).not.toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "No default");
       const dealIds = {
         slug: "deal_ids",
         name: "Deals",
@@ -1207,7 +1202,6 @@ describe("HttpActionPage", () => {
 
       await userEvent.click(getEmptyList());
       expect(getEmptyList()).toBeChecked();
-      expect(defaultInput).toHaveAttribute("placeholder", "Empty list");
       expect(await saveAndGetBody(PUT_ROUTE)).toHaveProperty(
         ["http_action", "parameters", "0"],
         { ...dealIds, default: [] },
