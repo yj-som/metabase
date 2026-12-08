@@ -152,6 +152,7 @@ describe("scenarios > data studio > HTTP actions", () => {
     cy.findByTestId("http-action-header")
       .findByRole("button", { name: "Save" })
       .click();
+    H.modal().findByRole("button", { name: "Save" }).click();
     cy.wait("@createAction")
       .its("response.body.id")
       .then((actionId: number) => {
@@ -273,6 +274,7 @@ describe("scenarios > data studio > HTTP actions", () => {
     cy.findByTestId("http-action-header")
       .findByRole("button", { name: "Save" })
       .click();
+    H.modal().findByRole("button", { name: "Save" }).click();
     cy.wait("@createAction")
       .its("response.body.id")
       .then((actionId: number) => {
