@@ -20,8 +20,8 @@ const HTTP_ACTION_TYPES = ["http_action", "http_action_provider"] as const;
 // The secrets and env values a list shows depend on which actions use them.
 const HTTP_ACTION_CHANGE_TAGS = [
   listTag("action"),
-  listTag("http-request-secret"),
-  listTag("http-request-env"),
+  listTag("http-action-secret"),
+  listTag("http-action-env"),
 ];
 
 export const httpActionApi = EnterpriseApi.injectEndpoints({

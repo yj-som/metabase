@@ -74,8 +74,8 @@ export function getNodeDescription(node: DependencyNode): string | null {
   switch (node.type) {
     case "document":
     case "sandbox":
-    case "http-request-secret":
-    case "http-request-env":
+    case "http-action-secret":
+    case "http-action-env":
       return null;
     default:
       return node.data.description ?? "";
@@ -134,9 +134,9 @@ export function getNodeIconWithType(
       return "bolt";
     case "data-app":
       return "app";
-    case "http-request-secret":
+    case "http-action-secret":
       return "lock";
-    case "http-request-env":
+    case "http-action-env":
       return "variable";
   }
 }
@@ -260,12 +260,12 @@ export function getNodeLink(node: DependencyNode): NodeLink | null {
         label: t`View this data app`,
         url: Urls.dataApp(node.data.slug),
       };
-    case "http-request-secret":
+    case "http-action-secret":
       return {
         label: t`View the secrets`,
         url: Urls.dataStudioHttpActionSecrets(),
       };
-    case "http-request-env":
+    case "http-action-env":
       return {
         label: t`View the variables`,
         url: Urls.dataStudioHttpActionVariables(),
@@ -406,8 +406,8 @@ export function getNodeLocationInfo(
     case "transform":
     case "sandbox":
     case "data-app":
-    case "http-request-secret":
-    case "http-request-env":
+    case "http-action-secret":
+    case "http-action-env":
       return null;
   }
 }
@@ -476,8 +476,8 @@ export function getNodeCreatedAt(node: DependencyNode): string | null {
     case "snippet":
     case "transform":
     case "action":
-    case "http-request-secret":
-    case "http-request-env":
+    case "http-action-secret":
+    case "http-action-env":
       return node.data.created_at;
     case "data-app":
       return node.data.created_at ?? null;
@@ -685,10 +685,10 @@ export function getDependencyGroupType(
       return "action";
     case "data-app":
       return "data-app";
-    case "http-request-secret":
-      return "http-request-secret";
-    case "http-request-env":
-      return "http-request-env";
+    case "http-action-secret":
+      return "http-action-secret";
+    case "http-action-env":
+      return "http-action-env";
   }
 }
 
@@ -725,9 +725,9 @@ export function getDependencyGroupTypeInfo(
       return { label: t`Data action`, color: "text-secondary" };
     case "data-app":
       return { label: t`Data app`, color: "accent4" };
-    case "http-request-secret":
+    case "http-action-secret":
       return { label: t`Secret`, color: "text-secondary" };
-    case "http-request-env":
+    case "http-action-env":
       return { label: t`Variable`, color: "text-secondary" };
   }
 }

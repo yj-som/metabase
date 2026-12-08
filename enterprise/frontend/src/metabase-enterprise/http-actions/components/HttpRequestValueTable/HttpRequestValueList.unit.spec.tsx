@@ -103,7 +103,7 @@ function setup({
   setupHttpRequestItemsEndpoints("env", envs);
   setupListGraphNodeDependentsEndpoint(dependents, {
     id: ["1"],
-    type: [page === "secrets" ? "http-request-secret" : "http-request-env"],
+    type: [page === "secrets" ? "http-action-secret" : "http-action-env"],
     "dependent-types": ["action"],
   });
   const state = createMockState({

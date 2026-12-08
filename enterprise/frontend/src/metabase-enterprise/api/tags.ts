@@ -65,8 +65,8 @@ export const ENTERPRISE_TAG_TYPES = [
   "segment-test",
   "action-test",
   "data-test-run",
-  "http-request-env",
-  "http-request-secret",
+  "http-action-env",
+  "http-action-secret",
 ] as const;
 
 export type EnterpriseTagType = TagType | (typeof ENTERPRISE_TAG_TYPES)[number];
@@ -251,8 +251,8 @@ export function provideDependencyNodeTags(
       return provideActionDependencyNodeTags(node);
     case "data-app":
       return provideDataAppDependencyNodeTags(node);
-    case "http-request-secret":
-    case "http-request-env":
+    case "http-action-secret":
+    case "http-action-env":
       return [idTag(node.type, node.id)];
   }
 }
@@ -377,7 +377,7 @@ export function provideDataTestRunListTags(
 
 /** A name that actions use and that isn't set has no id to tag. */
 export function provideHttpRequestItemListTags(
-  type: "http-request-secret" | "http-request-env",
+  type: "http-action-secret" | "http-action-env",
   items: (HttpRequestSecret | HttpRequestEnv)[],
 ): TagDescription<EnterpriseTagType>[] {
   return [

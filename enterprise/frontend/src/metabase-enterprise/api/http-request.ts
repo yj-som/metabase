@@ -38,7 +38,7 @@ type HttpRequestItemTypes = {
 
 // A write can make the actions that use the item ready, or not, so the action list goes too.
 const getItemChangeTags = (
-  type: "http-request-secret" | "http-request-env",
+  type: "http-action-secret" | "http-action-env",
   id?: number,
 ) => [
   listTag(type),
@@ -51,7 +51,7 @@ function getItemEndpoints<K extends keyof HttpRequestItemTypes>(
   kind: K,
 ) {
   type Types = HttpRequestItemTypes[K];
-  const type: `http-request-${K}` = `http-request-${kind}`;
+  const type: `http-action-${K}` = `http-action-${kind}`;
   const url = `/api/ee/http-request/${kind}`;
 
   return {

@@ -13,7 +13,7 @@ export function useHttpRequestValueUsages(
   kind: HttpRequestValueKind,
   { stored, usedBy }: Partial<HttpRequestValueRow<{ id: number }>>,
 ): HttpRequestUsage[] | undefined {
-  const type: `http-request-${HttpRequestValueKind}` = `http-request-${kind}`;
+  const type: `http-action-${HttpRequestValueKind}` = `http-action-${kind}`;
   const { data: dependents } = useListNodeDependentsQuery(
     stored !== undefined && hasPremiumFeature("dependencies")
       ? { id: stored.id, type, "dependent-types": ["action"] }

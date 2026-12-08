@@ -372,7 +372,7 @@ export function createMockHttpRequestSecretDependencyNode(
 ): HttpRequestSecretDependencyNode {
   return {
     id: 1,
-    type: "http-request-secret",
+    type: "http-action-secret",
     data: createMockHttpRequestSecretDependencyNodeData(),
     dependents_count: {},
     ...opts,
@@ -394,7 +394,7 @@ export function createMockHttpRequestEnvDependencyNode(
 ): HttpRequestEnvDependencyNode {
   return {
     id: 1,
-    type: "http-request-env",
+    type: "http-action-env",
     data: createMockHttpRequestEnvDependencyNodeData(),
     dependents_count: {},
     ...opts,

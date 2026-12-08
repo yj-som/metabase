@@ -49,8 +49,8 @@ export const DEPENDENCY_TYPES = [
   "measure",
   "action",
   "data-app",
-  "http-request-secret",
-  "http-request-env",
+  "http-action-secret",
+  "http-action-env",
 ] as const;
 export type DependencyType = (typeof DEPENDENCY_TYPES)[number];
 
@@ -68,8 +68,8 @@ export const DEPENDENCY_GROUP_TYPES = [
   "measure",
   "action",
   "data-app",
-  "http-request-secret",
-  "http-request-env",
+  "http-action-secret",
+  "http-action-env",
 ] as const;
 export type DependencyGroupType = (typeof DEPENDENCY_GROUP_TYPES)[number];
 
@@ -262,7 +262,7 @@ export type HttpRequestSecretDependencyNodeData = Pick<
 >;
 
 export type HttpRequestSecretDependencyNode = BaseDependencyNode<
-  "http-request-secret",
+  "http-action-secret",
   HttpRequestSecretDependencyNodeData
 >;
 
@@ -272,7 +272,7 @@ export type HttpRequestEnvDependencyNodeData = Pick<
 >;
 
 export type HttpRequestEnvDependencyNode = BaseDependencyNode<
-  "http-request-env",
+  "http-action-env",
   HttpRequestEnvDependencyNodeData
 >;
 
