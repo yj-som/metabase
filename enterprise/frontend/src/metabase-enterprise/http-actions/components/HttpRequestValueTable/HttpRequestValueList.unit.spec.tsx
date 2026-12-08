@@ -164,43 +164,36 @@ describe("HttpRequestValueList", () => {
       );
     });
 
-    it("opens a stored value's page from its Edit item", async () => {
-      const { router } = setup({ page: kind.page });
+    it("offers only Delete in a stored value's menu", async () => {
+      setup({ page: kind.page });
 
-      await openRowMenuItem(kind.stored.name, /Edit/);
+      await clickButton(
+        await findRow(kind.stored.name),
+        `${kind.stored.name} options`,
+      );
 
-      expect(router?.location.pathname).toBe(
-        `/data-studio/actions/${kind.page}/1`,
-      );
-      expect(await screen.findByLabelText("Name")).toHaveValue(
-        kind.stored.name,
-      );
+      expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+      expect(
+        screen.getByRole("menuitem", { name: /Delete/ }),
+      ).toBeInTheDocument();
     });
 
-    it.each([
-      {
-        from: "its row",
-        open: async () => userEvent.click(await findRow(kind.unset.name)),
-      },
-      {
-        from: "its Set value item",
-        open: () => openRowMenuItem(kind.unset.name, /Set value/),
-      },
-    ])(
-      "opens the page that sets a name that actions use and this instance hasn't set from $from",
-      async ({ open }) => {
-        const { router } = setup({ page: kind.page });
+    it("opens the page that sets a name that actions use and this instance hasn't set from its row, which has no menu", async () => {
+      const { router } = setup({ page: kind.page });
 
-        await open();
+      const row = await findRow(kind.unset.name);
+      expect(
+        within(row).queryByRole("button", {
+          name: `${kind.unset.name} options`,
+        }),
+      ).not.toBeInTheDocument();
+      await userEvent.click(row);
 
-        expect(`${router?.location.pathname}${router?.location.search}`).toBe(
-          `/data-studio/actions/${kind.page}/new?name=${kind.unset.name}`,
-        );
-        expect(await screen.findByLabelText("Name")).toHaveValue(
-          kind.unset.name,
-        );
-      },
-    );
+      expect(`${router?.location.pathname}${router?.location.search}`).toBe(
+        `/data-studio/actions/${kind.page}/new?name=${kind.unset.name}`,
+      );
+      expect(await screen.findByLabelText("Name")).toHaveValue(kind.unset.name);
+    });
 
     it("opens the page that creates a value from New", async () => {
       const { router } = setup({ page: kind.page });

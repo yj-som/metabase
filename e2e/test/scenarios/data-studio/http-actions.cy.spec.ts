@@ -435,10 +435,7 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
       "the values an action uses are this instance's, so they are set here",
     );
     cy.visit("/data-studio/actions/variables");
-    cy.findByRole("row", { name: /crm_base_url/ })
-      .findByRole("button", { name: "crm_base_url options" })
-      .click();
-    cy.findByRole("menuitem", { name: /Set value/ }).click();
+    cy.findByRole("row", { name: /crm_base_url/ }).click();
     cy.findByLabelText("Name").should("have.value", "crm_base_url");
     cy.findByLabelText("Value").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
     saveValuePageAndGoBackTo("Variables");
@@ -448,10 +445,7 @@ describe("scenarios > data studio > HTTP actions under a read-only remote sync",
     );
 
     cy.findByRole("tab", { name: "Secrets" }).click();
-    cy.findByRole("row", { name: /crm_api_token/ })
-      .findByRole("button", { name: "crm_api_token options" })
-      .click();
-    cy.findByRole("menuitem", { name: /Set value/ }).click();
+    cy.findByRole("row", { name: /crm_api_token/ }).click();
     cy.findByLabelText("Name").should("have.value", "crm_api_token");
     cy.findByLabelText("Value").type(H.HTTP_ACTIONS_CRM_API_TOKEN);
     cy.findByLabelText("Allowed origins").type(H.HTTP_ACTIONS_TEST_BACKEND_URL);
