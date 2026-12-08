@@ -1,6 +1,7 @@
 (ns ^:synchronized metabase-enterprise.http-actions.provider-test
   (:require
    [clojure.test :refer :all]
+   [metabase-enterprise.dependencies.test-util :as deps.test]
    [metabase-enterprise.http-actions.resolve :as http-actions.resolve]
    [metabase-enterprise.http-actions.test-util
     :refer [app-grant call! create! do-with-http-setup! execute! github-config json-response request-discount-entity
@@ -159,6 +160,35 @@
       (is (=? {:status-code 400 :error-code "not-configured" :message #".*github/no_such_template.*"}
               (thrown #(mt/with-test-user :crowberto
                          (actions/execute-action! action {} app-grant))))))))
+
+(deftest template-dependency-edges-test
+  (mt/with-premium-features #{:data-apps :dependencies}
+    (mt/with-temp [:model/HttpRequestSecret {key-id :id}   {:name          "linear_api_key"
+                                                            :value         "key-1"
+                                                            :allowed_hosts ["https://api.linear.app"]}
+                   :model/HttpRequestSecret {key-2-id :id} {:name          "linear_key_2"
+                                                            :value         "key-2"
+                                                            :allowed_hosts ["https://api.linear.app"]}]
+      (let [linear  {:config {:team_id "team-uuid"}}
+            unbound (create! (template-action "linear/create_issue" linear))
+            bound   (create! (template-action "linear/create_issue"
+                                              (assoc linear :secrets {:linear_api_key "linear_key_2"})))
+            unknown (:id (first (serialization/load
+                                 :model/Action
+                                 [(-> (request-discount-entity "file_bug_report.yaml")
+                                      (assoc :entity_id "unknownTemplateEdges1" :name (str "a" (mt/random-name)))
+                                      (assoc-in [:http_action_provider :template] "github/no_such_template")
+                                      (assoc-in [:http_action_provider :secrets] {:github_token "linear_key_2"}))])))
+            edges   (fn [action-id]
+                      (u/group-by :to_entity_type :to_entity_id conj #{}
+                                  (t2/select :model/Dependency :from_entity_type "action" :from_entity_id action-id)))]
+        (deps.test/synchronously-run-dependency-job! #{:data-apps})
+        (testing "a template action that binds no slot depends on the secret its slot names"
+          (is (= {:http-request-secret #{key-id}} (edges (:id unbound)))))
+        (testing "one that binds the slot depends on the bound secret only"
+          (is (= {:http-request-secret #{key-2-id}} (edges (:id bound)))))
+        (testing "one whose template is unknown depends on the secrets it binds"
+          (is (= {:http-request-secret #{key-2-id}} (edges unknown))))))))
 
 (deftest execute-against-mock-test
   (testing "an app runs the fixture end to end against GitHub's create-issue"
