@@ -1097,7 +1097,7 @@ describe("HttpProviderActionPage", () => {
       setup({ action: FILE_TICKET });
 
       expect(
-        await screen.findByRole("region", { name: "Config" }),
+        await screen.findByRole("region", { name: "Settings" }),
       ).toBeInTheDocument();
       expect(
         screen.queryByRole("region", { name: "Cache" }),
