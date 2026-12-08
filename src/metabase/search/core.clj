@@ -214,10 +214,12 @@
 
 (defn init-index!
   "Ensure there is an index ready to be populated.
-  Works in the default remote sync worktree whichever one the caller works in, since the indexes hold only its rows."
+  Works in the default remote sync worktree whichever one the caller works in, since the indexes hold only its rows.
+  Then starts building the indexes of the other worktrees that have none for this spec version and locale."
   [& {:as opts}]
   (mdb/with-default-worktree-scope
-    (init-index-logic! opts)))
+    (u/prog1 (init-index-logic! opts)
+      (search.worktree/request-index-builds!))))
 
 (defn reindex!
   "Rebuild the search index.
@@ -227,12 +229,14 @@
   Runs asynchronously and returns a future.
   Runs synchronously and returns a delivered promise when `:async?` is false or
   [[search.ingestion/*force-sync*]] is true.
-  Works in the default remote sync worktree whichever one the caller works in, since the indexes hold only its rows."
+  Works in the default remote sync worktree whichever one the caller works in, since the indexes hold only its rows.
+  Then starts building the indexes of the other worktrees that have none for this spec version and locale."
   [& {:keys [async?] :or {async? true} :as opts}]
   (let [f (fn []
             (try
               (mdb/with-default-worktree-scope
-                (reindex-logic! opts))
+                (u/prog1 (reindex-logic! opts)
+                  (search.worktree/request-index-builds!)))
               (catch Exception e
                 (log/errorf "Reindex failed: %s" (ex-message e))
                 (analytics/inc! :metabase-search/index-error)
