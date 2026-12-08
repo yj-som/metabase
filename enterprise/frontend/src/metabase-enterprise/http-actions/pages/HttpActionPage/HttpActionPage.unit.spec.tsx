@@ -235,6 +235,21 @@ describe("HttpActionPage", () => {
       expect(variable).toHaveTextContent("Not set");
     });
 
+    it("links the Secrets and Variables tabs, where their values are set", async () => {
+      setup();
+
+      const secrets = await screen.findByRole("region", { name: "Secrets" });
+      expect(
+        within(secrets).getByRole("link", { name: "the Secrets tab" }),
+      ).toHaveAttribute("href", "/data-studio/actions/secrets");
+      expect(
+        within(screen.getByRole("region", { name: "Variables" })).getByRole(
+          "link",
+          { name: "the Variables tab" },
+        ),
+      ).toHaveAttribute("href", "/data-studio/actions/variables");
+    });
+
     it("completes placeholders in the URL, and the first suggested one on Enter", async () => {
       setup();
 

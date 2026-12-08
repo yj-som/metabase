@@ -352,6 +352,20 @@ describe("HttpProviderActionPage", () => {
       );
     });
 
+    it("links the Secrets and Variables tabs, where the connection's values are set", async () => {
+      setup();
+
+      const connection = await screen.findByRole("region", {
+        name: "Connection",
+      });
+      expect(
+        within(connection).getByRole("link", { name: "the Secrets tab" }),
+      ).toHaveAttribute("href", "/data-studio/actions/secrets");
+      expect(
+        within(connection).getByRole("link", { name: "the Variables tab" }),
+      ).toHaveAttribute("href", "/data-studio/actions/variables");
+    });
+
     it("binds a secret slot to another secret of this instance, and to none once the slot's own name is picked again", async () => {
       setup({
         secrets: [
