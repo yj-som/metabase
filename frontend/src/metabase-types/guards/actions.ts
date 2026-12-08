@@ -1,12 +1,15 @@
 import type {
   DataActionListItem,
   HttpActionListItem,
+  HttpActionType,
 } from "metabase-types/api";
+
+export function isHttpActionType(type: string): type is HttpActionType {
+  return type === "http_action" || type === "http_action_provider";
+}
 
 export function isHttpAction<A extends DataActionListItem>(
   action: A,
 ): action is Extract<A, { type: HttpActionListItem["type"] }> {
-  return (
-    action.type === "http_action" || action.type === "http_action_provider"
-  );
+  return isHttpActionType(action.type);
 }

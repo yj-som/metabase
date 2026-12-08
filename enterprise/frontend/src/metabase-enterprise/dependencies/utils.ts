@@ -10,6 +10,7 @@ import {
 import * as Urls from "metabase/urls";
 import type { NamedUser } from "metabase/utils/user";
 import { visualizations } from "metabase/viz-core";
+import { HTTP_ACTION_ICON_NAMES } from "metabase-enterprise/http-actions/utils";
 import { getParameterType } from "metabase-lib/v1/parameters/utils/parameter-type";
 import type {
   ActionDependencyNodeData,
@@ -32,6 +33,7 @@ import type {
   Transform,
   VisualizationDisplay,
 } from "metabase-types/api";
+import { isHttpActionType } from "metabase-types/guards";
 
 import type {
   DependencyError,
@@ -83,6 +85,9 @@ export function getNodeDescription(node: DependencyNode): string | null {
 }
 
 export function getNodeIcon(node: DependencyNode): IconName {
+  if (node.type === "action" && isHttpActionType(node.data.type)) {
+    return HTTP_ACTION_ICON_NAMES[node.data.type];
+  }
   return getNodeIconWithType(
     node.type,
     node.type === "card" ? node.data.type : undefined,
@@ -747,6 +752,10 @@ export function getNodeTypeInfo(node: DependencyNode): DependencyGroupTypeInfo {
     node.data.query_type === "native"
   ) {
     return { label: t`SQL question`, color: "text-secondary" };
+  }
+
+  if (node.type === "action" && isHttpActionType(node.data.type)) {
+    return { label: t`HTTP action`, color: "text-secondary" };
   }
 
   // For all other cases, use the standard group type info

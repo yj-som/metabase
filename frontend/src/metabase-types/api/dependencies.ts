@@ -10,8 +10,9 @@ import type { Dashboard } from "./dashboard";
 import type { DataApp } from "./data-app";
 import type { Document } from "./document";
 import type {
-  StoredHttpRequestVariable,
+  HttpActionType,
   StoredHttpRequestSecret,
+  StoredHttpRequestVariable,
 } from "./http-actions";
 import type { Measure } from "./measure";
 import type { PaginationRequest, PaginationResponse } from "./pagination";
@@ -237,7 +238,7 @@ export type ActionDependencyNodeData = Pick<
   | "creator"
   | "collection_id"
 > & {
-  type: WritebackActionType;
+  type: WritebackActionType | HttpActionType;
   collection?: Collection | null;
 };
 

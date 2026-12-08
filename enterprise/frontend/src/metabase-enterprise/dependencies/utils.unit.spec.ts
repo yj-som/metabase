@@ -3,6 +3,7 @@ import { mockSettings } from "__support__/settings";
 import { reinitialize } from "metabase/plugins";
 import { registerVisualizations } from "metabase/visualizations/register";
 import type {
+  ActionDependencyNodeData,
   AnalysisFindingError,
   AnalysisFindingErrorType,
   CardType,
@@ -162,6 +163,18 @@ describe("getNodeIcon", () => {
       expectedIcon: "variable",
     },
   ])("should get the $node.type node icon", ({ node, expectedIcon }) => {
+    expect(getNodeIcon(node)).toBe(expectedIcon);
+  });
+
+  it.each<{ type: ActionDependencyNodeData["type"]; expectedIcon: IconName }>([
+    { type: "query", expectedIcon: "bolt" },
+    { type: "implicit", expectedIcon: "bolt" },
+    { type: "http_action", expectedIcon: "network" },
+    { type: "http_action_provider", expectedIcon: "copy" },
+  ])("should get the icon of a $type action", ({ type, expectedIcon }) => {
+    const node = createMockActionDependencyNode({
+      data: createMockActionDependencyNodeData({ type }),
+    });
     expect(getNodeIcon(node)).toBe(expectedIcon);
   });
 });
@@ -447,6 +460,21 @@ describe("getNodeTypeInfo", () => {
       expect(getNodeTypeInfo(node)).toEqual(expectedTypeInfo);
     },
   );
+
+  it.each<{ type: ActionDependencyNodeData["type"]; expectedLabel: string }>([
+    { type: "query", expectedLabel: "Data action" },
+    { type: "implicit", expectedLabel: "Data action" },
+    { type: "http_action", expectedLabel: "HTTP action" },
+    { type: "http_action_provider", expectedLabel: "HTTP action" },
+  ])("should label a $type action", ({ type, expectedLabel }) => {
+    const node = createMockActionDependencyNode({
+      data: createMockActionDependencyNodeData({ type }),
+    });
+    expect(getNodeTypeInfo(node)).toEqual({
+      label: expectedLabel,
+      color: "text-secondary",
+    });
+  });
 });
 
 describe("isSameNode", () => {
