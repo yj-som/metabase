@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { t } from "ttag";
 
 import { Ellipsified, Text, type TreeTableColumnDef } from "metabase/ui";
@@ -22,11 +22,6 @@ export function HttpRequestEnvListPage() {
   const [deleteEnv] = useDeleteHttpRequestEnvMutation();
   const defaultLabels = useMemo(() => getEnvDefaultLabels(data ?? []), [data]);
   const columns = useMemo(() => getColumns(defaultLabels), [defaultLabels]);
-  const getSetValueLabel = useCallback(
-    (name: string) =>
-      defaultLabels.has(name) ? t`Override default value` : undefined,
-    [defaultLabels],
-  );
 
   return (
     <HttpRequestValueList
@@ -36,7 +31,6 @@ export function HttpRequestEnvListPage() {
       error={error}
       columns={columns}
       onDelete={(env) => deleteEnv(env.id).unwrap()}
-      getSetValueLabel={getSetValueLabel}
     />
   );
 }

@@ -28,8 +28,6 @@ type HttpRequestValueListProps<Stored extends StoredHttpRequestValue> = {
   /** Every column but the row actions, which follow them. */
   columns: TreeTableColumnDef<HttpRequestValueRow<Stored>>[];
   onDelete: (stored: Stored) => Promise<unknown>;
-  /** What the menu item that sets a name that isn't set reads instead of Set value, for a name it gives a label. */
-  getSetValueLabel?: (name: string) => string | undefined;
 };
 
 /**
@@ -45,18 +43,14 @@ export function HttpRequestValueList<Stored extends StoredHttpRequestValue>({
   error,
   columns,
   onDelete,
-  getSetValueLabel,
 }: HttpRequestValueListProps<Stored>) {
   const copy = getHttpRequestValueCopy(kind);
   usePageTitle(copy.pageTitle);
   const [deleting, setDeleting] = useState<Stored>();
   const rows = useMemo(() => getHttpRequestValueRows(items ?? []), [items]);
   const allColumns = useMemo(
-    () => [
-      ...columns,
-      getActionsColumn<Stored>(kind, setDeleting, getSetValueLabel),
-    ],
-    [kind, columns, getSetValueLabel],
+    () => [...columns, getActionsColumn<Stored>(setDeleting)],
+    [columns],
   );
 
   return (

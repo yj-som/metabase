@@ -1,6 +1,5 @@
 import { t } from "ttag";
 
-import { Link } from "metabase/common/components/Link";
 import {
   Ellipsified,
   FixedSizeIcon,
@@ -72,40 +71,16 @@ export function getRowUrl<Stored extends { id: number }>(
 }
 
 export function getActionsColumn<Stored extends { id: number }>(
-  kind: HttpRequestValueKind,
   onDelete: (stored: Stored) => void,
-  getSetValueLabel?: (name: string) => string | undefined,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
-  return getRowMenuColumn((row) => {
-    const { stored } = row;
-    if (stored !== undefined) {
-      return (
-        <>
-          <Menu.Item
-            component={Link}
-            to={getHttpRequestValueUrls(kind).page(stored.id)}
-            leftSection={<FixedSizeIcon name="pencil" />}
-          >
-            {t`Edit`}
-          </Menu.Item>
-          <Menu.Item
-            leftSection={<FixedSizeIcon name="trash" />}
-            onClick={() => onDelete(stored)}
-          >
-            {t`Delete`}
-          </Menu.Item>
-        </>
-      );
-    }
-    const url = getRowUrl(kind, row);
-    return url === undefined ? undefined : (
+  return getRowMenuColumn(({ stored }) =>
+    stored === undefined ? undefined : (
       <Menu.Item
-        component={Link}
-        to={url}
-        leftSection={<FixedSizeIcon name="add" />}
+        leftSection={<FixedSizeIcon name="trash" />}
+        onClick={() => onDelete(stored)}
       >
-        {getSetValueLabel?.(row.name) ?? t`Set value`}
+        {t`Delete`}
       </Menu.Item>
-    );
-  });
+    ),
+  );
 }
