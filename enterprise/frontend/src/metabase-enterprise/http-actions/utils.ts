@@ -7,12 +7,14 @@ import { isValidIconName } from "metabase/ui";
 import * as Errors from "metabase/utils/errors";
 import type {
   ActionProvider,
+  ActionProviderTemplate,
   HttpActionBody,
   HttpActionFailureCondition,
   HttpActionParameter,
   HttpActionType,
   IconName,
 } from "metabase-types/api";
+import { isObject } from "metabase-types/guards";
 
 // matches the backend's limit on an HTTP action name
 export const HTTP_ACTION_NAME_MAX_LENGTH = 254;
@@ -177,6 +179,33 @@ export function scanPlaceholders(
     params: namesIn("params"),
     secrets: namesIn("secrets"),
     variables: namesIn("variables"),
+  };
+}
+
+/** The strings of `content`, a JSON value, at any depth: its values, not its keys. */
+export function getStrings(content: unknown): string[] {
+  if (typeof content === "string") {
+    return [content];
+  }
+  if (Array.isArray(content)) {
+    return content.flatMap(getStrings);
+  }
+  return isObject(content) ? Object.values(content).flatMap(getStrings) : [];
+}
+
+/** The secret and variable slots of `provider` that the request of its `template` uses. */
+export function getTemplateSlots(
+  provider: ActionProvider,
+  template: ActionProviderTemplate,
+) {
+  const names = scanPlaceholders(getStrings(template.request));
+  return {
+    secrets: (provider.secrets ?? []).filter(({ slot }) =>
+      names.secrets.includes(slot),
+    ),
+    variables: (provider.variables ?? []).filter(({ slot }) =>
+      names.variables.includes(slot),
+    ),
   };
 }
 

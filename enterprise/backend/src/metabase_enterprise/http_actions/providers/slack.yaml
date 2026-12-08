@@ -8,11 +8,19 @@ secrets:
     name: Slack bot token
     description: A bot token (xoxb-) with the chat:write scope, from a bot that is a member of the channel
     allowed_hosts: [https://slack.com]
+  - slot: slack_webhook
+    name: Slack webhook
+    description: The part of an incoming webhook's URL after https://hooks.slack.com/services/, such as T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX
+    allowed_hosts: [https://hooks.slack.com]
 variables:
   - slot: slack_api_url
     name: Slack API URL
     description: The Web API root
     default: https://slack.com/api
+  - slot: slack_webhook_url
+    name: Slack webhook URL
+    description: The root of incoming webhooks' URLs
+    default: https://hooks.slack.com/services
 templates:
   # Slack answers a failed call with a 200 and `{ok: false, error}`. `failure_when` makes that a failure, so a failed
   # post throws `upstream-rejected` with Slack's `error` as its message, which `error_message` also reads from a
@@ -46,3 +54,20 @@ templates:
         error: string
         channel: string
         ts: string
+  # An incoming webhook posts to the one channel it was made for, and answers a post with a 200 and the text `ok`, so
+  # there is no result. It answers a refusal with a 4xx whose `text/html` body names it, such as `channel_not_found`,
+  # which the message leaves out, as it does any body that isn't `text/plain`
+  - id: post_webhook_message
+    name: Post a message with a webhook
+    description: Post a message to the channel of an incoming webhook
+    parameters:
+      - { slug: text, type: string, required: true, max_length: 40000 }
+    request:
+      method: POST
+      url: "{{variables.slack_webhook_url}}/{{secrets.slack_webhook}}"
+      body:
+        type: json
+        content:
+          text: "{{params.text}}"
+    response:
+      success_status: [200]

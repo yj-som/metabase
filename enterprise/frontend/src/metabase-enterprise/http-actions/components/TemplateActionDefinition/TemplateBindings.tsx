@@ -23,9 +23,20 @@ import { HttpRequestValueStatusBadge } from "../HttpRequestValueTable";
 
 import { SECRETS_KEY, VARIABLES_KEY } from "./utils";
 
-/** The secret and variable slots of `provider`, a row each that binds it to a name of this instance. */
-export function TemplateBindings({ provider }: { provider: ActionProvider }) {
-  const { secrets: secretSlots = [], variables: variableSlots = [] } = provider;
+type TemplateBindingsProps = {
+  provider: ActionProvider;
+  /** The slots of `provider` that the template's request uses. */
+  slots: {
+    secrets: ActionProviderSecretSlot[];
+    variables: ActionProviderVariableSlot[];
+  };
+};
+
+/** The secret and variable slots a template uses, a row each that binds it to a name of this instance. */
+export function TemplateBindings({
+  provider,
+  slots: { secrets: secretSlots, variables: variableSlots },
+}: TemplateBindingsProps) {
   return (
     <FormSection
       label={t`Connection`}

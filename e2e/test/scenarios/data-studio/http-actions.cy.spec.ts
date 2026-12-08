@@ -207,7 +207,7 @@ describe("scenarios > data studio > HTTP actions", () => {
     pickMenuItem(/From a template/);
     H.modal().within(() => {
       cy.findByRole("tab", { name: /Slack/ }).click();
-      cy.findByRole("link", { name: /Post a message/ }).click();
+      cy.findByRole("link", { name: /reply in a thread/ }).click();
       cy.findByDisplayValue(
         "{{variables.slack_api_url}}/chat.postMessage",
       ).should("be.disabled");

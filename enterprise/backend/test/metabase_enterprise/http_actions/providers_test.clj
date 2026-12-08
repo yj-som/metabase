@@ -103,16 +103,20 @@
       (is (str/starts-with? slot (str provider-id "_"))))))
 
 (deftest variable-slot-defaults-test
-  (testing "the Slack API root defaults to the public API"
-    (is (= "https://slack.com/api"
-           (some #(when (= "slack_api_url" (:slot %)) (:default %)) (:variables (providers/provider "slack"))))))
-  (testing "each secret of a provider may be sent to the default root of its variable slots, so a provider works once
-            its secrets are set"
-    (doseq [{provider-id :id :keys [secrets variables]} (providers/all)
-            {:keys [slot default]}                      variables
-            :when                                 default
-            {:keys [allowed_hosts] :as secret}    secrets]
-      (testing [provider-id slot (:slot secret)]
+  (testing "Slack's roots default to the public API and webhooks"
+    (is (= {"slack_api_url"     "https://slack.com/api"
+            "slack_webhook_url" "https://hooks.slack.com/services"}
+           (into {} (map (juxt :slot :default)) (:variables (providers/provider "slack"))))))
+  (testing "each secret a template uses may be sent to the default root of each variable slot it uses, so a template
+            works once its secrets are set"
+    (doseq [{provider-id :id :keys [secrets variables templates]} (providers/all)
+            {template-id :id :keys [request]}                     templates
+            :let                                  [names (http-request/template-names request)]
+            {:keys [slot default]}                variables
+            :when                                 (and default (contains? (:variables names) slot))
+            {:keys [allowed_hosts] :as secret}    secrets
+            :when                                 (contains? (:secrets names) (:slot secret))]
+      (testing [provider-id template-id slot (:slot secret)]
         (is (http-request.send/allowed-origin? (http-request.send/origin default) allowed_hosts))))))
 
 (defn- do-with-template-action!
@@ -143,6 +147,27 @@
          (reset! answer (actions-rest.tu/json-response 200 {:ok true :channel "C1" :ts "1.2"}))
          (is (= {:ok true :channel "C1" :ts "1.2"}
                 (call! 200 {"text" "hi"}))))))))
+
+(deftest slack-webhook-test
+  (testing "Slack's post_webhook_message posts the text to the webhook's URL, with no result"
+    (let [answer (atom nil)]
+      (do-with-template-action!
+       "slack/post_webhook_message" nil
+       (fn [_request] @answer)
+       {:variable-name "slack_webhook_url" :variable-path "/services"
+        :secret-name   "slack_webhook"     :secret-value  "T0/B0/X1"}
+       (fn [call! requests]
+         (reset! answer {:status 200 :headers {"Content-Type" "text/html"} :body "ok"})
+         (is (= {} (call! 200 {"text" "hi"})))
+         (is (=? [{:request-method :post
+                   :uri            "/services/T0/B0/X1"
+                   :headers        {"content-type" #"^application/json"}
+                   :body           "{\"text\":\"hi\"}"}]
+                 @requests))
+         (testing "a refusal is the upstream's status, whose text/html body isn't the message"
+           (reset! answer {:status 404 :headers {"Content-Type" "text/html"} :body "channel_not_found"})
+           (is (= {:error-code "upstream-rejected" :upstream-status 404 :message "The request failed with status 404"}
+                  (call! 400 {"text" "hi"})))))))))
 
 (def ^:private linear-templates
   "Each Linear template: its reference, the path of the connection its result reads, and `[parameters variables]` of a

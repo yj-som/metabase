@@ -13,7 +13,7 @@ import type {
 } from "metabase-types/api";
 import { isObject } from "metabase-types/guards";
 
-import { parseJsonBody, scanPlaceholders } from "../../utils";
+import { getStrings, parseJsonBody, scanPlaceholders } from "../../utils";
 
 import type {
   BodyType,
@@ -177,16 +177,6 @@ function getRequestTemplates({ url, query, headers, body }: RequestValues) {
 function getJsonTemplates(text: string): string[] {
   const parsed = parseJsonBody(text);
   return parsed.isValid ? getStrings(parsed.content) : [text];
-}
-
-function getStrings(content: unknown): string[] {
-  if (typeof content === "string") {
-    return [content];
-  }
-  if (Array.isArray(content)) {
-    return content.flatMap(getStrings);
-  }
-  return isObject(content) ? Object.values(content).flatMap(getStrings) : [];
 }
 
 /** The names the placeholders of `request` use. */

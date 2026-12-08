@@ -36,8 +36,8 @@ import {
   setupHttpActionPage,
 } from "./tests/setup";
 
-// the slots, config, parameters and failure conditions of Slack's template as its slack.yaml ships them: the page
-// reads nothing else of it
+// the slots, config, parameters, request placeholders and failure conditions of Slack's templates as its slack.yaml
+// ships them: the page reads nothing else of them
 const SLACK_PROVIDER = createMockActionProvider({
   secrets: [
     {
@@ -47,6 +47,13 @@ const SLACK_PROVIDER = createMockActionProvider({
         "A bot token (xoxb-) with the chat:write scope, from a bot that is a member of the channel",
       allowed_hosts: ["https://slack.com"],
     },
+    {
+      slot: "slack_webhook",
+      name: "Slack webhook",
+      description:
+        "The part of an incoming webhook's URL after https://hooks.slack.com/services/, such as T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX",
+      allowed_hosts: ["https://hooks.slack.com"],
+    },
   ],
   variables: [
     {
@@ -55,9 +62,20 @@ const SLACK_PROVIDER = createMockActionProvider({
       description: "The Web API root",
       default: "https://slack.com/api",
     },
+    {
+      slot: "slack_webhook_url",
+      name: "Slack webhook URL",
+      description: "The root of incoming webhooks' URLs",
+      default: "https://hooks.slack.com/services",
+    },
   ],
   templates: [
     createMockActionProviderTemplate({
+      request: {
+        method: "POST",
+        url: "{{variables.slack_api_url}}/chat.postMessage",
+        headers: { Authorization: "Bearer {{secrets.slack_bot_token}}" },
+      },
       config: [
         {
           slug: "channel",
@@ -76,6 +94,18 @@ const SLACK_PROVIDER = createMockActionProvider({
         },
       ],
       response: { failure_when: [{ path: "ok", equals: false }] },
+    }),
+    createMockActionProviderTemplate({
+      id: "post_webhook_message",
+      name: "Post a message with a webhook",
+      description: "Post a message to the channel of an incoming webhook",
+      parameters: [
+        { slug: "text", type: "string", required: true, max_length: 40000 },
+      ],
+      request: {
+        method: "POST",
+        url: "{{variables.slack_webhook_url}}/{{secrets.slack_webhook}}",
+      },
     }),
   ],
 });
@@ -106,6 +136,11 @@ const TRACKER_PROVIDER = createMockActionProvider({
       id: "create_ticket",
       name: "Create a ticket",
       description: "Open a ticket in a project",
+      request: {
+        method: "POST",
+        url: "{{variables.tracker_api_url}}/projects/{{config.project}}/tickets",
+        headers: { Authorization: "Bearer {{secrets.tracker_token}}" },
+      },
       config: [
         { slug: "project", name: "Project", type: "string", required: true },
         { slug: "board", name: "Board", type: "integer" },
@@ -192,6 +227,11 @@ const BOARD_APP = createMockDataApp({
 });
 
 const POST_UPDATE = createMockHttpProviderAction();
+
+const POST_ALERT = createMockHttpProviderAction({
+  name: "postAlert",
+  http_action_provider: { template: "slack/post_webhook_message" },
+});
 
 const FILE_TICKET = createMockHttpProviderAction({
   name: "fileTicket",
@@ -400,6 +440,36 @@ describe("HttpProviderActionPage", () => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
       );
     });
+
+    it.each([
+      {
+        action: POST_UPDATE,
+        shown: ["Slack bot token Secret", "Slack API URL Variable"],
+        hidden: ["Slack webhook Secret", "Slack webhook URL Variable"],
+      },
+      {
+        action: POST_ALERT,
+        shown: ["Slack webhook Secret", "Slack webhook URL Variable"],
+        hidden: ["Slack bot token Secret", "Slack API URL Variable"],
+      },
+    ])(
+      "lists only the secrets and variables that the request of $action.http_action_provider.template uses",
+      async ({ action, shown, hidden }) => {
+        setup({ action });
+
+        const connection = await screen.findByRole("region", {
+          name: "Connection",
+        });
+        for (const label of shown) {
+          expect(within(connection).getByLabelText(label)).toBeInTheDocument();
+        }
+        for (const label of hidden) {
+          expect(
+            within(connection).queryByLabelText(label),
+          ).not.toBeInTheDocument();
+        }
+      },
+    );
 
     it("links the Secrets and Variables tabs, where the connection's values are set", async () => {
       setup();

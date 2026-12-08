@@ -8,7 +8,11 @@ import type {
   HttpProviderAction,
 } from "metabase-types/api";
 
-import { getEffectiveFailureWhen, getProviderIconName } from "../../utils";
+import {
+  getEffectiveFailureWhen,
+  getProviderIconName,
+  getTemplateSlots,
+} from "../../utils";
 import {
   ErrorList,
   FormSection,
@@ -60,8 +64,8 @@ export function TemplateActionDefinition({
   const templateCache = template.response.cache;
   const config = template.config ?? [];
   const parameters = template.parameters ?? [];
-  const hasBindings =
-    (provider.secrets ?? []).length + (provider.variables ?? []).length > 0;
+  const slots = getTemplateSlots(provider, template);
+  const hasBindings = slots.secrets.length + slots.variables.length > 0;
   const isDetachable = action !== undefined && !readOnly;
   // a section with nothing in it isn't shown, so the resolved request lists its errors
   const placedErrorKeys = [
@@ -83,7 +87,7 @@ export function TemplateActionDefinition({
         <ErrorList prefix={TEMPLATE_KEY} />
       </FormSection>
       {config.length > 0 && <TemplateConfigSection entries={config} />}
-      {hasBindings && <TemplateBindings provider={provider} />}
+      {hasBindings && <TemplateBindings provider={provider} slots={slots} />}
       {parameters.length > 0 && (
         <TemplateParameterOverrides parameters={parameters} />
       )}
