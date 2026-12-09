@@ -193,16 +193,15 @@ function VariableValueInput({
           ? t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`
           : t`Admins can read it, and a request can send it to any host, so keep credentials in secrets. Leave it empty to use the default, ${defaultLabel}.`
       }
-      inputContainer={(input) =>
-        defaultLabel !== undefined && values.value !== "" ? (
-          <Stack gap="xxs">
-            {input}
+      // the same tree with and without the line, so typing doesn't remount the input
+      inputContainer={(input) => (
+        <Stack gap="xxs">
+          {input}
+          {defaultLabel !== undefined && values.value !== "" && (
             <Text size="sm" lh="sm">{t`Default: ${defaultLabel}`}</Text>
-          </Stack>
-        ) : (
-          input
-        )
-      }
+          )}
+        </Stack>
+      )}
     />
   );
 }
