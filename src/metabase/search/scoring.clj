@@ -5,6 +5,7 @@
    [metabase.app-db.core :as mdb]
    [metabase.collections.models.collection :as collection]
    [metabase.funnysql.util :as funnysql.util]
+   [metabase.premium-features.core :as premium-features]
    [metabase.search.config :as search.config]
    [metabase.util :as u]
    [toucan2.core :as t2]))
@@ -111,6 +112,21 @@
                 [:= :search_index.model "dataset"] "card"
                 [:= :search_index.model "metric"] "card"
                 :else :search_index.model]]]}))
+
+(defn official-collection-columns
+  "The index columns that rank a result higher for its collection: `official_collection` with the official collections
+  feature, and `is_remote_synced` with the remote sync feature."
+  []
+  (cond-> []
+    (premium-features/has-feature? :official-collections) (conj :official_collection)
+    (premium-features/has-feature? :remote-sync)          (conj :is_remote_synced)))
+
+(defn official-collection-score-expr
+  "Score expression, cast for `db-type` (default: the app DB's type): 1 when any of `columns` is true, else 0."
+  ([columns]
+   (official-collection-score-expr (mdb/db-type) columns))
+  ([db-type columns]
+   (truthy db-type (into [:or] columns))))
 
 (defn library-score-expr
   "Score expression: 1 when `:root_collection_type` is one of the library collection types, else 0."

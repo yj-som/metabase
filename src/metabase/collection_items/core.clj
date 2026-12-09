@@ -232,9 +232,11 @@
   [select-clause rank]
   (conj select-clause [[:inline rank] :model_ranking]))
 
-(defn- official-collections-first-sort-clause [{:keys [official-collections-first?]}]
+(defn- official-collections-first-sort-clause
+  "The clause that sorts official and remote-synced collections first, when `official-collections-first?`."
+  [{:keys [official-collections-first?]}]
   (when official-collections-first?
-    [:authority_level :asc-nulls-last]))
+    [[:case [:or [:= :authority_level "official"] [:= :is_remote_synced true]] [:inline 0] :else [:inline 1]] :asc]))
 
 (def ^:private normal-collections-first-sort-clause
   [:type :asc-nulls-first])

@@ -1908,11 +1908,31 @@
                         :data
                         (map #(select-keys % [:here :id])))))))))))
 
+(def ^:private official-and-remote-synced-first
+  [[:case [:or [:= :authority_level "official"] [:= :is_remote_synced true]] [:inline 0] :else [:inline 1]] :asc])
+
+(deftest official-and-remote-synced-collections-first-test
+  (mt/with-temp [:model/Collection parent {:name "Parent"}
+                 :model/Collection _      {:name "A regular" :location (collection/children-location parent)}
+                 :model/Collection _      {:name "B synced" :location (collection/children-location parent) :is_remote_synced true}
+                 :model/Collection _      {:name "C official" :location (collection/children-location parent) :authority_level "official"}
+                 :model/Card       _      {:name "D card" :collection_id (:id parent)}]
+    (testing "GET /api/collection/:id/items lists official and remote-synced collections first"
+      (is (= ["B synced" "C official" "A regular" "D card"]
+             (->> (mt/user-http-request :crowberto :get 200 (format "collection/%d/items" (:id parent)))
+                  :data
+                  (map :name)))))
+    (testing "GET /api/collection lists official and remote-synced collections first"
+      (is (= ["B synced" "C official" "A regular"]
+             (->> (mt/user-http-request :crowberto :get 200 "collection")
+                  (map :name)
+                  (filter #{"A regular" "B synced" "C official"})))))))
+
 (deftest ^:parallel children-sort-clause-test
   ;; we always place "special" collection types (i.e. "Metabase Analytics") last
   (testing "Default sort"
     (doseq [app-db [:mysql :h2 :postgres]]
-      (is (= [[:authority_level :asc-nulls-last]
+      (is (= [official-and-remote-synced-first
               [:type :asc-nulls-first]
               [[:lower :name] :asc]
               [:id :asc]]
@@ -1920,7 +1940,7 @@
 
 (deftest ^:parallel children-sort-clause-test-2
   (testing "Sorting by last-edited-at"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [[:isnull :last_edit_timestamp]]
             [:last_edit_timestamp :asc]
@@ -1932,7 +1952,7 @@
 
 (deftest ^:parallel children-sort-clause-test-2b
   (testing "Sorting by last-edited-at"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [:last_edit_timestamp :nulls-last]
             [:last_edit_timestamp :asc]
@@ -1944,7 +1964,7 @@
 
 (deftest ^:parallel children-sort-clause-test-2c
   (testing "Sorting by last-edited-by"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [:last_edit_last_name :nulls-last]
             [:last_edit_last_name :asc]
@@ -1958,7 +1978,7 @@
 
 (deftest ^:parallel children-sort-clause-test-2d
   (testing "Sorting by last-edited-by"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [[:isnull :last_edit_last_name]]
             [:last_edit_last_name :asc]
@@ -1972,7 +1992,7 @@
 
 (deftest ^:parallel children-sort-clause-test-3
   (testing "Sorting by model"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [:model_ranking :asc]
             [[:lower :name] :asc]
@@ -1983,7 +2003,7 @@
 
 (deftest ^:parallel children-sort-clause-test-3b
   (testing "Sorting by model"
-    (is (= [[:authority_level :asc-nulls-last]
+    (is (= [official-and-remote-synced-first
             [:type :asc-nulls-first]
             [:model_ranking :desc]
             [[:lower :name] :asc]
@@ -1995,7 +2015,7 @@
 (deftest ^:parallel children-sort-clause-description-test
   (testing "Sorting by description"
     (testing "ascending"
-      (is (= [[:authority_level :asc-nulls-last]
+      (is (= [official-and-remote-synced-first
               [:type :asc-nulls-first]
               [[:lower :description] :asc-nulls-last]
               [[:lower :name] :asc]
@@ -2004,7 +2024,7 @@
                                                      :sort-direction :asc
                                                      :official-collections-first? true} :postgres))))
     (testing "descending"
-      (is (= [[:authority_level :asc-nulls-last]
+      (is (= [official-and-remote-synced-first
               [:type :asc-nulls-first]
               [[:lower :description] :desc-nulls-last]
               [[:lower :name] :asc]

@@ -20,3 +20,11 @@
           (testing (name scorer)
             (is (= [(format "COALESCE(CAST(\"%s\" AS INTEGER), 0)" column)]
                    (sql/format (scorers scorer) {:quoted true})))))))))
+
+(deftest official-collection-scorer-ors-official-and-remote-synced-test
+  (testing "the official collection scorer casts the OR of the official and remote-synced columns"
+    (mt/with-premium-features #{:official-collections :remote-sync :semantic-search}
+      (mt/with-dynamic-fn-redefs [semantic.scoring/view-count-percentiles (constantly {})]
+        (is (= ["COALESCE(CAST(\"official_collection\" OR \"is_remote_synced\" AS INTEGER), 0)"]
+               (sql/format (:official-collection (semantic.scoring/semantic-scorers "unused" {:search-string "orders"}))
+                           {:quoted true})))))))

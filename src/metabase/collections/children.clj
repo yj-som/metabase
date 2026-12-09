@@ -99,7 +99,7 @@
                                                                                                                                        :archive-operation-id      nil
                                                                                                                                        :root-namespace            nil})]
      ;; Order NULL collection types first so that audit collections are last
-     :order-by [[[[:case [:= :authority_level "official"] 0 :else 1]] :asc]
+     :order-by [[[[:case [:or [:= :authority_level "official"] [:= :is_remote_synced true]] 0 :else 1]] :asc]
                 [[[:case
                    [:= :type nil] 0
                    [:= :type collection/trash-collection-type] 1
