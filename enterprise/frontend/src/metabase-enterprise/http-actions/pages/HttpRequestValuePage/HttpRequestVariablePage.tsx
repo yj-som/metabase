@@ -19,6 +19,7 @@ import {
 } from "metabase-enterprise/api";
 import type { StoredHttpRequestVariable } from "metabase-types/api";
 
+import { INLINE_INPUT_WRAPPER_ORDER } from "../../components/HttpParameterInputs";
 import { getHttpRequestNameSchema, getVariableDefaultLabel } from "../../utils";
 
 import {
@@ -186,11 +187,21 @@ function VariableValueInput({
       name="value"
       label={t`Value`}
       placeholder={defaults?.join(", ")}
-      description={
-        defaults === undefined
-          ? t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`
-          : t`Admins can read it, and a request can send it to any host, so keep credentials in secrets. Leave it empty to use the default, ${getVariableDefaultLabel({ defaults })}.`
-      }
+      description={getValueDescription(values.value, defaults)}
+      inputWrapperOrder={INLINE_INPUT_WRAPPER_ORDER}
     />
   );
+}
+
+function getValueDescription(value: string, defaults: string[] | undefined) {
+  const help = t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`;
+  if (defaults === undefined) {
+    return help;
+  }
+  const defaultLabel = getVariableDefaultLabel({ defaults });
+  const defaultNote =
+    value === ""
+      ? t`Leave it empty to use the default, ${defaultLabel}.`
+      : t`Default: ${defaultLabel}`;
+  return `${help} ${defaultNote}`;
 }

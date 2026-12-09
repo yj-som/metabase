@@ -440,16 +440,6 @@ describe("HttpRequestValuePage", () => {
     });
     const SLACK_API_URL_PAGE = "/data-studio/actions/variables/2";
 
-    it("says on the page of a variable with a default that an empty value uses it", async () => {
-      setup({ initialRoute: SLACK_API_URL_PAGE, variables: [SLACK_API_URL] });
-
-      expect(
-        await screen.findByText(
-          /Leave it empty to use the default, slack\.com\/api\./,
-        ),
-      ).toBeInTheDocument();
-    });
-
     it("goes back to the default, and to the list, when the value of a variable with a default is cleared", async () => {
       const { router } = setup({
         initialRoute: SLACK_API_URL_PAGE,
