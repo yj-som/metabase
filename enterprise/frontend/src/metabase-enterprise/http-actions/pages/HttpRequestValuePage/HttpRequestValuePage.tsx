@@ -43,7 +43,10 @@ import { SHORT_INPUT_WIDTH } from "../../utils";
 export type HttpRequestValueForm<Values, Stored> = {
   initialValues: Values;
   validationSchema: ValidationSchema<Values>;
-  /** Creates or updates the value, and resolves to it as stored, or to undefined when it deletes it instead. */
+  /**
+   * Creates or updates the value, and resolves to it as stored, or to undefined when it deletes it or creates nothing
+   * instead.
+   */
   submit: (values: Values) => Promise<Stored | undefined>;
   /** What the form holds once `saved` is. */
   getValues: (saved: Stored) => Values;
@@ -122,7 +125,11 @@ export function HttpRequestValuePage<
     helpers: FormikHelpers<Values>,
   ) => {
     const saved = await form.submit(values);
-    sendSuccessToast(stored === undefined ? copy.created : copy.updated);
+    if (stored !== undefined) {
+      sendSuccessToast(copy.updated);
+    } else if (saved !== undefined) {
+      sendSuccessToast(copy.created);
+    }
     if (saved === undefined) {
       leave(urls.list);
     } else if (stored === undefined) {

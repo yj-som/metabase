@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useFormikContext } from "formik";
+import { useCallback, useMemo } from "react";
 import { t } from "ttag";
 import * as Yup from "yup";
 
@@ -13,6 +14,7 @@ import {
   useCreateHttpRequestVariableMutation,
   useDeleteHttpRequestVariableMutation,
   useGetHttpRequestVariableQuery,
+  useListHttpRequestVariablesQuery,
   useUpdateHttpRequestVariableMutation,
 } from "metabase-enterprise/api";
 import type { StoredHttpRequestVariable } from "metabase-types/api";
@@ -33,6 +35,7 @@ export function HttpRequestVariablePage() {
     isFetching,
     error,
   } = useGetHttpRequestVariableQuery(variableId ?? skipToken);
+  const getDefaults = useCallback(() => variable?.defaults, [variable]);
 
   if (variable === undefined) {
     return (
@@ -45,17 +48,40 @@ export function HttpRequestVariablePage() {
     );
   }
   return (
-    <VariablePage key={variable.id} variable={variable} tab={params.tab} />
+    <VariablePage
+      key={variable.id}
+      variable={variable}
+      getDefaults={getDefaults}
+      tab={params.tab}
+    />
   );
 }
 
 /** The page that creates a variable, named after the `name` search parameter when there is one. */
 export function NewHttpRequestVariablePage() {
   const [searchParams] = useSearchParams();
+  const {
+    data: variables,
+    isLoading,
+    error,
+  } = useListHttpRequestVariablesQuery();
+  const getDefaults = useCallback(
+    (name: string) => variables?.find((item) => item.name === name)?.defaults,
+    [variables],
+  );
+
+  if (variables === undefined) {
+    return (
+      <Center h="100%">
+        <LoadingAndErrorWrapper loading={isLoading} error={error} />
+      </Center>
+    );
+  }
   return (
     <VariablePage
       variable={undefined}
       initialName={searchParams.get("name") ?? ""}
+      getDefaults={getDefaults}
       tab={undefined}
     />
   );
@@ -86,33 +112,48 @@ const getValues = (
 type VariablePageProps = {
   variable: StoredHttpRequestVariable | undefined;
   initialName?: string;
+  /** The defaults that the actions using a variable named `name` fall back to while it isn't set, if they have any. */
+  getDefaults: (name: string) => string[] | undefined;
   tab: string | undefined;
 };
 
 /**
- * The page of a variable of this instance, which requests read as `{{variables.name}}`, or of a new one. Saving a
- * variable with a default with an empty value deletes it, so that its actions use the default again.
+ * The page of a variable of this instance, which requests read as `{{variables.name}}`, or of a new one. An empty
+ * value keeps a variable with a default unset: saving deletes it, so that its actions use the default again, and
+ * creates nothing.
  */
-function VariablePage({ variable, initialName, tab }: VariablePageProps) {
+function VariablePage({
+  variable,
+  initialName,
+  getDefaults,
+  tab,
+}: VariablePageProps) {
   const [createVariable] = useCreateHttpRequestVariableMutation();
   const [updateVariable] = useUpdateHttpRequestVariableMutation();
   const [deleteVariable] = useDeleteHttpRequestVariableMutation();
   const validationSchema = useMemo(getValidationSchema, []);
   const defaultedValidationSchema = useMemo(getDefaultedValidationSchema, []);
-  const defaultLabel =
-    variable !== undefined ? getVariableDefaultLabel(variable) : undefined;
+  const getSchema = useCallback(
+    ({ name }: HttpRequestVariableValues) =>
+      getDefaults(name) === undefined
+        ? validationSchema
+        : defaultedValidationSchema,
+    [getDefaults, validationSchema, defaultedValidationSchema],
+  );
   const form: HttpRequestValueForm<
     HttpRequestVariableValues,
     StoredHttpRequestVariable
   > = {
     initialValues: getValues(variable, initialName),
-    validationSchema:
-      defaultLabel === undefined ? validationSchema : defaultedValidationSchema,
+    validationSchema: getSchema,
     submit: async ({ name, value }) => {
+      const keepsDefault = value === "" && getDefaults(name) !== undefined;
       if (variable === undefined) {
-        return createVariable({ name, value }).unwrap();
+        return keepsDefault
+          ? undefined
+          : createVariable({ name, value }).unwrap();
       }
-      if (value === "" && defaultLabel !== undefined) {
+      if (keepsDefault) {
         await deleteVariable(variable.id).unwrap();
         return undefined;
       }
@@ -129,15 +170,27 @@ function VariablePage({ variable, initialName, tab }: VariablePageProps) {
       form={form}
       onDelete={(stored) => deleteVariable(stored.id).unwrap()}
     >
-      <FormTextInput
-        name="value"
-        label={t`Value`}
-        description={
-          defaultLabel === undefined
-            ? t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`
-            : t`Admins can read it, and a request can send it to any host, so keep credentials in secrets. Leave it empty to use the default, ${defaultLabel}.`
-        }
-      />
+      <VariableValueInput getDefaults={getDefaults} />
     </HttpRequestValuePage>
+  );
+}
+
+function VariableValueInput({
+  getDefaults,
+}: Pick<VariablePageProps, "getDefaults">) {
+  const { values } = useFormikContext<HttpRequestVariableValues>();
+  const defaults = getDefaults(values.name);
+
+  return (
+    <FormTextInput
+      name="value"
+      label={t`Value`}
+      placeholder={defaults?.join(", ")}
+      description={
+        defaults === undefined
+          ? t`Admins can read it, and a request can send it to any host, so keep credentials in secrets.`
+          : t`Admins can read it, and a request can send it to any host, so keep credentials in secrets. Leave it empty to use the default, ${getVariableDefaultLabel({ defaults })}.`
+      }
+    />
   );
 }

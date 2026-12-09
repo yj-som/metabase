@@ -474,6 +474,73 @@ describe("HttpRequestValuePage", () => {
       );
     });
 
+    const LINEAR_API_URL: HttpRequestVariable = {
+      name: "linear_api_url",
+      set: false,
+      defaults: ["https://api.linear.app"],
+    };
+    const NEW_LINEAR_API_URL_PAGE =
+      "/data-studio/actions/variables/new?name=linear_api_url";
+
+    it("shows the default on the page that creates a variable whose default is in use, and doesn't require a value", async () => {
+      setup({
+        initialRoute: NEW_LINEAR_API_URL_PAGE,
+        variables: [CRM_BASE_URL, LINEAR_API_URL],
+      });
+
+      const input = await screen.findByLabelText("Value");
+      expect(input).toHaveAttribute("placeholder", "https://api.linear.app");
+      expect(
+        screen.getByText(
+          /Leave it empty to use the default, api\.linear\.app\./,
+        ),
+      ).toBeInTheDocument();
+      await userEvent.click(input);
+      await userEvent.tab();
+      await waitFor(() =>
+        expect(
+          within(getHeader()).getByRole("button", { name: "Save" }),
+        ).toBeEnabled(),
+      );
+      expect(screen.queryByText(/required/i)).not.toBeInTheDocument();
+    });
+
+    it("goes back to the list without creating a variable when its default is kept", async () => {
+      const { router } = setup({
+        initialRoute: NEW_LINEAR_API_URL_PAGE,
+        variables: [CRM_BASE_URL, LINEAR_API_URL],
+      });
+
+      await screen.findByLabelText("Value");
+      await save();
+
+      await waitFor(() =>
+        expect(router?.location.pathname).toBe(
+          "/data-studio/actions/variables",
+        ),
+      );
+      expect(fetchMock.callHistory.called("http-request-variable-post")).toBe(
+        false,
+      );
+      expect(screen.queryByText("Variable created")).not.toBeInTheDocument();
+    });
+
+    it("requires a value on the page that creates a variable once its name has no default", async () => {
+      setup({
+        initialRoute: NEW_LINEAR_API_URL_PAGE,
+        variables: [CRM_BASE_URL, LINEAR_API_URL],
+      });
+
+      const name = await screen.findByLabelText("Name");
+      await userEvent.clear(name);
+      await userEvent.type(name, "erp_url");
+      await userEvent.click(screen.getByLabelText("Value"));
+      await userEvent.tab();
+
+      expect(await screen.findByText(/required/i)).toBeInTheDocument();
+      expect(screen.getByLabelText("Value")).not.toHaveAttribute("placeholder");
+    });
+
     it("keeps the value required for a variable without a default", async () => {
       setup({ initialRoute: "/data-studio/actions/variables/1" });
 
