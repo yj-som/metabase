@@ -99,4 +99,44 @@ describe("scenarios > question > custom column", () => {
     H.visualize();
     cy.findByTestId("scalar-value").should("have.text", "347");
   });
+
+  it("previews a draft of a custom column without applying it, and keeps the original after an invalid Done and Cancel", () => {
+    H.createQuestion(
+      {
+        name: "Draft preview",
+        query: {
+          "source-table": ORDERS_ID,
+          expressions: {
+            Double: ["*", ["field", ORDERS.TOTAL, null], 2],
+          },
+        },
+      },
+      { visitQuestion: true },
+    );
+    H.openNotebook();
+
+    cy.log("run a valid draft");
+    H.getNotebookStep("expression").findByText("Double").click();
+    H.CustomExpressionEditor.value().should("equal", "[Total] * 2");
+    H.CustomExpressionEditor.clear().type("coalesce([Discount], 0)");
+    cy.realPress([H.metaKey, "Enter"]);
+    cy.findByTestId("preview-root").should("be.visible");
+    H.CustomExpressionEditor.value().should("equal", "coalesce([Discount], 0)");
+
+    cy.log("Done after an invalid edit shows the error and keeps the draft");
+    H.CustomExpressionEditor.type("{leftarrow}{backspace}", { focus: false });
+    H.CustomExpressionEditor.value().should("equal", "coalesce([Discount], )");
+    H.expressionEditorWidget().button("Done").click();
+    H.expressionEditorWidget()
+      .findByText("Function coalesce expects at least 2 arguments")
+      .scrollIntoView()
+      .should("be.visible");
+
+    cy.log("Cancel keeps the original custom column");
+    H.expressionEditorWidget().button("Cancel").click();
+    H.expressionEditorWidget().should("not.exist");
+    cy.findByTestId("preview-root").should("not.exist");
+    H.getNotebookStep("expression").findByText("Double").click();
+    H.CustomExpressionEditor.value().should("equal", "[Total] * 2");
+  });
 });

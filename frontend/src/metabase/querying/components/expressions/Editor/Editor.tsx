@@ -2,7 +2,15 @@ import { EditorSelection, type EditorState } from "@codemirror/state";
 import { useDisclosure } from "@mantine/hooks";
 import type { ViewUpdate } from "@uiw/react-codemirror";
 import cx from "classnames";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type Ref,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMount } from "react-use";
 import { t } from "ttag";
 import _ from "underscore";
@@ -13,6 +21,7 @@ import {
   type CodeMirrorRef,
 } from "metabase/common/components/CodeMirror";
 import {
+  CompileError,
   type ExpressionError,
   diagnoseAndCompile,
   format,
@@ -42,6 +51,7 @@ import { Tooltip } from "./Tooltip";
 import { DEBOUNCE_VALIDATION_MS } from "./constants";
 import { useCustomTooltip } from "./custom-tooltip";
 import { useExtensions } from "./extensions";
+import { useSubmittedErrorDiagnostic } from "./use-submitted-error-diagnostic";
 import { hasActiveSnippet, useInitialClause } from "./utils";
 
 export type EditorProps = {
@@ -66,6 +76,24 @@ export type EditorProps = {
     error: ExpressionError | null,
   ) => void;
   shortcuts?: Shortcut[];
+
+  handleRef?: Ref<EditorHandle>;
+  /** When set, the editor shows and marks only this error, and runs no diagnostics while the user types. */
+  submittedError?: ExpressionError | Error | null;
+  /** The editor sits in the page instead of a popover, so it has no close guard of its own. */
+  isInline?: boolean;
+  /** Called with the text once the initial formatting settles, then on every change. */
+  onTextChange?: (text: string) => void;
+};
+
+type CompileResult = ReturnType<typeof diagnoseAndCompile>;
+
+export type EditorHandle = {
+  /** Compiles the exact text in the editor. Returns null until the editor is ready. */
+  validate: () => CompileResult | null;
+  focus: () => void;
+  /** Closes an open function browser and focuses the formula. Returns false if it was closed. */
+  closeFunctionBrowser: () => boolean;
 };
 
 const EDITOR_WIDGET_HEIGHT = 220;
@@ -87,6 +115,10 @@ export function Editor(props: EditorProps) {
     hasHeader,
     onCloseEditor,
     initialExpressionClause,
+    handleRef,
+    submittedError,
+    isInline = false,
+    onTextChange,
   } = props;
 
   const ref = useRef<CodeMirrorRef>(null);
@@ -94,8 +126,10 @@ export function Editor(props: EditorProps) {
   const { data: database } = useGetDatabaseQuery(
     databaseId != null ? { id: databaseId } : skipToken,
   );
-  const [isFunctionBrowserOpen, { toggle: toggleFunctionBrowser }] =
-    useDisclosure();
+  const [
+    isFunctionBrowserOpen,
+    { toggle: toggleFunctionBrowser, close: closeFunctionBrowser },
+  ] = useDisclosure();
 
   const {
     source,
@@ -105,6 +139,7 @@ export function Editor(props: EditorProps) {
     formatExpression,
     isFormatting,
     isValidated,
+    compile,
   } = useExpression({
     ...props,
     database,
@@ -112,8 +147,44 @@ export function Editor(props: EditorProps) {
   });
 
   const { showModal, closeModal } = useCloseModal({
-    allowPopoverExit: source === "" || !hasSourceChanged,
+    allowPopoverExit: isInline || source === "" || !hasSourceChanged,
   });
+
+  useImperativeHandle(
+    handleRef,
+    () => ({
+      validate: () => {
+        if (isFormatting) {
+          return null;
+        }
+        return compile(ref.current?.view?.state.doc.toString() ?? source);
+      },
+      focus: () => ref.current?.view?.focus(),
+      closeFunctionBrowser: () => {
+        if (!isFunctionBrowserOpen) {
+          return false;
+        }
+        closeFunctionBrowser();
+        ref.current?.view?.focus();
+        return true;
+      },
+    }),
+    [
+      isFormatting,
+      source,
+      compile,
+      isFunctionBrowserOpen,
+      closeFunctionBrowser,
+    ],
+  );
+
+  useEffect(() => {
+    if (!isFormatting) {
+      onTextChange?.(source);
+    }
+  }, [source, isFormatting, onTextChange]);
+
+  useSubmittedErrorDiagnostic(ref, submittedError);
 
   const [customTooltip, portal] = useCustomTooltip({
     getPosition: getTooltipPosition,
@@ -136,6 +207,7 @@ export function Editor(props: EditorProps) {
     availableColumns,
     availableMetrics,
     database,
+    hasLiveDiagnostics: submittedError === undefined,
     extensions: [customTooltip],
   });
 
@@ -170,6 +242,12 @@ export function Editor(props: EditorProps) {
     setIsSnippetActive(hasActiveSnippet(update.state));
   }, []);
 
+  const displayedError = getDisplayedError({
+    error,
+    submittedError,
+    isSnippetActive,
+  });
+
   return (
     <>
       <LayoutMain className={cx(S.wrapper, { [S.formatting]: isFormatting })}>
@@ -198,7 +276,7 @@ export function Editor(props: EditorProps) {
               : undefined
           }
         />
-        <Errors error={isSnippetActive ? null : error} />
+        <Errors error={displayedError} />
 
         {source.trim() === "" && !isFormatting && error == null && (
           <Shortcuts shortcuts={shortcuts} className={S.shortcuts} />
@@ -315,6 +393,39 @@ function useExpression({
     [handleChange],
   );
 
+  useEffect(() => () => debouncedOnChange.cancel(), [debouncedOnChange]);
+
+  const compile = useCallback(
+    (source: string): CompileResult => {
+      if (source.trim() === "") {
+        return {
+          error: new CompileError(t`Expected expression`),
+          expressionParts: null,
+          expressionClause: null,
+        };
+      }
+      return diagnoseAndCompile({
+        source,
+        expressionMode,
+        query,
+        stageIndex,
+        expressionIndex,
+        database,
+        availableColumns,
+        availableMetrics,
+      });
+    },
+    [
+      query,
+      stageIndex,
+      expressionMode,
+      expressionIndex,
+      database,
+      availableColumns,
+      availableMetrics,
+    ],
+  );
+
   const handleUpdate = useCallback(
     (source: string, immediate: boolean = false) => {
       setSource(source);
@@ -326,16 +437,7 @@ function useExpression({
         return;
       }
 
-      const { error, expressionClause: clause } = diagnoseAndCompile({
-        source,
-        expressionMode,
-        query,
-        stageIndex,
-        expressionIndex,
-        database,
-        availableColumns,
-        availableMetrics,
-      });
+      const { error, expressionClause: clause } = compile(source);
       if (immediate || errorRef.current) {
         debouncedOnChange.cancel();
         handleChange(clause, error);
@@ -343,17 +445,7 @@ function useExpression({
         debouncedOnChange(clause, error);
       }
     },
-    [
-      query,
-      stageIndex,
-      expressionMode,
-      expressionIndex,
-      database,
-      handleChange,
-      debouncedOnChange,
-      availableColumns,
-      availableMetrics,
-    ],
+    [handleChange, debouncedOnChange, compile],
   );
 
   useMount(() => {
@@ -425,7 +517,23 @@ function useExpression({
     formatExpression: handleFormatExpression,
     isFormatting,
     isValidated,
+    compile,
   };
+}
+
+function getDisplayedError({
+  error,
+  submittedError,
+  isSnippetActive,
+}: {
+  error?: ExpressionError | Error | null;
+  submittedError?: ExpressionError | Error | null;
+  isSnippetActive: boolean;
+}) {
+  if (submittedError !== undefined) {
+    return submittedError;
+  }
+  return isSnippetActive ? null : error;
 }
 
 export function getTooltipPosition(state: EditorState) {

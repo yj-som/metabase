@@ -1,9 +1,8 @@
 import cx from "classnames";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { t } from "ttag";
 
 import { ExpandingContent } from "metabase/common/components/ExpandingContent";
-import { useToggle } from "metabase/common/hooks/use-toggle";
 import CS from "metabase/css/core/index.css";
 import { Box, Flex } from "metabase/ui";
 import type * as Lib from "metabase-lib";
@@ -16,6 +15,7 @@ import type {
 import { NotebookActionButton } from "./NotebookActionButton";
 import S from "./NotebookStep.module.css";
 import { NotebookStepPreview } from "./NotebookStepPreview";
+import { useStepPreview } from "./use-step-preview";
 import { getStepConfig } from "./utils";
 
 function hasLargeButton(action: NotebookStepAction) {
@@ -41,8 +41,10 @@ export function NotebookStep({
   updateQuery,
   readOnly = false,
 }: NotebookStepProps) {
-  const [isPreviewOpen, { turnOn: openPreview, turnOff: closePreview }] =
-    useToggle(false);
+  const preview = useStepPreview(step.previewQuery);
+  const [footerContainer, setFooterContainer] = useState<HTMLDivElement | null>(
+    null,
+  );
 
   const actionButtons = useMemo(() => {
     const actions = [];
@@ -93,8 +95,8 @@ export function NotebookStep({
 
   const { title, color, Step, StepHeader } = getStepConfig(step.type);
 
-  const canPreview = step.previewQuery != null && !readOnly;
-  const hasPreviewButton = !isPreviewOpen && canPreview;
+  const previewQuery = readOnly ? null : preview.query;
+  const hasPreviewButton = !preview.isOpen && previewQuery != null;
   const canRevert = step.revert != null && !readOnly;
 
   return (
@@ -121,6 +123,8 @@ export function NotebookStep({
               isLastOpened={isLastOpened}
               reportTimezone={reportTimezone}
               readOnly={readOnly}
+              draftPreview={readOnly ? undefined : preview.draftPreview}
+              footerContainer={footerContainer}
             />
           </Box>
           {!readOnly && (
@@ -133,15 +137,21 @@ export function NotebookStep({
                 icon="play"
                 title={t`Preview`}
                 color={"text-disabled"}
-                onClick={openPreview}
+                onClick={preview.open}
                 data-testid="step-preview-button"
               />
             </Box>
           )}
         </Flex>
+        <Box ref={setFooterContainer} w={`${(11 / 12) * 100}%`} maw="75rem" />
 
-        {canPreview && isPreviewOpen && (
-          <NotebookStepPreview step={step} onClose={closePreview} />
+        {previewQuery != null && preview.isOpen && (
+          <NotebookStepPreview
+            query={previewQuery}
+            stageIndex={step.stageIndex}
+            isFollowingQuery={preview.isFollowingQuery}
+            onClose={preview.close}
+          />
         )}
 
         {actionButtons.length > 0 && !readOnly && (

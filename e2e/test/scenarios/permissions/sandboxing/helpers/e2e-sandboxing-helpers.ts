@@ -54,7 +54,7 @@ const addCustomColumnToQuestion = (customColumnType: CustomColumnType) => {
     formula: customColumnTypeToFormula[customColumnType],
     name: `my_${customColumnType}`,
   });
-  H.popover().button("Done").click();
+  H.expressionEditorWidget().button("Done").click();
 };
 
 const baseQuery = {

@@ -54,6 +54,16 @@ export type NotebookDataPickerOptions = Pick<
   getItemTooltip?: (item: OmniPickerItem) => string | undefined;
 };
 
+/** Lets a step show the preview of a draft that is not applied to the question. */
+export interface NotebookStepDraftPreview {
+  show: (previewQuery: Lib.Query) => void;
+  /**
+   * Stops showing the draft. After a draft is applied, pass its preview query, so an open
+   * preview keeps showing it until the step has the applied query.
+   */
+  clear: (appliedPreviewQuery?: Lib.Query | null) => void;
+}
+
 export interface NotebookStepProps {
   step: NotebookStep;
   query: Lib.Query;
@@ -62,6 +72,9 @@ export interface NotebookStepProps {
   isLastOpened: boolean;
   reportTimezone: string;
   readOnly?: boolean;
+  draftPreview?: NotebookStepDraftPreview;
+  /** An element below the step row, for content such as an editor that spans the step's width */
+  footerContainer?: HTMLElement | null;
   updateQuery: (query: Lib.Query) => Promise<void>;
 }
 

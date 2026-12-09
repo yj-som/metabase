@@ -17,6 +17,7 @@ type Options = {
   availableColumns: Lib.ColumnMetadata[];
   availableMetrics?: Lib.MetricMetadata[];
   database: Pick<Database, "features"> | undefined;
+  hasLiveDiagnostics?: boolean;
   extensions?: Extension[];
 };
 
@@ -41,6 +42,7 @@ export function useExtensions(options: Options): Extension[] {
     availableColumns,
     availableMetrics,
     database,
+    hasLiveDiagnostics,
     extensions: extra = [],
   } = options;
 
@@ -53,6 +55,7 @@ export function useExtensions(options: Options): Extension[] {
         availableColumns,
         availableMetrics,
         database,
+        hasLiveDiagnostics,
       }),
       expander(),
       suggestions({
@@ -78,6 +81,7 @@ export function useExtensions(options: Options): Extension[] {
     stageIndex,
     availableColumns,
     database,
+    hasLiveDiagnostics,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     ...extra,
   ]);

@@ -1,15 +1,15 @@
 import { type JSX, useMemo } from "react";
+import { createPortal } from "react-dom";
 
 import { useTranslateContent } from "metabase/content-translation/hooks";
+import { Box } from "metabase/ui";
 import * as Lib from "metabase-lib";
-import { getUniqueExpressionName } from "metabase-lib/v1/queries/utils/expression";
 
-import {
-  ExpressionWidget,
-  useExpressionWidgetChunk,
-} from "../../../components/expressions/ExpressionWidget";
 import type { NotebookStepProps } from "../../types";
 import { ClauseStep } from "../ClauseStep";
+
+import { InlineExpressionEditor } from "./InlineExpressionEditor";
+import { useExpressionStepDraft } from "./use-expression-step-draft";
 
 export const ExpressionStep = ({
   color,
@@ -18,19 +18,35 @@ export const ExpressionStep = ({
   reportTimezone,
   readOnly,
   step,
+  draftPreview,
+  footerContainer,
 }: NotebookStepProps): JSX.Element => {
   const { query, stageIndex } = step;
   const tc = useTranslateContent();
-
-  // A new custom column opens its popover as soon as the step appears. The
-  // widget is a separate chunk, so hold the popover shut until it arrives:
-  // `renderPopover` returning null disables it.
-  const isWidgetLoaded = useExpressionWidgetChunk();
 
   const expressions = useMemo(
     () => Lib.expressions(query, stageIndex),
     [query, stageIndex],
   );
+
+  const {
+    draft,
+    editedExpression,
+    editedName,
+    availableColumns,
+    editorControlRef,
+    handleOpen,
+    handleRemove,
+    handleRun,
+    handleDone,
+    closeDraft,
+  } = useExpressionStepDraft({
+    query,
+    stageIndex,
+    isInitiallyOpen: isLastOpened && !readOnly,
+    draftPreview,
+    updateQuery,
+  });
 
   const renderExpressionName = (expression: Lib.ExpressionClause) => {
     return tc(Lib.displayInfo(query, stageIndex, expression).longDisplayName);
@@ -40,133 +56,45 @@ export const ExpressionStep = ({
     sourceClause: Lib.ExpressionClause,
     targetClause: Lib.ExpressionClause,
   ) => {
-    const nextQuery = Lib.swapClauses(
-      query,
-      stageIndex,
-      sourceClause,
-      targetClause,
-    );
-    updateQuery(nextQuery);
+    updateQuery(Lib.swapClauses(query, stageIndex, sourceClause, targetClause));
   };
 
-  const handleRemoveExpression = (clause: Lib.ExpressionClause) => {
-    const nextQuery = Lib.removeClause(query, stageIndex, clause);
-    updateQuery(nextQuery);
-  };
+  const editor = draft && (
+    <Box mt="sm">
+      <InlineExpressionEditor
+        key={draft.session}
+        controlRef={editorControlRef}
+        query={query}
+        stageIndex={stageIndex}
+        expressionIndex={editedExpression?.index}
+        clause={editedExpression?.clause}
+        name={editedName}
+        availableColumns={availableColumns}
+        reportTimezone={reportTimezone}
+        onRun={handleRun}
+        onDone={handleDone}
+        onCancel={closeDraft}
+      />
+    </Box>
+  );
 
   return (
-    <ClauseStep
-      color={color}
-      items={expressions}
-      renderName={renderExpressionName}
-      readOnly={readOnly}
-      renderPopover={({ item, index: expressionIndex, onClose }) =>
-        !isWidgetLoaded ? null : (
-          <ExpressionPopover
-            query={query}
-            stageIndex={stageIndex}
-            expression={item}
-            expressionIndex={expressionIndex}
-            reportTimezone={reportTimezone}
-            updateQuery={updateQuery}
-            onClose={onClose}
-            readOnly={readOnly}
-          />
-        )
-      }
-      isLastOpened={isLastOpened}
-      onReorder={handleReorderExpression}
-      onRemove={handleRemoveExpression}
-    />
+    <>
+      {/* The pills ask the open editor to close first, so the editor's click guard skips them */}
+      <Box data-ignore-editor-clicks="true">
+        <ClauseStep
+          color={color}
+          items={expressions}
+          renderName={renderExpressionName}
+          readOnly={readOnly}
+          onOpen={handleOpen}
+          onReorder={handleReorderExpression}
+          onRemove={handleRemove}
+        />
+      </Box>
+      {editor && footerContainer
+        ? createPortal(editor, footerContainer)
+        : editor}
+    </>
   );
-};
-
-type ExpressionPopoverProps = {
-  query: Lib.Query;
-  stageIndex: number;
-  expression: Lib.ExpressionClause | undefined;
-  expressionIndex: number | undefined;
-  reportTimezone: string;
-  updateQuery: (query: Lib.Query) => Promise<void>;
-  onClose: () => void;
-  readOnly?: boolean;
-};
-
-function ExpressionPopover({
-  query,
-  stageIndex,
-  expression,
-  expressionIndex,
-  reportTimezone,
-  updateQuery,
-  onClose,
-  readOnly,
-}: ExpressionPopoverProps) {
-  const expressionInfo = useMemo(
-    () =>
-      expression ? Lib.displayInfo(query, stageIndex, expression) : undefined,
-    [query, stageIndex, expression],
-  );
-
-  const availableColumns = useMemo(
-    () => Lib.expressionableColumns(query, stageIndex, expressionIndex),
-    [query, stageIndex, expressionIndex],
-  );
-
-  const handleChangeClause = (name: string, clause: Lib.ExpressionClause) => {
-    const uniqueName = getUniqueClauseName(query, stageIndex, expression, name);
-    const namedClause = Lib.withExpressionName(clause, uniqueName);
-    const isUpdate = expression != null;
-
-    if (isUpdate) {
-      const nextQuery = Lib.replaceClause(
-        query,
-        stageIndex,
-        expression,
-        namedClause,
-      );
-      updateQuery(nextQuery);
-    } else {
-      const nextQuery = Lib.expression(
-        query,
-        stageIndex,
-        uniqueName,
-        namedClause,
-      );
-      updateQuery(nextQuery);
-    }
-  };
-
-  return (
-    <ExpressionWidget
-      query={query}
-      stageIndex={stageIndex}
-      expressionIndex={expressionIndex}
-      availableColumns={availableColumns}
-      name={expressionInfo?.displayName}
-      clause={expression}
-      withName
-      onChangeClause={handleChangeClause}
-      reportTimezone={reportTimezone}
-      onClose={onClose}
-      readOnly={readOnly}
-    />
-  );
-}
-
-const getUniqueClauseName = (
-  query: Lib.Query,
-  stageIndex: number,
-  clause: Lib.ExpressionClause | undefined,
-  name: string,
-) => {
-  // exclude the current clause so that it can be updated without renaming
-  const queryWithoutCurrentClause =
-    clause != null ? Lib.removeClause(query, stageIndex, clause) : query;
-  const uniqueName = getUniqueExpressionName(
-    queryWithoutCurrentClause,
-    stageIndex,
-    name,
-  );
-  return uniqueName;
 };

@@ -400,9 +400,9 @@ describe("Notebook Editor > Expression Step", () => {
       input.blur();
     });
     expect(screen.getByTestId("expression-name")).toHaveValue("InColumn");
-    const updateButton = screen.getByRole("button", { name: "Update" });
-    await waitFor(() => expect(updateButton).toBeEnabled());
-    await userEvent.click(updateButton);
+    const doneButton = screen.getByRole("button", { name: "Done" });
+    await waitFor(() => expect(doneButton).toBeEnabled());
+    await userEvent.click(doneButton);
 
     expect(getRecentExpressionNames()).toEqual(["Price plus one", "InColumn"]);
     expect(screen.getByText("Price plus one")).toBeInTheDocument();
@@ -855,30 +855,21 @@ describe("Notebook Editor > Expression Step > shortcuts", () => {
       });
     }
 
-    async function expectClickOutsideToKeepEditor() {
+    async function expectEscapeToAskBeforeClosing() {
       await userEvent.click(document.body);
       expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
-      expect(
-        screen.queryByText("Keep editing your custom expression?"),
-      ).not.toBeInTheDocument();
-    }
 
-    async function expectClickOutsideAfterClearingToCloseEditor() {
-      await userEvent.clear(
+      await userEvent.click(
         screen.getByTestId("custom-expression-query-editor"),
       );
-      await userEvent.click(document.body);
-      await waitFor(() =>
-        expect(
-          screen.queryByTestId("expression-editor"),
-        ).not.toBeInTheDocument(),
-      );
+      await userEvent.keyboard("{Escape}");
       expect(
-        screen.queryByText("Keep editing your custom expression?"),
-      ).not.toBeInTheDocument();
+        await screen.findByText("Keep editing your custom expression?"),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
     }
 
-    it("should keep the editor open after combining columns until the expression is cleared", async () => {
+    it("should keep the editor open after combining columns until the user discards the expression", async () => {
       setup({ query: createQueryWithExpression(), database });
 
       await userEvent.click(screen.getByRole("img", { name: "add icon" }));
@@ -888,11 +879,10 @@ describe("Notebook Editor > Expression Step > shortcuts", () => {
         await screen.findByTestId("custom-expression-query-editor"),
       ).toHaveValue('concat([Created At], " ", [Discount])');
 
-      await expectClickOutsideToKeepEditor();
-      await expectClickOutsideAfterClearingToCloseEditor();
+      await expectEscapeToAskBeforeClosing();
     });
 
-    it("should keep the editor open after extracting a column until the expression is cleared", async () => {
+    it("should keep the editor open after extracting a column until the user discards the expression", async () => {
       setup({ query: createQueryWithExpression(), database });
 
       await userEvent.click(screen.getByRole("img", { name: "add icon" }));
@@ -904,8 +894,7 @@ describe("Notebook Editor > Expression Step > shortcuts", () => {
         await screen.findByTestId("custom-expression-query-editor"),
       ).toHaveValue("domain([User → Email])");
 
-      await expectClickOutsideToKeepEditor();
-      await expectClickOutsideAfterClearingToCloseEditor();
+      await expectEscapeToAskBeforeClosing();
     });
   });
 });

@@ -114,7 +114,7 @@ describe("scenarios > question > offset", () => {
         formula: `[${OFFSET_SUM_TOTAL_AGGREGATION_NAME}] * 2`,
         name: `${OFFSET_SUM_TOTAL_AGGREGATION_NAME} * 2`,
       });
-      H.popover().findByText("Done").click();
+      H.expressionEditorWidget().button("Done").click();
 
       // eslint-disable-next-line metabase/no-unsafe-element-filtering
       cy.findAllByTestId("action-buttons").last().icon("filter").click();

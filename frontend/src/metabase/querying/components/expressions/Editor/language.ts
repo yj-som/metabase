@@ -44,21 +44,21 @@ const lint = (options: LintOptions) =>
         return [];
       }
 
-      const position = getErrorPosition(error);
-
-      return [
-        {
-          severity: "error",
-          message: error.message,
-          ...position,
-        },
-      ];
+      return [getErrorDiagnostic(error)];
     },
     {
       delay: DEBOUNCE_VALIDATION_MS,
       tooltipFilter: () => [],
     },
   );
+
+export function getErrorDiagnostic(error: ExpressionError | Error): Diagnostic {
+  return {
+    severity: "error",
+    message: error.message,
+    ...getErrorPosition(error),
+  };
+}
 
 function getErrorPosition(error: ExpressionError | Error) {
   if ("pos" in error && "len" in error) {
@@ -76,6 +76,12 @@ function getErrorPosition(error: ExpressionError | Error) {
   };
 }
 
-export function customExpression(options: LintOptions) {
-  return new LanguageSupport(expressionLanguage, [lint(options)]);
+export function customExpression({
+  hasLiveDiagnostics = true,
+  ...options
+}: LintOptions & { hasLiveDiagnostics?: boolean }) {
+  return new LanguageSupport(
+    expressionLanguage,
+    hasLiveDiagnostics ? [lint(options)] : [],
+  );
 }

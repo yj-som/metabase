@@ -11,12 +11,9 @@ import {
 } from "metabase/metadata-store";
 import { Box, Button, Flex, Icon } from "metabase/ui";
 import { getScrollBarSize } from "metabase/utils/dom";
-import { checkNotNull } from "metabase/utils/types";
 import Visualization from "metabase/visualizations/components/Visualization";
 import * as Lib from "metabase-lib";
 import type { Dataset } from "metabase-types/api";
-
-import type { NotebookStep } from "../../../types";
 
 import S from "./NotebookStepPreview.module.css";
 import type { QuestionResultLoaderChildrenProps } from "./QuestionResultLoader";
@@ -25,11 +22,10 @@ import { QuestionResultLoader } from "./QuestionResultLoader";
 const PREVIEW_ROWS_LIMIT = 10;
 
 const getPreviewQuestion = (
-  step: NotebookStep,
+  previewQuery: Lib.Query,
+  stageIndex: number,
   buildQuestion: DraftQuestionBuilder,
 ) => {
-  const { stageIndex } = step;
-  const previewQuery = checkNotNull(step.previewQuery);
   const limit = Lib.currentLimit(previewQuery, stageIndex);
   const hasSuitableLimit = limit !== null && limit <= PREVIEW_ROWS_LIMIT;
   const queryWithLimit = hasSuitableLimit
@@ -42,18 +38,23 @@ const getPreviewQuestion = (
 };
 
 type NotebookStepPreviewProps = {
-  step: NotebookStep;
+  query: Lib.Query;
+  stageIndex: number;
+  /** Shows each new query at once, instead of offering a Refresh button. */
+  isFollowingQuery?: boolean;
   onClose: () => void;
 };
 
 export const NotebookStepPreview = ({
-  step,
+  query,
+  stageIndex,
+  isFollowingQuery = false,
   onClose,
 }: NotebookStepPreviewProps) => {
   const buildQuestion = useQuestionFromOptsBuilder();
   const previewQuestion = useMemo(
-    () => getPreviewQuestion(step, buildQuestion),
-    [step, buildQuestion],
+    () => getPreviewQuestion(query, stageIndex, buildQuestion),
+    [query, stageIndex, buildQuestion],
   );
   const [activeQuestion, setActiveQuestion] = useState(previewQuestion);
 
@@ -62,9 +63,11 @@ export const NotebookStepPreview = ({
   };
 
   const isDirty = useMemo(
-    () => activeQuestion.isDirtyComparedTo(previewQuestion),
-    [activeQuestion, previewQuestion],
+    () =>
+      !isFollowingQuery && activeQuestion.isDirtyComparedTo(previewQuestion),
+    [isFollowingQuery, activeQuestion, previewQuestion],
   );
+  const displayedQuestion = isFollowingQuery ? previewQuestion : activeQuestion;
 
   return (
     <Box pt="lg" data-testid="preview-root">
@@ -97,7 +100,7 @@ export const NotebookStepPreview = ({
           <Button onClick={refresh}>{t`Refresh`}</Button>
         </Flex>
       ) : (
-        <QuestionResultLoader question={activeQuestion}>
+        <QuestionResultLoader question={displayedQuestion}>
           {({ rawSeries, result, error }) => (
             <VisualizationPreview
               rawSeries={rawSeries}

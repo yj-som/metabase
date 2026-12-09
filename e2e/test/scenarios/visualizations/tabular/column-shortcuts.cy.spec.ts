@@ -197,7 +197,10 @@ describe(
         formula: "year([Created At]) + 2",
         format: true,
       });
-      H.popover().button("Update").should("not.be.disabled").click();
+      H.expressionEditorWidget()
+        .button("Done")
+        .should("not.be.disabled")
+        .click();
       H.visualize();
       H.tableHeaderColumn("custom formula").should("be.visible");
       cy.findByRole("gridcell", { name: "2,030" }).should("be.visible");

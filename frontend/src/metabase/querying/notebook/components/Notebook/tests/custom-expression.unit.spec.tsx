@@ -1,7 +1,11 @@
 import userEvent from "@testing-library/user-event";
+import fetchMock from "fetch-mock";
 import { useState } from "react";
 
-import { setupDatabasesEndpoints } from "__support__/server-mocks";
+import {
+  setupAdhocQueryEndpoint,
+  setupDatabasesEndpoints,
+} from "__support__/server-mocks";
 import {
   mockGetBoundingClientRect,
   renderWithProviders,
@@ -10,6 +14,7 @@ import {
   within,
 } from "__support__/ui";
 import { checkNotNull } from "metabase/utils/types";
+import { registerVisualizations } from "metabase/visualizations/register";
 import * as Lib from "metabase-lib";
 import { SAMPLE_METADATA, SAMPLE_PROVIDER } from "metabase-lib/test-helpers";
 import Question from "metabase-lib/v1/Question";
@@ -17,6 +22,7 @@ import type { DatabaseFeature } from "metabase-types/api";
 import {
   COMMON_DATABASE_FEATURES,
   createMockCard,
+  createMockDataset,
 } from "metabase-types/api/mocks";
 import {
   ORDERS,
@@ -28,6 +34,8 @@ import {
 } from "metabase-types/api/mocks/presets";
 
 import { Notebook } from "../Notebook";
+
+registerVisualizations();
 
 function createTableQuery(tableId: number) {
   return Lib.createTestQuery(SAMPLE_PROVIDER, {
@@ -81,6 +89,7 @@ function setup({
 }: SetupOpts = {}) {
   const onUpdateQuestion = jest.fn<void, [Question]>();
   setupDatabasesEndpoints([createSampleDatabase({ features })]);
+  setupAdhocQueryEndpoint(createMockDataset());
   mockGetBoundingClientRect();
   renderWithProviders(
     <StatefulNotebook
@@ -94,7 +103,7 @@ function setup({
     return question.query();
   }
 
-  return { getRecentQuery };
+  return { getRecentQuery, onUpdateQuestion };
 }
 
 function getStep(testId: string) {
@@ -119,6 +128,62 @@ async function getExpressionInput() {
   const input = await screen.findByTestId("custom-expression-query-editor");
   await waitFor(() => expect(input).toHaveProperty("readOnly", false));
   return input;
+}
+
+function getExpressionEditor() {
+  return screen.getByTestId("custom-expression-query-editor");
+}
+
+async function openCustomColumn() {
+  await userEvent.click(screen.getByRole("button", { name: "Custom column" }));
+  return getExpressionInput();
+}
+
+async function addAnotherCustomColumn() {
+  await userEvent.click(
+    within(getStep("step-expression-0-0")).getByRole("img", {
+      name: "add icon",
+    }),
+  );
+  return getExpressionInput();
+}
+
+function getPreviewRequests() {
+  return fetchMock.callHistory
+    .calls("path:/api/dataset")
+    .map((call) => String(call.options.body));
+}
+
+/** Foo is `[Price]`, and Bar is `[Foo]`. */
+function createQueryWithExpressions() {
+  return Lib.createTestQuery(SAMPLE_PROVIDER, {
+    stages: [
+      {
+        source: { type: "table", id: PRODUCTS_ID },
+        expressions: [
+          { name: "Foo", value: { type: "column", name: "PRICE" } },
+          { name: "Bar", value: { type: "column", name: "Foo" } },
+        ],
+      },
+    ],
+  });
+}
+
+/** The first stage has Foo, `[Price]`, and the second stage has Baz, `[Foo]`. */
+function createTwoStageQueryWithExpressions() {
+  return Lib.createTestQuery(SAMPLE_PROVIDER, {
+    stages: [
+      {
+        source: { type: "table", id: PRODUCTS_ID },
+        expressions: [
+          { name: "Foo", value: { type: "column", name: "PRICE" } },
+        ],
+      },
+      {
+        expressions: [{ name: "Baz", value: { type: "column", name: "Foo" } }],
+      },
+    ],
+  });
 }
 
 async function enterFormula(formula: string) {
@@ -200,75 +265,53 @@ describe("Notebook > custom column > data type", () => {
 });
 
 describe("Notebook > custom column > exiting the editor", () => {
-  async function openCustomColumn() {
-    await userEvent.click(
-      screen.getByRole("button", { name: "Custom column" }),
-    );
-    return getExpressionInput();
-  }
-
-  async function addAnotherCustomColumn() {
-    await userEvent.click(
-      within(getStep("step-expression-0-0")).getByRole("img", {
-        name: "add icon",
-      }),
-    );
-    return getExpressionInput();
-  }
-
-  it("should only be possible to close the editor by pressing Escape when it is empty", async () => {
+  it("closes an unchanged editor on Escape, and asks first when the formula changed", async () => {
     setup();
 
-    // untouched editor
     const input = await openCustomColumn();
-    expect(input).toHaveFocus();
+    await userEvent.click(input);
     await userEvent.keyboard("{Escape}");
     await waitFor(() =>
       expect(queryExpressionWidget()).not.toBeInTheDocument(),
     );
 
-    // editor with text
     const nextInput = await addAnotherCustomColumn();
     await userEvent.click(nextInput);
     await userEvent.paste("count(");
     await userEvent.keyboard("{Escape}");
-    expect(queryExpressionWidget()).toBeInTheDocument();
-    expect(nextInput).toHaveValue("count(");
+    let modal = await findCloseModal();
+    await userEvent.click(
+      within(modal).getByRole("button", { name: "Keep editing" }),
+    );
+    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
+    expect(getExpressionEditor()).toHaveValue("count(");
 
-    await userEvent.clear(nextInput);
-    expect(nextInput).toHaveValue("");
+    await userEvent.click(getExpressionEditor());
     await userEvent.keyboard("{Escape}");
+    modal = await findCloseModal();
+    await userEvent.click(
+      within(modal).getByRole("button", { name: "Discard changes" }),
+    );
     await waitFor(() =>
       expect(queryExpressionWidget()).not.toBeInTheDocument(),
     );
   });
 
-  it("should be possible to exit the editor by clicking outside of it when there is no text", async () => {
+  it("keeps an unchanged editor open and lets clicks through to other controls", async () => {
     setup();
 
-    // clicking a non-interactive element
     await openCustomColumn();
-    await userEvent.click(within(getStep("step-data-0-0")).getByText("Data"));
-    expect(queryCloseModal()).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(queryExpressionWidget()).not.toBeInTheDocument(),
-    );
-
-    // clicking an interactive element
-    await addAnotherCustomColumn();
     await userEvent.click(
       within(getStep("step-data-0-0")).getByRole("button", {
         name: "Pick columns",
       }),
     );
-    expect(queryCloseModal()).not.toBeInTheDocument();
-    await waitFor(() =>
-      expect(queryExpressionWidget()).not.toBeInTheDocument(),
-    );
     expect(await screen.findByText("Select all")).toBeInTheDocument();
+    expect(queryCloseModal()).not.toBeInTheDocument();
+    expect(queryExpressionWidget()).toBeInTheDocument();
   });
 
-  it("should ask to keep editing or discard changes when clicking outside of the editor with an unsaved expression", async () => {
+  it("asks to keep editing or discard changes when another control is clicked with a changed formula", async () => {
     setup();
 
     const input = await openCustomColumn();
@@ -280,93 +323,285 @@ describe("Notebook > custom column > exiting the editor", () => {
     );
 
     await userEvent.click(pickColumnsButton);
-    expect(screen.queryByText("Select all")).not.toBeInTheDocument();
-    expect(queryExpressionWidget()).toBeInTheDocument();
     let modal = await findCloseModal();
-    expect(
-      within(modal).getByText("Keep editing your custom expression?"),
-    ).toBeInTheDocument();
-    expect(
-      within(modal).getByRole("button", { name: "Discard changes" }),
-    ).toBeEnabled();
-    await userEvent.click(
-      within(modal).getByRole("button", { name: "Keep editing" }),
-    );
-
-    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
-    expect(queryExpressionWidget()).toBeInTheDocument();
-    expect(screen.getByTestId("custom-expression-query-editor")).toHaveValue(
-      "1+1",
-    );
-
-    // discard changes
-    await userEvent.click(pickColumnsButton);
-    expect(queryExpressionWidget()).toBeInTheDocument();
     expect(screen.queryByText("Select all")).not.toBeInTheDocument();
-    modal = await findCloseModal();
-    expect(
-      within(modal).getByText("Keep editing your custom expression?"),
-    ).toBeInTheDocument();
-    expect(
+    await userEvent.click(
       within(modal).getByRole("button", { name: "Keep editing" }),
-    ).toBeEnabled();
+    );
+    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
+    expect(getExpressionEditor()).toHaveValue("1+1");
+
+    await userEvent.click(pickColumnsButton);
+    modal = await findCloseModal();
     await userEvent.click(
       within(modal).getByRole("button", { name: "Discard changes" }),
     );
-
-    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
     await waitFor(() =>
       expect(queryExpressionWidget()).not.toBeInTheDocument(),
     );
   });
 
-  it("should be possible to discard changes by clicking cancel button", async () => {
+  it("asks before a changed draft is lost from the combine columns view", async () => {
     setup();
+
+    await openCustomColumn();
+    await userEvent.type(screen.getByTestId("expression-name"), "A");
+    await userEvent.click(screen.getByText("Combine columns"));
+    await userEvent.click(
+      within(getStep("step-data-0-0")).getByRole("button", {
+        name: "Pick columns",
+      }),
+    );
+
+    expect(await findCloseModal()).toBeInTheDocument();
+  });
+
+  it("discards a changed draft on Cancel without asking", async () => {
+    const { onUpdateQuestion } = setup();
 
     const input = await openCustomColumn();
     await userEvent.click(input);
     await userEvent.paste("1+1");
-    await userEvent.tab();
     await userEvent.type(screen.getByTestId("expression-name"), "OK");
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Done" })).toBeEnabled(),
-    );
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(queryCloseModal()).not.toBeInTheDocument();
     await waitFor(() =>
       expect(queryExpressionWidget()).not.toBeInTheDocument(),
     );
+    expect(onUpdateQuestion).not.toHaveBeenCalled();
+  });
+
+  it("asks before switching from a changed draft to another custom column", async () => {
+    setup({ query: createQueryWithExpressions() });
+
+    await userEvent.click(screen.getByText("Foo"));
+    const input = await getExpressionInput();
+    await userEvent.clear(input);
+    await userEvent.paste("[Price] * 2");
+
+    await userEvent.click(screen.getByText("Bar"));
+    const modal = await findCloseModal();
+    await userEvent.click(
+      within(modal).getByRole("button", { name: "Keep editing" }),
+    );
+    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
+    expect(getExpressionEditor()).toHaveValue("[Price] * 2");
+
+    await userEvent.click(screen.getByText("Bar"));
+    await userEvent.click(
+      within(await findCloseModal()).getByRole("button", {
+        name: "Discard changes",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("expression-name")).toHaveValue("Bar"),
+    );
+    expect(getExpressionEditor()).toHaveValue("[Foo]");
+  });
+  it("asks before removing the edited custom column", async () => {
+    const { onUpdateQuestion } = setup({ query: createQueryWithExpressions() });
+
+    await userEvent.click(screen.getByText("Foo"));
+    const input = await getExpressionInput();
+    await userEvent.clear(input);
+    await userEvent.paste("[Price] * 2");
+
+    const removeFoo = () =>
+      userEvent.click(
+        within(getStep("step-expression-0-0")).getAllByRole("img", {
+          name: "close icon",
+        })[0],
+      );
+    await removeFoo();
+    await userEvent.click(
+      within(await findCloseModal()).getByRole("button", {
+        name: "Keep editing",
+      }),
+    );
+    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
+    expect(onUpdateQuestion).not.toHaveBeenCalled();
+    expect(getExpressionEditor()).toHaveValue("[Price] * 2");
+    expect(screen.getByText("Bar")).toBeInTheDocument();
+
+    await removeFoo();
+    await userEvent.click(
+      within(await findCloseModal()).getByRole("button", {
+        name: "Discard changes",
+      }),
+    );
+    await waitFor(() => expect(onUpdateQuestion).toHaveBeenCalledTimes(1));
+    expect(queryExpressionWidget()).not.toBeInTheDocument();
+    expect(screen.queryByText("Foo")).not.toBeInTheDocument();
+  });
+
+  it("keeps a single editor when a custom column of another stage is opened", async () => {
+    setup({ query: createTwoStageQueryWithExpressions() });
+
+    await userEvent.click(screen.getByText("Foo"));
+    const input = await getExpressionInput();
+    await userEvent.clear(input);
+    await userEvent.paste("[Price] * 2");
+
+    await userEvent.click(screen.getByText("Baz"));
+    await userEvent.click(
+      within(await findCloseModal()).getByRole("button", {
+        name: "Keep editing",
+      }),
+    );
+    await waitFor(() => expect(queryCloseModal()).not.toBeInTheDocument());
+    expect(screen.getAllByTestId("expression-editor")).toHaveLength(1);
+    expect(getExpressionEditor()).toHaveValue("[Price] * 2");
+
+    await userEvent.click(screen.getByText("Baz"));
+    await userEvent.click(
+      within(await findCloseModal()).getByRole("button", {
+        name: "Discard changes",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("expression-name")).toHaveValue("Baz"),
+    );
+    expect(screen.getAllByTestId("expression-editor")).toHaveLength(1);
+  });
+});
+
+describe("Notebook > custom column > run and done", () => {
+  it("previews the current formula on Run and on Ctrl+Enter without changing the question", async () => {
+    const { onUpdateQuestion } = setup();
+
+    const input = await openCustomColumn();
+    await userEvent.click(input);
+    await userEvent.paste('concat("draft-a", [Title])');
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(await screen.findByTestId("preview-root")).toBeInTheDocument();
+    await waitFor(() => expect(getPreviewRequests()).toHaveLength(1));
+    expect(getPreviewRequests()[0]).toContain("draft-a");
+
+    await userEvent.clear(input);
+    await userEvent.paste('concat("draft-b", [Title])');
+    await userEvent.keyboard("{Control>}{Enter}{/Control}");
+    await waitFor(() => expect(getPreviewRequests()).toHaveLength(2));
+    expect(getPreviewRequests()[1]).toContain("draft-b");
+    expect(input).toHaveValue('concat("draft-b", [Title])');
+    expect(onUpdateQuestion).not.toHaveBeenCalled();
+  });
+
+  it("shows errors only after Run and hides them after the next edit of the formula or the name", async () => {
+    setup();
+
+    const input = await openCustomColumn();
+    await userEvent.click(input);
+    await userEvent.paste("concat(");
     expect(
-      within(getStep("step-expression-0-0")).queryByText("OK"),
+      screen.queryByText("Expecting a closing parenthesis"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(
+      await screen.findByText("Expecting a closing parenthesis"),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("preview-root")).not.toBeInTheDocument();
+
+    await userEvent.type(input, "1");
+    expect(
+      screen.queryByText("Expecting a closing parenthesis"),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    expect(
+      await screen.findByText("Expecting a closing parenthesis"),
+    ).toBeInTheDocument();
+    await userEvent.type(screen.getByTestId("expression-name"), "A");
+    expect(
+      screen.queryByText("Expecting a closing parenthesis"),
     ).not.toBeInTheDocument();
   });
 
-  it("should be possible to close the popover when navigating away from the expression editor", async () => {
-    setup();
+  it("keeps the editor open with the error when Done follows an invalid edit, and Cancel keeps the original column", async () => {
+    const { onUpdateQuestion } = setup({ query: createQueryWithExpressions() });
 
-    await openCustomColumn();
+    await userEvent.click(screen.getByText("Foo"));
+    const input = await getExpressionInput();
+    await userEvent.clear(input);
+    await userEvent.paste('concat("draft-a", [Title])');
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(getPreviewRequests()).toHaveLength(1));
+    expect(getPreviewRequests()[0]).toContain("draft-a");
+
+    await userEvent.clear(input);
+    await userEvent.paste('concat("draft-a", ');
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      await screen.findByText("Expecting a closing parenthesis"),
+    ).toBeInTheDocument();
+    expect(queryExpressionWidget()).toBeInTheDocument();
+    expect(onUpdateQuestion).not.toHaveBeenCalled();
+
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    await userEvent.click(screen.getByRole("button", { name: "Summarize" }));
-    await userEvent.click(await screen.findByText("Custom Expression"));
+    await waitFor(() =>
+      expect(queryExpressionWidget()).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByTestId("preview-root")).not.toBeInTheDocument();
+    expect(onUpdateQuestion).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByText("Foo"));
+    expect(await getExpressionInput()).toHaveValue("[Price]");
+  });
+
+  it("applies the current formula on Done after a Run of another formula", async () => {
+    const { getRecentQuery } = setup({ query: createQueryWithExpressions() });
+
+    await userEvent.click(screen.getByText("Bar"));
+    const input = await getExpressionInput();
+    await userEvent.clear(input);
+    await userEvent.paste("[Price] + 1");
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(getPreviewRequests()).toHaveLength(1));
+
+    await userEvent.clear(input);
+    await userEvent.paste("[Price] + 2");
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() =>
+      expect(queryExpressionWidget()).not.toBeInTheDocument(),
+    );
+
+    const query = getRecentQuery();
+    const expressions = Lib.expressions(query, 0);
+    expect(
+      expressions.map(
+        (expression) => Lib.displayInfo(query, 0, expression).displayName,
+      ),
+    ).toEqual(["Foo", "Bar"]);
+    expect(Lib.expressionParts(query, 0, expressions[1])).toMatchObject({
+      operator: "+",
+      args: [expect.anything(), 2],
+    });
+  });
+
+  it("adds a new custom column after the existing ones on Done", async () => {
+    const { getRecentQuery } = setup({ query: createQueryWithExpressions() });
+
+    await userEvent.click(
+      within(getStep("step-expression-0-0")).getByRole("img", {
+        name: "add icon",
+      }),
+    );
     const input = await getExpressionInput();
     await userEvent.click(input);
-    await userEvent.paste("1+1");
-    await userEvent.tab();
-
-    // go back to the aggregation picker
-    await userEvent.click(screen.getByText("Custom Expression"));
-    expect(await screen.findByText("Count of rows")).toBeInTheDocument();
-
-    // close the popover by clicking outside
-    await userEvent.click(
-      screen.getByRole("button", { name: "Outside the notebook" }),
-    );
-    expect(queryCloseModal()).not.toBeInTheDocument();
+    await userEvent.paste("[Price] * 3");
+    await userEvent.type(screen.getByTestId("expression-name"), "Triple");
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() =>
-      expect(screen.queryByText("Count of rows")).not.toBeInTheDocument(),
+      expect(queryExpressionWidget()).not.toBeInTheDocument(),
     );
-    expect(screen.queryByTestId("clause-popover")).not.toBeInTheDocument();
+
+    const query = getRecentQuery();
+    expect(
+      Lib.expressions(query, 0).map(
+        (expression) => Lib.displayInfo(query, 0, expression).displayName,
+      ),
+    ).toEqual(["Foo", "Bar", "Triple"]);
   });
 });
 

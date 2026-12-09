@@ -274,7 +274,7 @@ describe("issue 52451", () => {
       name: "Expr",
       formula: "[ID] * 1000",
     });
-    H.popover().button("Done").click();
+    H.expressionEditorWidget().button("Done").click();
     H.join();
     H.miniPicker().within(() => {
       cy.findByText("Sample Database").click();
@@ -331,7 +331,7 @@ describe("issue 56602", () => {
       name: expressionName,
       formula: `coalesce([User -> Birth Date], [${ordersModelDetails.name} -> Created At])`,
     });
-    H.popover().button("Done").click();
+    H.expressionEditorWidget().button("Done").click();
     H.visualize();
     H.tableInteractive().should("be.visible");
     H.tableInteractiveHeader().should("contain", expressionName);
@@ -382,47 +382,36 @@ describe("issue 63180", () => {
     H.openNotebook();
   });
 
-  it("should not be possible to close the custom expression editor when creating a new expression from a combine or extract shortcut (metabase#63180)", () => {
-    function testCombineColumns() {
-      H.getNotebookStep("expression").icon("add").click();
-      H.expressionEditorWidget().within(() => {
-        cy.findByText("Combine columns").click();
-        cy.button("Done").scrollIntoView().click();
-      });
-
+  it("should keep a new expression from a combine or extract shortcut until the user discards it (metabase#63180)", () => {
+    function assertDraftIsKeptUntilDiscarded() {
       cy.log("clicking outside the editor should not close it");
       H.getNotebookStep("data").click();
       H.expressionEditorWidget().should("be.visible");
       H.modal().should("not.exist");
 
-      cy.log("clearing the expression should allow clicking outside to work");
-      H.CustomExpressionEditor.clear();
-      H.getNotebookStep("data").click();
-      H.expressionEditorWidget().should("not.exist");
-      H.modal().should("not.exist");
-    }
-
-    function testExtractColumns() {
-      H.getNotebookStep("expression").icon("add").click();
-      H.expressionEditorWidget().within(() => {
-        cy.findByText("Extract columns").click();
-        cy.findByText("Email").click();
-        cy.findByText("Domain").click();
-      });
-
-      cy.log("clicking outside the editor should not close it");
-      H.getNotebookStep("data").click();
+      cy.log("clicking another control should ask before discarding");
+      H.getNotebookStep("data").button("Pick columns").click();
+      H.modal().button("Keep editing").click();
       H.expressionEditorWidget().should("be.visible");
-      H.modal().should("not.exist");
 
-      cy.log("clearing the expression should allow clicking outside to work");
-      H.CustomExpressionEditor.clear();
-      H.getNotebookStep("data").click();
+      H.getNotebookStep("data").button("Pick columns").click();
+      H.modal().button("Discard changes").click();
       H.expressionEditorWidget().should("not.exist");
-      H.modal().should("not.exist");
     }
 
-    testCombineColumns();
-    testExtractColumns();
+    H.getNotebookStep("expression").icon("add").click();
+    H.expressionEditorWidget().within(() => {
+      cy.findByText("Combine columns").click();
+      cy.button("Done").scrollIntoView().click();
+    });
+    assertDraftIsKeptUntilDiscarded();
+
+    H.getNotebookStep("expression").icon("add").click();
+    H.expressionEditorWidget().within(() => {
+      cy.findByText("Extract columns").click();
+      cy.findByText("Email").click();
+      cy.findByText("Domain").click();
+    });
+    assertDraftIsKeptUntilDiscarded();
   });
 });

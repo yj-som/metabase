@@ -1,5 +1,3 @@
-import { popover } from "e2e/support/helpers/e2e-ui-elements-helpers";
-
 import { codeMirrorHelpers } from "./e2e-codemirror-helpers";
 
 export function expressionEditorWidget() {
@@ -66,7 +64,7 @@ export function enterCustomColumnDetails({
   }
 
   if (clickDone) {
-    popover().button("Done").click();
+    expressionEditorWidget().button("Done").click();
   }
 }
 

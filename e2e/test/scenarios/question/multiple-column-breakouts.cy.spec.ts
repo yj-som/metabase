@@ -618,7 +618,7 @@ describe("scenarios > question > multiple column breakouts", () => {
             format: true,
             allowFastSet: true,
           });
-          H.popover().button("Done").click();
+          H.expressionEditorWidget().button("Done").click();
 
           cy.log("add a post-aggregation expression for the second column");
           H.getNotebookStep("expression", { stage: 1 }).icon("add").click();
@@ -628,7 +628,7 @@ describe("scenarios > question > multiple column breakouts", () => {
             blur: true,
             allowFastSet: true,
           });
-          H.popover().button("Done").click();
+          H.expressionEditorWidget().button("Done").click();
 
           cy.log("assert query results");
           H.visualize();

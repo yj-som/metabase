@@ -82,7 +82,7 @@ describe("scenarios > question > custom column > path", () => {
     H.CustomExpressionEditor.blur();
     H.CustomExpressionEditor.nameInput().type("extracted path");
 
-    H.popover().button("Done").click();
+    H.expressionEditorWidget().button("Done").click();
     H.visualize();
     cy.findByTestId("table-scroll-container").scrollTo("right");
 

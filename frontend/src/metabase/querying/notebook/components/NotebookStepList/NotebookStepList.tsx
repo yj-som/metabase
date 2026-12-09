@@ -7,6 +7,7 @@ import * as Lib from "metabase-lib";
 import type Question from "metabase-lib/v1/Question";
 
 import type { NotebookStep as INotebookStep, OpenSteps } from "../../types";
+import { ActiveExpressionEditorProvider } from "../ExpressionStep/ActiveExpressionEditor";
 import { NotebookStep } from "../NotebookStep";
 
 interface NotebookStepListProps {
@@ -87,7 +88,7 @@ export function NotebookStepList({
   }
 
   return (
-    <>
+    <ActiveExpressionEditorProvider>
       {steps.map((step, index) => {
         const isLast = index === steps.length - 1;
         const isLastOpened = lastOpenedStep === step.id;
@@ -108,6 +109,6 @@ export function NotebookStepList({
           />
         );
       })}
-    </>
+    </ActiveExpressionEditorProvider>
   );
 }

@@ -8,7 +8,7 @@ import { SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useMergedRef } from "@mantine/hooks";
 import type { JSX, ReactNode, Ref } from "react";
-import { forwardRef, useCallback } from "react";
+import { Fragment, forwardRef, useCallback } from "react";
 
 import { useDndSensors } from "metabase/common/hooks";
 import { Icon } from "metabase/ui";
@@ -36,7 +36,7 @@ type RenderPopoverOpts<T> = {
   onClose: () => void;
 };
 
-export type ClauseStepProps<T> = {
+type ClauseStepBaseProps<T> = {
   color: ColorName;
   items: T[];
   initialAddText?: string;
@@ -46,11 +46,24 @@ export type ClauseStepProps<T> = {
   isAddButtonDisabled?: boolean;
   hasRemoveButton?: boolean;
   renderName: (item: T, index: number) => JSX.Element | string;
-  renderPopover: (opts: RenderPopoverOpts<T>) => JSX.Element | null;
   onRemove: (item: T, index: number) => void;
   onReorder: (sourceItem: T, targetItem: T) => void;
   "data-testid"?: string;
 };
+
+type ClauseStepOpenProps<T> =
+  | {
+      renderPopover: (opts: RenderPopoverOpts<T>) => JSX.Element | null;
+      onOpen?: never;
+    }
+  | {
+      renderPopover?: never;
+      /** Items and the add button call it instead of opening a popover. */
+      onOpen: (item?: T) => void;
+    };
+
+export type ClauseStepProps<T> = ClauseStepBaseProps<T> &
+  ClauseStepOpenProps<T>;
 
 export const ClauseStep = <T,>({
   color,
@@ -63,6 +76,7 @@ export const ClauseStep = <T,>({
   hasRemoveButton = !readOnly,
   renderName,
   renderPopover,
+  onOpen,
   onRemove,
   onReorder,
   ...props
@@ -107,22 +121,35 @@ export const ClauseStep = <T,>({
   return (
     <NotebookCell color={color} data-testid={props["data-testid"]}>
       <ClauseStepDndContext items={items} onReorder={onReorder}>
-        {items.map((item, index) => (
-          <ClausePopover
-            key={index}
-            disabled={readOnly}
-            renderItem={(onOpen, hasPopover) =>
-              renderItem({ item, index, onOpen, hasPopover })
-            }
-            renderPopover={(onClose) => renderPopover({ item, index, onClose })}
-          />
-        ))}
+        {items.map((item, index) =>
+          onOpen ? (
+            <Fragment key={index}>
+              {renderItem({
+                item,
+                index,
+                onOpen: readOnly ? undefined : () => onOpen(item),
+              })}
+            </Fragment>
+          ) : (
+            <ClausePopover
+              key={index}
+              disabled={readOnly}
+              renderItem={(onOpen, hasPopover) =>
+                renderItem({ item, index, onOpen, hasPopover })
+              }
+              renderPopover={(onClose) =>
+                renderPopover?.({ item, index, onClose }) ?? null
+              }
+            />
+          ),
+        )}
       </ClauseStepDndContext>
-      {hasAddButton && (
+      {hasAddButton && onOpen && renderNewItem({ onOpen: () => onOpen() })}
+      {hasAddButton && !onOpen && (
         <ClausePopover
           isInitiallyOpen={isLastOpened}
           renderItem={(onOpen) => renderNewItem({ onOpen })}
-          renderPopover={(onClose) => renderPopover({ onClose })}
+          renderPopover={(onClose) => renderPopover?.({ onClose }) ?? null}
         />
       )}
     </NotebookCell>

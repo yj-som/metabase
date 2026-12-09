@@ -44,7 +44,7 @@ describe("scenarios > question > custom column > typing suggestion", () => {
     H.CustomExpressionEditor.helpText()
       .findByText("Combine two or more strings of text together.")
       .rightclick();
-    H.popover().should("have.length", 2);
+    H.popover().should("have.length", 1);
     H.CustomExpressionEditor.helpText().should("be.visible");
   });
 
@@ -141,18 +141,12 @@ describe("scenarios > question > custom column > typing suggestion > keyboard (m
     H.CustomExpressionEditor.value().should("equal", "[Total]  ");
     H.CustomExpressionEditor.nameInput().should("not.be.focused");
 
-    cy.log("Shift-tab from name input should stay within the popover");
+    cy.log("Shift-tab from name input should go back to the formula");
     H.CustomExpressionEditor.nameInput().focus();
     H.CustomExpressionEditor.nameInput().realPress(["Shift", "Tab"]);
     H.CustomExpressionEditor.nameInput().realPress(["Shift", "Tab"]);
     H.CustomExpressionEditor.nameInput().realPress(["Shift", "Tab"]);
     cy.focused().should("have.attr", "role", "textbox");
-
-    cy.realPress(["Shift", "Tab"]);
-    cy.button("Cancel").should("be.focused");
-
-    cy.realPress(["Shift", "Tab"]);
-    H.CustomExpressionEditor.nameInput().should("be.focused");
   });
 });
 

@@ -7,8 +7,17 @@ import S from "./Layout.module.css";
 
 type Props = BoxProps & HTMLAttributes<HTMLDivElement>;
 
-export function Layout(props: Props) {
-  return <Box {...props} className={cx(S.layout, props.className)} />;
+export function Layout({
+  isInline = false,
+  className,
+  ...props
+}: Props & { isInline?: boolean }) {
+  return (
+    <Box
+      {...props}
+      className={cx(S.layout, { [S.inline]: isInline }, className)}
+    />
+  );
 }
 
 export function LayoutHeader(props: Props) {

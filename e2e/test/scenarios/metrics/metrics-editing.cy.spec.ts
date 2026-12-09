@@ -252,7 +252,7 @@ describe(
           formula: "[Total] / 2",
           name: "Total2",
         });
-        H.popover().button("Done").click();
+        H.expressionEditorWidget().button("Done").click();
         H.getNotebookStep("summarize").findByText("Count").click();
         H.popover().within(() => {
           cy.findByText("Sum of ...").click();
@@ -271,7 +271,7 @@ describe(
           formula: "[Product → Price] * 2",
           name: "Price2",
         });
-        H.popover().button("Done").click();
+        H.expressionEditorWidget().button("Done").click();
         H.getNotebookStep("summarize").findByText("Count").click();
         H.popover().within(() => {
           cy.findByText("Average of ...").click();

@@ -1,5 +1,7 @@
 jest.unmock("@uiw/react-codemirror");
 
+import { completionStatus } from "@codemirror/autocomplete";
+import { forEachDiagnostic } from "@codemirror/lint";
 import userEvent from "@testing-library/user-event";
 import fetchMock from "fetch-mock";
 
@@ -10,12 +12,20 @@ import {
   createMockState,
 } from "__support__/state";
 import { createMockEntitiesState } from "__support__/store";
-import { act, renderWithProviders, screen, waitFor } from "__support__/ui";
+import {
+  act,
+  renderWithProviders,
+  screen,
+  waitFor,
+  within,
+} from "__support__/ui";
 import { AggregationPicker } from "metabase/querying/common/components/AggregationPicker";
 import { FilterPicker } from "metabase/querying/filters/components/FilterPicker";
 import { AggregateStep } from "metabase/querying/notebook/components/AggregateStep";
 import { ExpressionStep } from "metabase/querying/notebook/components/ExpressionStep/ExpressionStep";
 import { createMockNotebookStep } from "metabase/querying/notebook/test-utils";
+import type { NotebookStepDraftPreview } from "metabase/querying/notebook/types";
+import { Modal } from "metabase/ui";
 import * as Lib from "metabase-lib";
 import {
   SAMPLE_PROVIDER,
@@ -59,20 +69,42 @@ type SetupOpts = {
 function setupExpressionStep({
   query = createOrdersQuery(),
   database = createSampleDatabase(),
-}: SetupOpts = {}) {
+  onCloseHostModal,
+}: SetupOpts & { onCloseHostModal?: () => void } = {}) {
   const step = createMockNotebookStep({ type: "expression", query });
+  const updateQuery = jest
+    .fn<Promise<void>, [Lib.Query]>()
+    .mockResolvedValue(undefined);
+  const draftPreview = {
+    show: jest.fn<void, [Lib.Query]>(),
+    clear: jest.fn<void, [Lib.Query | null | undefined]>(),
+  } satisfies NotebookStepDraftPreview;
   setupDatabaseEndpoints(database);
-  renderWithProviders(
+  const expressionStep = (
     <ExpressionStep
       step={step}
       color="background_surface-brand-strong"
       stageIndex={step.stageIndex}
       query={step.query}
-      updateQuery={jest.fn()}
+      updateQuery={updateQuery}
       isLastOpened={false}
       reportTimezone="UTC"
-    />,
+      draftPreview={draftPreview}
+    />
   );
+  renderWithProviders(
+    onCloseHostModal ? (
+      <Modal.Root opened onClose={onCloseHostModal}>
+        <Modal.Overlay data-testid="modal-overlay" />
+        <Modal.Content>
+          <Modal.Body>{expressionStep}</Modal.Body>
+        </Modal.Content>
+      </Modal.Root>
+    ) : (
+      expressionStep
+    ),
+  );
+  return { updateQuery, draftPreview };
 }
 
 function setupFilterPicker({
@@ -167,6 +199,196 @@ describe("ExpressionWidget > entry points > focus (metabase#54722)", () => {
     await userEvent.click(await screen.findByText("Custom Expression"));
 
     expect(await findFocusedEditor()).toHaveAttribute("role", "textbox");
+  });
+});
+
+function getDiagnosticRanges() {
+  const ranges: [number, number][] = [];
+  forEachDiagnostic(getEditorView().state, (_diagnostic, from, to) =>
+    ranges.push([from, to]),
+  );
+  return ranges;
+}
+
+describe("ExpressionWidget > entry points > custom column keys", () => {
+  async function openCustomColumn() {
+    const mocks = setupExpressionStep();
+    await userEvent.click(screen.getByRole("img", { name: "add icon" }));
+    await findFocusedEditor();
+    return mocks;
+  }
+
+  it("should add a line on Enter", async () => {
+    const { updateQuery, draftPreview } = await openCustomColumn();
+
+    await typeText("1 +");
+    expect(await pressKey("Enter")).toBe(false);
+    await typeText("2");
+
+    expect(getEditorValue()).toBe("1 +\n2");
+    expect(draftPreview.show).not.toHaveBeenCalled();
+    expect(updateQuery).not.toHaveBeenCalled();
+  });
+
+  it("should accept the selected completion on Enter without adding a line", async () => {
+    await openCustomColumn();
+
+    await typeText("conca");
+    await waitForCompletions();
+    await pressKey("Enter");
+
+    expect(getEditorValue()).toBe("concat(value1, value2)");
+  });
+
+  it("should preview the formula on Mod+Enter without adding a line or applying it", async () => {
+    const { updateQuery, draftPreview } = await openCustomColumn();
+
+    await typeText("1 + 1");
+    await pressKey("Enter", { modKey: true });
+
+    expect(getEditorValue()).toBe("1 + 1");
+    expect(draftPreview.show).toHaveBeenCalledTimes(1);
+    expect(updateQuery).not.toHaveBeenCalled();
+  });
+
+  it("should mark the error range after a failed Run and clear it on the next edit", async () => {
+    await openCustomColumn();
+
+    await typeText("1 + [Missing]");
+    await pressKey("Enter", { modKey: true });
+    await waitFor(() => expect(getDiagnosticRanges()).toEqual([[4, 13]]));
+
+    await typeText(" ");
+    await waitFor(() => expect(getDiagnosticRanges()).toEqual([]));
+  });
+
+  it("should close the completion list on Escape before the editor", async () => {
+    await openCustomColumn();
+
+    await typeText("conca");
+    await waitForCompletions();
+    await pressKey("Escape");
+
+    expect(completionStatus(getEditorView().state)).toBeNull();
+    expect(
+      screen.queryByRole("dialog", {
+        name: "Keep editing your custom expression?",
+      }),
+    ).not.toBeInTheDocument();
+
+    await pressKey("Escape");
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Keep editing your custom expression?",
+      }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("ExpressionWidget > entry points > custom column in a modal", () => {
+  async function openCustomColumnInModal() {
+    const onCloseHostModal = jest.fn<void, []>();
+    setupExpressionStep({ onCloseHostModal });
+    await userEvent.click(screen.getByRole("img", { name: "add icon" }));
+    await findFocusedEditor();
+    return { onCloseHostModal };
+  }
+
+  it("should ask to discard a changed draft on Escape from the name field without closing the modal", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+
+    await userEvent.type(screen.getByTestId("expression-name"), "A");
+    await userEvent.keyboard("{Escape}");
+
+    expect(
+      await screen.findByRole("dialog", {
+        name: "Keep editing your custom expression?",
+      }),
+    ).toBeInTheDocument();
+    expect(onCloseHostModal).not.toHaveBeenCalled();
+  });
+
+  it("should close only the function browser on Escape from its search, the formula or the name field", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+    const toggleFunctionBrowser = () =>
+      userEvent.click(screen.getByRole("button", { name: "Function browser" }));
+    const queryFunctionBrowser = () =>
+      screen.queryByTestId("expression-editor-function-browser");
+
+    await toggleFunctionBrowser();
+    await userEvent.click(screen.getByPlaceholderText("Search functions…"));
+    await userEvent.keyboard("{Escape}");
+    expect(queryFunctionBrowser()).not.toBeInTheDocument();
+    expect(getEditorView().contentDOM).toHaveFocus();
+
+    await toggleFunctionBrowser();
+    await userEvent.click(getEditorView().contentDOM);
+    await userEvent.keyboard("{Escape}");
+    expect(queryFunctionBrowser()).not.toBeInTheDocument();
+
+    await toggleFunctionBrowser();
+    await userEvent.click(screen.getByTestId("expression-name"));
+    await userEvent.keyboard("{Escape}");
+    expect(queryFunctionBrowser()).not.toBeInTheDocument();
+    expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
+    expect(onCloseHostModal).not.toHaveBeenCalled();
+  });
+
+  it("should close only the discard confirmation on Escape from it", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+
+    await userEvent.type(screen.getByTestId("expression-name"), "A");
+    await userEvent.keyboard("{Escape}");
+    const dialog = await screen.findByRole("dialog", {
+      name: "Keep editing your custom expression?",
+    });
+    act(() =>
+      within(dialog).getByRole("button", { name: "Discard changes" }).focus(),
+    );
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", {
+          name: "Keep editing your custom expression?",
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
+    expect(onCloseHostModal).not.toHaveBeenCalled();
+  });
+
+  it("should keep the modal open on a backdrop click", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+
+    await userEvent.type(screen.getByTestId("expression-name"), "A");
+    await userEvent.click(screen.getByTestId("modal-overlay"));
+
+    expect(onCloseHostModal).not.toHaveBeenCalled();
+  });
+
+  it("should keep the modal open on Escape from the combine columns view", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+
+    await userEvent.click(screen.getByText("Combine columns"));
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
+    expect(onCloseHostModal).not.toHaveBeenCalled();
+  });
+
+  it("should close only the column list on Escape from the combine columns picker", async () => {
+    const { onCloseHostModal } = await openCustomColumnInModal();
+
+    await userEvent.click(screen.getByText("Combine columns"));
+    await userEvent.click(screen.getAllByTestId("column-input")[0]);
+    const search = await screen.findByPlaceholderText("Find...");
+    await userEvent.click(search);
+    await userEvent.keyboard("{Escape}");
+
+    await waitFor(() => expect(search).not.toBeInTheDocument());
+    expect(screen.getByTestId("expression-editor")).toBeInTheDocument();
+    expect(onCloseHostModal).not.toHaveBeenCalled();
   });
 });
 
@@ -337,10 +559,10 @@ describe("ExpressionWidget > entry points > offset", () => {
     expect(labels).not.toContain("Offset");
 
     await replaceFormula("Offset([Total], -1)");
+    await userEvent.click(screen.getByRole("button", { name: "Run" }));
     expect(
       await screen.findByText("OFFSET is not supported in custom columns"),
     ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Done" })).toBeDisabled();
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>

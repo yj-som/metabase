@@ -96,6 +96,7 @@ export function ColumnInput({
     >
       <Popover
         opened={open}
+        onChange={setOpen}
         onClose={handleClose}
         onOpen={handleOpen}
         closeOnEscape

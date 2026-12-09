@@ -69,17 +69,22 @@ export function QuestionResultLoader({
         return;
       }
 
-      try {
-        cancelControllerRef.current = new AbortController();
+      cancelControllerRef.current?.abort();
+      const controller = new AbortController();
+      cancelControllerRef.current = controller;
 
+      try {
         setLoading(true);
         setResults((prev) => (keepPrevious ? prev : null));
         setError(null);
 
         const queryResults = await runQuestionQuery(questionToLoad, {
           dispatch,
-          signal: cancelControllerRef.current.signal,
+          signal: controller.signal,
         });
+        if (controller.signal.aborted) {
+          return;
+        }
 
         setLoading(false);
         setResults(queryResults);
@@ -88,6 +93,9 @@ export function QuestionResultLoader({
           setTimeout(() => onLoadCallback(queryResults));
         }
       } catch (err) {
+        if (controller.signal.aborted) {
+          return;
+        }
         setLoading(false);
         setError(err);
       }
