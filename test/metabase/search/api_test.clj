@@ -8,7 +8,6 @@
    [clojure.set :as set]
    [clojure.string :as str]
    [clojure.test :refer :all]
-   [java-time.api :as t]
    [metabase.actions.models :as action]
    [metabase.analytics-interface.core :as analytics]
    [metabase.api.open-api :as open-api]
@@ -2994,12 +2993,26 @@
             (is (= #{card-id} (set (map :id (:data response)))))
             (is (= #{"card"} (set (:available_models response))))))))))
 
-(deftest after-date-boundary-test
-  (let [search-term (mt/random-name)
-        boundary    #t "2023-05-04T10:30Z[UTC]"]
-    (mt/with-temp [:model/Card {on-boundary-id :id} {:name search-term, :created_at boundary}
-                   :model/Card {after-id :id} {:name search-term, :created_at (t/plus boundary (t/days 1))}]
-      (doseq [[card-id timestamp] [[on-boundary-id boundary] [after-id (t/plus boundary (t/days 1))]]]
+(deftest open-date-boundary-test
+  (let [search-term   (mt/random-name)
+        day-before    #t "2023-05-03T10:30Z[UTC]"
+        minute-before #t "2023-05-04T10:29Z[UTC]"
+        boundary      #t "2023-05-04T10:30Z[UTC]"
+        within-minute #t "2023-05-04T10:30:20Z[UTC]"
+        minute-after  #t "2023-05-04T10:31Z[UTC]"
+        day-after     #t "2023-05-05T10:30Z[UTC]"]
+    (mt/with-temp [:model/Card {day-before-id :id}    {:name search-term, :created_at day-before}
+                   :model/Card {minute-before-id :id} {:name search-term, :created_at minute-before}
+                   :model/Card {boundary-id :id}      {:name search-term, :created_at boundary}
+                   :model/Card {within-minute-id :id} {:name search-term, :created_at within-minute}
+                   :model/Card {minute-after-id :id}  {:name search-term, :created_at minute-after}
+                   :model/Card {day-after-id :id}     {:name search-term, :created_at day-after}]
+      (doseq [[card-id timestamp] [[day-before-id day-before]
+                                   [minute-before-id minute-before]
+                                   [boundary-id boundary]
+                                   [within-minute-id within-minute]
+                                   [minute-after-id minute-after]
+                                   [day-after-id day-after]]]
         (t2/insert! :model/Revision {:model     "Card"
                                      :model_id  card-id
                                      :user_id   (mt/user->id :crowberto)
@@ -3008,9 +3021,12 @@
       (search/reindex! {:async? false, :in-place? true})
       (doseq [engine (keyword-engines)
               param [:created_at :last_edited_at]
-              date-range ["2023-05-04~" "2023-05-04T10:30:00~"]]
+              [date-range expected] {"2023-05-04~"          #{day-after-id}
+                                     "2023-05-04T10:30:00~" #{minute-after-id day-after-id}
+                                     "~2023-05-04"          #{day-before-id}
+                                     "~2023-05-04T10:30:00" #{day-before-id minute-before-id}}]
         (testing (str (name engine) " " param " " date-range)
-          (is (= #{after-id}
+          (is (= expected
                  (->> (mt/user-http-request :crowberto :get 200 "search" :q search-term
                                             :search_engine (name engine) param date-range)
                       :data (map :id) set))))))))

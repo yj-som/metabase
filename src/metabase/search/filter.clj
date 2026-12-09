@@ -2,6 +2,7 @@
   (:require
    [clojure.set :as set]
    [honey.sql.helpers :as sql.helpers]
+   [java-time.api :as t]
    [metabase.collections.models.collection :as collection]
    [metabase.premium-features.core :as premium-features]
    [metabase.query-processor.parameters.dates :as qp.parameters.dates]
@@ -80,7 +81,10 @@
   "Build a date filter for `dt-col` from a search date string. An open-ended range excludes its bound's whole day, or
   its whole minute for a datetime, as the query processor's \"before\" and \"after\" filters do."
   [dt-col :- :keyword dt-val :- :string]
-  (let [step       (fn [t n] (u.date/add t (if (instance? LocalDate t) :day :minute) n))
+  (let [step       (fn [bound n]
+                     (if (instance? LocalDate bound)
+                       (u.date/add bound :day n)
+                       (u.date/add (t/truncate-to bound :minutes) :minute n)))
         date-range (try
                      (qp.parameters.dates/date-string->range dt-val {:inclusive-end? false})
                      (catch Exception _e

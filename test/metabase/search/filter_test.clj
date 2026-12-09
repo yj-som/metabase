@@ -264,6 +264,9 @@
                                                  [:< :card.created_at  #t "2016-04-23T10:01"]]
       "2016-04-18T10:30:00~"                    [:>= :card.created_at #t "2016-04-18T10:31"]
       "~2016-04-18T10:30:00"                    [:< :card.created_at #t "2016-04-18T10:30"]
+      "2016-04-18T10:30:20~"                    [:>= :card.created_at #t "2016-04-18T10:31"]
+      "~2016-04-18T10:30:20"                    [:< :card.created_at #t "2016-04-18T10:30"]
+      "2016-04-18T23:59:00~"                    [:>= :card.created_at #t "2016-04-19T00:00"]
       ;; relative datetime
       "past3days"                               [:and [:>= [:cast :card.created_at :date] #t "2023-05-01"]
                                                  [:< [:cast :card.created_at :date]  #t "2023-05-04"]]
