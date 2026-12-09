@@ -119,8 +119,8 @@ type VariablePageProps = {
 
 /**
  * The page of a variable of this instance, which requests read as `{{variables.name}}`, or of a new one. An empty
- * value keeps a variable with a default unset: saving deletes it, so that its actions use the default again, and
- * creates nothing.
+ * value leaves a variable with a default unset, so that its actions use the default: saving clears a stored value, and
+ * creates nothing on the page that creates one.
  */
 function VariablePage({
   variable,
@@ -153,11 +153,11 @@ function VariablePage({
           ? undefined
           : createVariable({ name, value }).unwrap();
       }
-      if (keepsDefault) {
-        await deleteVariable(variable.id).unwrap();
-        return undefined;
-      }
-      return updateVariable({ id: variable.id, name, value }).unwrap();
+      return updateVariable({
+        id: variable.id,
+        name,
+        value: keepsDefault ? null : value,
+      }).unwrap();
     },
     getValues: (saved) => getValues(saved),
   };

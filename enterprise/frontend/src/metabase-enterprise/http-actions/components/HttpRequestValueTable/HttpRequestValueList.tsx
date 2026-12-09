@@ -15,7 +15,7 @@ import {
   type HttpRequestValueKind,
   type HttpRequestValueRow,
   type StoredHttpRequestValue,
-  type UnsetHttpRequestValue,
+  type UnstoredHttpRequestValue,
   getHttpRequestValueCopy,
   getHttpRequestValueRows,
   getHttpRequestValueUrls,
@@ -23,7 +23,7 @@ import {
 
 type HttpRequestValueListProps<Stored extends StoredHttpRequestValue> = {
   kind: HttpRequestValueKind;
-  items: (Stored | UnsetHttpRequestValue)[] | undefined;
+  items: (Stored | UnstoredHttpRequestValue)[] | undefined;
   isLoading: boolean;
   error: unknown;
   /** Every column but the row actions, which follow them. */

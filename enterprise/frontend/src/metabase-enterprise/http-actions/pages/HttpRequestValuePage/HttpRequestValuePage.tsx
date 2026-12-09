@@ -44,8 +44,7 @@ export type HttpRequestValueForm<Values, Stored> = {
   initialValues: Values;
   validationSchema: ValidationSchema<Values>;
   /**
-   * Creates or updates the value, and resolves to it as stored, or to undefined when it deletes it or creates nothing
-   * instead.
+   * Creates or updates the value, and resolves to it as stored, or to undefined when it creates nothing instead.
    */
   submit: (values: Values) => Promise<Stored | undefined>;
   /** What the form holds once `saved` is. */
@@ -66,9 +65,9 @@ type HttpRequestValuePageProps<Values, Stored> = {
 
 /**
  * The page of a secret or a variable, or of a new one: its Definition tab edits it with Save and Cancel in the header,
- * and once it's stored, its menu deletes it and its Dependencies tab shows the actions that use it in the dependency
- * graph. Another `:tab` segment redirects to the Definition tab. The form stays mounted across the tabs, so moving
- * between them keeps a draft, and leaving the page with one asks first.
+ * once it's stored its Dependencies tab shows the actions that use it in the dependency graph, and once it's set its
+ * menu deletes it. Another `:tab` segment redirects to the Definition tab. The form stays mounted across the tabs, so
+ * moving between them keeps a draft, and leaving the page with one asks first.
  */
 export function HttpRequestValuePage<
   Values extends { name: string },
@@ -83,7 +82,7 @@ export function HttpRequestValuePage<
 }: HttpRequestValuePageProps<Values, Stored>) {
   const copy = getHttpRequestValueCopy(kind);
   const urls = getHttpRequestValueUrls(kind);
-  const title = stored?.name ?? copy.newTitle;
+  const title = stored?.name || form.initialValues.name || copy.newTitle;
   usePageTitle(title);
   const { sendSuccessToast } = useMetadataToasts();
   const navigate = useNavigate();
@@ -152,7 +151,7 @@ export function HttpRequestValuePage<
               title={<PanelHeaderTitle>{title}</PanelHeaderTitle>}
               icon={copy.icon}
               menu={
-                stored !== undefined && (
+                stored?.set && (
                   <Menu position="bottom-start">
                     <Menu.Target>
                       <MoreMenuButton aria-label={t`${stored.name} options`} />

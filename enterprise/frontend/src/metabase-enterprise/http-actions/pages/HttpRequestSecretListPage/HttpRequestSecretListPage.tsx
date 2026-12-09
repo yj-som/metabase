@@ -51,7 +51,7 @@ function getColumns(): TreeTableColumnDef<
     },
     getStatusColumn(
       ({ stored }) => (
-        <HttpRequestValueStatusBadge isSet={stored !== undefined} />
+        <HttpRequestValueStatusBadge isSet={stored?.set === true} />
       ),
       100,
     ),

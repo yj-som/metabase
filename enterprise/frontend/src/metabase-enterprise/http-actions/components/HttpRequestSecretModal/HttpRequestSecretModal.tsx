@@ -70,7 +70,7 @@ const getValues = (
 });
 
 type HttpRequestSecretFormOpts = {
-  /** The secret to edit. Without one, the form creates a secret. */
+  /** The secret to edit, set or not. Without one, the form creates a secret. */
   secret?: StoredHttpRequestSecret;
   initialName?: string;
   initialAllowedHosts?: string[];
@@ -89,7 +89,7 @@ export function useHttpRequestSecretForm({
 }: HttpRequestSecretFormOpts) {
   const [createSecret] = useCreateHttpRequestSecretMutation();
   const [updateSecret] = useUpdateHttpRequestSecretMutation();
-  const storedAllowedHosts = secret?.allowed_hosts;
+  const storedAllowedHosts = getStoredAllowedHosts(secret);
   const validationSchema = useMemo(
     () => getValidationSchema(storedAllowedHosts),
     [storedAllowedHosts],
@@ -120,8 +120,13 @@ export function useHttpRequestSecretForm({
   };
 }
 
+/** The allowed origins of `secret` while it's set, which a value that isn't set has none of. */
+export const getStoredAllowedHosts = (
+  secret: StoredHttpRequestSecret | undefined,
+) => (secret?.set ? secret.allowed_hosts : undefined);
+
 type HttpRequestSecretFieldsProps = {
-  /** The allowed origins of the secret being edited, none for a new one. */
+  /** The allowed origins of the secret being edited while it's set, none for a new one or one that isn't set. */
   storedAllowedHosts: string[] | undefined;
 };
 

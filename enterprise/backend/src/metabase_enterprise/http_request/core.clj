@@ -1,11 +1,14 @@
 (ns metabase-enterprise.http-request.core
   (:require
+   [medley.core :as m]
    [metabase-enterprise.http-request.db :as http-request.db]
    [metabase-enterprise.http-request.identity]
    [metabase-enterprise.http-request.mask]
+   [metabase-enterprise.http-request.models :as models]
    [metabase-enterprise.http-request.render]
    [metabase-enterprise.http-request.response :refer [map-response]]
    [metabase-enterprise.http-request.send :refer [check-secret-origins]]
+   [metabase.util :as u]
    [metabase.util.malli :as mu]
    [metabase.util.malli.schema :as ms]
    [potemkin :as p]))
@@ -73,13 +76,30 @@
   {:arglists '([consumer])}
   identity)
 
+(defn- without-items
+  "`consumer-usages`, what a consumer of [[usages]] answers, without its items with `ids`, and without the names that
+  only they use."
+  [consumer-usages ids]
+  (update-vals consumer-usages
+               (fn [name->items]
+                 (into {}
+                       (keep (fn [[used-name items]]
+                               (when-let [left (not-empty (into [] (remove (comp ids :id)) items))]
+                                 [used-name left])))
+                       name->items))))
+
 (defn all-usages
-  "What every consumer of [[usages]] answers, merged: each name with the items of every consumer that use it."
-  []
-  (transduce (map usages)
-             (partial merge-with (partial merge-with into))
-             {}
-             (keys (methods usages))))
+  "What every consumer of [[usages]] answers, merged: each name with the items of every consumer that use it, without
+  the items of `excluded`, `{consumer #{item-id}}`."
+  ([]
+   (all-usages {}))
+  ([excluded]
+   (transduce (map (fn [consumer]
+                     (cond-> (usages consumer)
+                       (excluded consumer) (without-items (excluded consumer)))))
+              (partial merge-with (partial merge-with into))
+              {}
+              (keys (methods usages)))))
 
 (def ^:private Names
   [:or [:set :string] [:sequential :string]])
@@ -111,8 +131,8 @@
   [{:keys [secrets variables]} :- [:map {:closed true}
                                    [:secrets   {:optional true} Names]
                                    [:variables {:optional true} Names]]]
-  {:secrets   (set (exactly-named secrets #(http-request.db/stored-names :model/HttpRequestSecret %)))
-   :variables (set (exactly-named variables #(http-request.db/stored-names :model/HttpRequestVariable %)))})
+  {:secrets   (set (exactly-named secrets #(http-request.db/set-names :model/HttpRequestSecret %)))
+   :variables (set (exactly-named variables #(http-request.db/set-names :model/HttpRequestVariable %)))})
 
 (def ^:private kind-models
   {:secrets   :model/HttpRequestSecret
@@ -137,3 +157,46 @@
   (into {}
         (map (juxt :name :value))
         (exactly-named names (partial http-request.db/rows-with-values :model/HttpRequestVariable))))
+
+(def ^:private kind-writes
+  "For each kind of [[usages]], its model, its write functions, and the row that keeps a name it doesn't set."
+  {:secrets   {:model   :model/HttpRequestSecret
+               :create! models/create-http-request-secrets!
+               :delete! models/delete-http-request-secrets!
+               :row     (fn [used-name] {:name used-name :allowed_hosts []})}
+   :variables {:model   :model/HttpRequestVariable
+               :create! models/create-http-request-variables!
+               :delete! models/delete-http-request-variables!
+               :row     (fn [used-name] {:name used-name})}})
+
+(defn- missing-names
+  "The names of `used` that none of `rows` has, ignoring case, and of names equal ignoring case, the first in order, as
+  names are unique ignoring case."
+  [used rows]
+  (let [taken (into #{} (map (comp u/lower-case-en :name)) rows)]
+    (into []
+          (comp (remove (comp taken u/lower-case-en))
+                (m/distinct-by u/lower-case-en))
+          (sort used))))
+
+(mu/defn sync-used-names! :- :nil
+  "Keep a secret or variable for every name that items use, so that each is an entity of the dependency graph: create
+  one with no value, which isn't set, for each such name that none has, and delete each without a value whose name no
+  item uses, leaving out the items of `excluded`, `{consumer #{item-id}}`, which are about to be deleted. A name that
+  differs only in case from another's gets none."
+  ([]
+   (sync-used-names! {}))
+  ([excluded :- [:map-of :keyword [:set :int]]]
+   (let [usages (all-usages excluded)]
+     (doseq [[kind {:keys [model create! delete! row]}] kind-writes]
+       (let [used    (set (keys (get usages kind)))
+             unset   (http-request.db/unset-ids model)
+             unused? #(and (unset (:id %)) (not (used (:name %))))
+             rows    (http-request.db/stored-rows model)
+             unused  (into [] (comp (filter unused?) (map :id)) rows)
+             missing (missing-names used (remove unused? rows))]
+         (when (seq unused)
+           (delete! unused))
+         (when (seq missing)
+           (create! (mapv row missing))))))
+   nil))

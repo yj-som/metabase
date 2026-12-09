@@ -335,26 +335,31 @@ export type ActionTestResult = {
 };
 
 /**
- * A secret or variable: a stored one, whose users are its dependents in the dependency graph, or a name that actions
- * use and that isn't set.
+ * A stored secret or variable, whose users are its dependents in the dependency graph. One that isn't set has no value:
+ * the backend keeps one for every name that actions use.
  */
-type HttpRequestItem<TStoredFields> =
-  | (TStoredFields & {
-      id: number;
-      name: string;
-      set: true;
-      creator?: UserInfo | null;
-      creator_id?: UserId | null;
-      created_at: string;
-      updated_at: string;
-    })
-  | { name: string; set: false };
+type StoredHttpRequestItem = {
+  id: number;
+  name: string;
+  creator?: UserInfo | null;
+  creator_id?: UserId | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** A name that actions use and that no stored secret or variable has, such as one that differs only in case. */
+type UnstoredHttpRequestItem = { name: string; set: false };
 
 export type HttpRequestSecretId = number;
 
-export type HttpRequestSecret = HttpRequestItem<{ allowed_hosts: string[] }>;
+export type StoredHttpRequestSecret = StoredHttpRequestItem & {
+  allowed_hosts: string[];
+  set: boolean;
+};
 
-export type StoredHttpRequestSecret = Extract<HttpRequestSecret, { set: true }>;
+export type HttpRequestSecret =
+  | StoredHttpRequestSecret
+  | UnstoredHttpRequestItem;
 
 export type CreateHttpRequestSecretRequest = {
   name: string;
@@ -369,7 +374,7 @@ export type UpdateHttpRequestSecretRequest = {
 
 export type HttpRequestVariableId = number;
 
-export type HttpRequestVariable = HttpRequestItem<{ value: string }> & {
+type HttpRequestVariableDefaults = {
   /**
    * What the actions that use the name fall back to while it isn't set, such as their templates' API roots, each once.
    * Only a name that every one of them has a default for has them, since an action without one fails instead.
@@ -377,10 +382,13 @@ export type HttpRequestVariable = HttpRequestItem<{ value: string }> & {
   defaults?: string[];
 };
 
-export type StoredHttpRequestVariable = Extract<
-  HttpRequestVariable,
-  { set: true }
->;
+export type StoredHttpRequestVariable = StoredHttpRequestItem &
+  HttpRequestVariableDefaults &
+  ({ set: true; value: string } | { set: false; value: null });
+
+export type HttpRequestVariable =
+  | StoredHttpRequestVariable
+  | (UnstoredHttpRequestItem & HttpRequestVariableDefaults);
 
 export type CreateHttpRequestVariableRequest = {
   name: string;
@@ -389,7 +397,10 @@ export type CreateHttpRequestVariableRequest = {
 
 export type UpdateHttpRequestVariableRequest = {
   id: HttpRequestVariableId;
-} & Partial<CreateHttpRequestVariableRequest>;
+  name?: string;
+  /** Null unsets the variable. */
+  value?: string | null;
+};
 
 export type ActionProviderSecretSlot = {
   slot: string;

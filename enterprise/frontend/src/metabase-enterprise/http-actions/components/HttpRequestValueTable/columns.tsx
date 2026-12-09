@@ -56,8 +56,8 @@ export function getNameColumn<Stored>(
 }
 
 /**
- * The page a row opens: a stored value's own, or the one that creates a value of a name that isn't set. A name that
- * clashes with a stored one has none, as names are unique ignoring case and it can't be created.
+ * The page a row opens: a stored value's own, set or not, or the one that creates a value of an unstored name. A name
+ * that clashes with a stored one has none, as names are unique ignoring case and it can't be created.
  */
 export function getRowUrl<Stored extends { id: number }>(
   kind: HttpRequestValueKind,
@@ -70,11 +70,12 @@ export function getRowUrl<Stored extends { id: number }>(
   return caseClashName === undefined ? urls.create(name) : undefined;
 }
 
-export function getActionsColumn<Stored extends { id: number }>(
+/** The menu of a row of a value that is set, which deletes it. */
+export function getActionsColumn<Stored extends { id: number; set: boolean }>(
   onDelete: (stored: Stored) => void,
 ): TreeTableColumnDef<HttpRequestValueRow<Stored>> {
   return getRowMenuColumn(({ stored }) =>
-    stored === undefined ? undefined : (
+    !stored?.set ? undefined : (
       <Menu.Item
         leftSection={<FixedSizeIcon name="trash" />}
         onClick={() => onDelete(stored)}

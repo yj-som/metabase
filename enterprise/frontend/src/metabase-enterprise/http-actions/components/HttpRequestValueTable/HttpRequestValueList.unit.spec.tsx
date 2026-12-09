@@ -50,10 +50,12 @@ const CRM_API_TOKEN_DEPENDENTS = [
   createActionNode(3, "lookupDeal"),
 ];
 
-const SLACK_BOT_TOKEN: HttpRequestSecret = {
+const SLACK_BOT_TOKEN = createMockHttpRequestSecret({
+  id: 2,
   name: "slack_bot_token",
+  allowed_hosts: [],
   set: false,
-};
+});
 
 const CRM_BASE_URL = createMockHttpRequestVariable({
   id: 1,
@@ -63,10 +65,11 @@ const CRM_BASE_URL = createMockHttpRequestVariable({
 
 const CRM_BASE_URL_DEPENDENTS = [createActionNode(3, "lookupDeal")];
 
-const ERP_URL: HttpRequestVariable = {
+const ERP_URL = createMockHttpRequestVariable({
+  id: 2,
   name: "erp_url",
   set: false,
-};
+});
 
 type SetupOpts = {
   page?: "secrets" | "variables";
@@ -178,10 +181,11 @@ describe("HttpRequestValueList", () => {
       ).toBeInTheDocument();
     });
 
-    it("opens the page that sets a name that actions use and this instance hasn't set from its row, which has no menu", async () => {
+    it("opens the page of a value that actions use and this instance hasn't set from its row, which has no menu", async () => {
       const { router } = setup({ page: kind.page });
 
       const row = await findRow(kind.unset.name);
+      expect(within(row).getByText("Not set")).toBeInTheDocument();
       expect(
         within(row).queryByRole("button", {
           name: `${kind.unset.name} options`,
@@ -189,10 +193,26 @@ describe("HttpRequestValueList", () => {
       ).not.toBeInTheDocument();
       await userEvent.click(row);
 
-      expect(`${router?.location.pathname}${router?.location.search}`).toBe(
-        `/data-studio/actions/${kind.page}/new?name=${kind.unset.name}`,
+      expect(router?.location.pathname).toBe(
+        `/data-studio/actions/${kind.page}/2`,
       );
       expect(await screen.findByLabelText("Name")).toHaveValue(kind.unset.name);
+    });
+
+    it("opens the page that creates a value from the row of a name that no stored value has", async () => {
+      const name = "unstored_name";
+      const { router } = setup({
+        page: kind.page,
+        secrets: [CRM_API_TOKEN, { name, set: false }],
+        variables: [CRM_BASE_URL, { name, set: false }],
+      });
+
+      await userEvent.click(await findRow(name));
+
+      expect(`${router?.location.pathname}${router?.location.search}`).toBe(
+        `/data-studio/actions/${kind.page}/new?name=${name}`,
+      );
+      expect(await screen.findByLabelText("Name")).toHaveValue(name);
     });
 
     it("opens the page that creates a value from New", async () => {

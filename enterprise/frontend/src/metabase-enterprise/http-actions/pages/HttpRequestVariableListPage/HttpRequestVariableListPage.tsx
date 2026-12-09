@@ -64,7 +64,7 @@ function getColumns(
       minWidth: 200,
       cell: ({ row: { original } }) => {
         const defaultLabel = defaultLabels.get(original.name);
-        if (original.stored !== undefined) {
+        if (original.stored?.set === true) {
           return <Ellipsified>{original.stored.value}</Ellipsified>;
         }
         return defaultLabel === undefined ? null : (
@@ -75,7 +75,7 @@ function getColumns(
     getStatusColumn(
       ({ name, stored }) => (
         <HttpRequestValueStatusBadge
-          isSet={stored !== undefined}
+          isSet={stored?.set === true}
           defaultLabel={defaultLabels.has(name) ? t`Default in use` : undefined}
         />
       ),

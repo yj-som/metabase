@@ -4557,6 +4557,7 @@
            api
            api.eid-translation
            data-apps
+           events
            global-system
            lib.schema
            premium-features

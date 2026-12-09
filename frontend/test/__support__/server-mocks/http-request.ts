@@ -40,7 +40,7 @@ export function setupHttpRequestItemsEndpoints<
     { name: `http-request-${kind}-post` },
   );
   items.forEach((item) => {
-    if (item.set) {
+    if ("id" in item) {
       fetchMock.get(`${url}/${item.id}`, item);
       fetchMock.put(`${url}/${item.id}`, item, {
         name: `http-request-${kind}-${item.id}-put`,

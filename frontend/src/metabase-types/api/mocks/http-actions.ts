@@ -121,13 +121,16 @@ export const createMockHttpRequestSecret = (
 });
 
 export const createMockHttpRequestVariable = (
-  opts?: Partial<StoredHttpRequestVariable>,
-): StoredHttpRequestVariable => ({
-  id: 1,
-  name: "crm_base_url",
-  value: "https://crm.acme.com",
-  set: true,
-  created_at: new Date().toISOString(),
-  updated_at: new Date().toISOString(),
-  ...opts,
-});
+  opts: Partial<StoredHttpRequestVariable> = {},
+): StoredHttpRequestVariable => {
+  const variable = {
+    id: 1,
+    name: "crm_base_url",
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...opts,
+  };
+  return opts.set === false
+    ? { ...variable, set: false, value: null }
+    : { ...variable, set: true, value: opts.value ?? "https://crm.acme.com" };
+};

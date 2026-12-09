@@ -450,7 +450,7 @@ describe("HttpRequestValuePage", () => {
       ).toBeInTheDocument();
     });
 
-    it("goes back to the default, and to the list, when the value of a variable with a default is cleared", async () => {
+    it("unsets a variable with a default whose value is cleared, which stays on its page", async () => {
       const { router } = setup({
         initialRoute: SLACK_API_URL_PAGE,
         variables: [SLACK_API_URL],
@@ -461,17 +461,16 @@ describe("HttpRequestValuePage", () => {
 
       await waitFor(() =>
         expect(
-          fetchMock.callHistory.called("http-request-variable-2-delete"),
+          fetchMock.callHistory.called("http-request-variable-2-put"),
         ).toBe(true),
       );
-      expect(fetchMock.callHistory.called("http-request-variable-2-put")).toBe(
-        false,
-      );
-      await waitFor(() =>
-        expect(router?.location.pathname).toBe(
-          "/data-studio/actions/variables",
-        ),
-      );
+      expect(getRouteRequestBodies("http-request-variable-2-put")).toEqual([
+        { name: "slack_api_url", value: null },
+      ]);
+      expect(
+        fetchMock.callHistory.called("http-request-variable-2-delete"),
+      ).toBe(false);
+      expect(router?.location.pathname).toBe(SLACK_API_URL_PAGE);
     });
 
     const LINEAR_API_URL: HttpRequestVariable = {

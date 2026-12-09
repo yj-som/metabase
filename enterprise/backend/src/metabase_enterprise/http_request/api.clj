@@ -22,10 +22,11 @@
   [:sequential :string])
 
 (mr/def ::stored
-  "What a response adds to the columns of a stored secret or variable: that it is set, and its creator. The items that
-  use it are its dependents in the dependency graph."
+  "What a response adds to the columns of a stored secret or variable: its creator, and whether it is set, which one
+  with no value, kept for a name that items use, is not. The items that use it are its dependents in the dependency
+  graph."
   [:map {:closed true}
-   [:set     [:= true]]
+   [:set     :boolean]
    [:creator {:optional true} [:maybe :metabase.users.schema/user]]])
 
 (mr/def ::not-set
@@ -45,9 +46,11 @@
   [:merge ::http-request.schema/variable ::stored [:map [:defaults {:optional true} ::defaults]]])
 
 (defn- presented
-  "`rows`, stored secrets or variables, as the API returns them: with their creator, and set."
-  [rows]
-  (mapv #(assoc % :set true) (http-request.db/hydrate-creators rows)))
+  "`rows`, stored secrets or variables of `model`, as the API returns them: with their creator, and whether they are
+  set."
+  [model rows]
+  (let [unset (http-request.db/unset-ids model)]
+    (mapv #(assoc % :set (not (contains? unset (:id %)))) (http-request.db/hydrate-creators rows))))
 
 (defn- with-defaults
   "`row` with the `:defaults` of `used-by`, the items of [[http-request/usages]] that use its name, when every one of
@@ -57,12 +60,12 @@
     (and (seq used-by) (every? :default used-by)) (assoc :defaults (vec (sort (distinct (map :default used-by)))))))
 
 (defn- listed
-  "`rows`, stored secrets or variables, as the API lists them, followed by a not-set row for each name of
+  "`rows`, stored secrets or variables of `model`, as the API lists them, followed by a not-set row for each name of
   `name->used-by` that none of them has, each with the defaults of the items that use its name when `defaults?`."
-  [rows name->used-by defaults?]
+  [model rows name->used-by defaults?]
   (let [stored   (into #{} (map :name) rows)
         finished (fn [row used-by] (cond-> row defaults? (with-defaults used-by)))]
-    (into (mapv #(finished % (name->used-by (:name %))) (presented rows))
+    (into (mapv #(finished % (name->used-by (:name %))) (presented model rows))
           (for [[used-name used-by] (sort-by key name->used-by)
                 :when               (not (contains? stored used-name))]
             (finished {:name used-name :set false} used-by)))))
@@ -88,13 +91,13 @@
 (defn- list-rows
   "The stored rows of `kind` as the API lists them, followed by the names that items use and none of them has."
   [{:keys [model usages defaults?]}]
-  (listed (http-request.db/stored-rows model) (usages (http-request/all-usages)) defaults?))
+  (listed model (http-request.db/stored-rows model) (usages (http-request/all-usages)) defaults?))
 
 (defn- present
   "The stored row of `kind` with `id` as the API returns it, a variable with the defaults of the items that use its
   name; a 404 for no row."
   [{:keys [model usages defaults?]} id]
-  (let [row (first (presented [(api/check-404 (http-request.db/stored-row model id))]))]
+  (let [row (first (presented model [(api/check-404 (http-request.db/stored-row model id))]))]
     (cond-> row
       defaults? (with-defaults (get (usages (http-request/all-usages)) (:name row))))))
 
@@ -105,17 +108,20 @@
     (present kind id)))
 
 (defn- update-row!
-  "Apply `body` to the row of `kind` with `id`, a 404 for no row, and return it as the API does."
+  "Apply `body` to the row of `kind` with `id`, a 404 for no row, keep a row for a name that items use and that the
+  update renames away, and return it as the API does."
   [{:keys [model update!] :as kind} id body]
   (api/check-404 (http-request.db/stored-row model id))
   (update! [(assoc body :id id)])
+  (http-request/sync-used-names!)
   (present kind id))
 
 (defn- delete-row!
-  "Delete the row of `kind` with `id`, a 404 for no row."
+  "Delete the row of `kind` with `id`, a 404 for no row, and keep a row with no value for its name when items use it."
   [{:keys [model delete!]} id]
   (api/check-404 (http-request.db/stored-row model id))
   (delete! [id])
+  (http-request/sync-used-names!)
   api/generic-204-no-content)
 
 (api.macros/defendpoint :get "/secret" :- [:sequential [:or ::secret ::not-set]]
@@ -179,13 +185,13 @@
   (create-row! variable-values body))
 
 (api.macros/defendpoint :put "/variable/:id" :- ::variable
-  "Update a variable."
+  "Update a variable. A nil value is one that isn't set."
   [{:keys [id]} :- [:map {:closed true}
                     [:id ms/PositiveInt]]
    _query-params
    body :- [:map {:closed true}
             [:name  {:optional true} ::http-request.schema/name]
-            [:value {:optional true} :string]]]
+            [:value {:optional true} [:maybe :string]]]]
   (update-row! variable-values id body))
 
 (api.macros/defendpoint :delete "/variable/:id" :- ::api/generic-204-no-content

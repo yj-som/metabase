@@ -375,13 +375,13 @@ export function provideDataTestRunListTags(
   return [listTag("data-test-run"), ...runs.flatMap(provideDataTestRunTags)];
 }
 
-/** A name that actions use and that isn't set has no id to tag. */
+/** A name that actions use and that no stored item has has no id to tag. */
 export function provideHttpRequestItemListTags(
   type: "http-action-secret" | "http-action-variable",
   items: (HttpRequestSecret | HttpRequestVariable)[],
 ): TagDescription<EnterpriseTagType>[] {
   return [
     listTag(type),
-    ...items.flatMap((item) => (item.set ? [idTag(type, item.id)] : [])),
+    ...items.flatMap((item) => ("id" in item ? [idTag(type, item.id)] : [])),
   ];
 }

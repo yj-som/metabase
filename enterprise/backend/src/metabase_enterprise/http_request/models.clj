@@ -65,40 +65,18 @@
                     {:status-code 400 :name taken}))))
 
 (defn- check-allowed-hosts-changes
-  "Throw a 400 unless each of `updates` that changes the allowed hosts of a secret of `id->stored` gives its value too,
-  so that no stored value can be sent to a new host by someone who does not know it."
+  "Throw a 400 unless each of `updates` that changes the allowed hosts of a secret of `id->stored` that has a value
+  gives its value too, so that no stored value can be sent to a new host by someone who does not know it."
   [updates id->stored]
-  (when (some (fn [{:keys [id allowed_hosts] :as update}]
-                (when-let [stored (id->stored id)]
-                  (and allowed_hosts
-                       (not (contains? update :value))
-                       (not= (set (normalize-origins allowed_hosts)) (set (:allowed_hosts stored))))))
-              updates)
-    (throw (ex-info (tru "Changing the allowed hosts of a secret requires its value.") {:status-code 400}))))
-
-(mu/defn create-http-request-secrets! :- [:sequential ::http-request.schema/secret]
-  "Insert the HttpRequestSecret `rows`, publishing their create event, and return them, without their values, in the
-  order of `rows`."
-  [rows :- [:sequential ::http-request.schema/secret.create]]
-  (app-db/create-batched! :model/HttpRequestSecret rows
-                          {:before-create #(check-names :model/HttpRequestSecret %)
-                           :after-create  #(events/publish-event! :event/http-request-secret-create
-                                                                  (events/create-event %))}))
-
-(mu/defn update-http-request-secrets! :- :nil
-  "Apply `updates`, each the `:id` of an HttpRequestSecret with the columns to change, publishing their update event.
-  An update that changes the allowed hosts of a secret gives its value too."
-  [updates :- [:sequential ::http-request.schema/secret.update]]
-  (app-db/update-batched! :model/HttpRequestSecret updates
-                          {:before-update (fn [updates id->stored]
-                                            (check-names :model/HttpRequestSecret updates)
-                                            (check-allowed-hosts-changes updates id->stored))
-                           ;; the rows as read again, which hold no value, so that the event never carries one
-                           :reread?       true
-                           :after-update  (fn [updates id->stored id->updated]
-                                            (events/publish-event! :event/http-request-secret-update
-                                                                   (events/update-event id->stored updates
-                                                                                        {:objects id->updated})))}))
+  (when-let [host-changes (not-empty (filterv (fn [{:keys [id allowed_hosts] :as update}]
+                                                (when-let [stored (id->stored id)]
+                                                  (and allowed_hosts
+                                                       (not (contains? update :value))
+                                                       (not= (set (normalize-origins allowed_hosts))
+                                                             (set (:allowed_hosts stored))))))
+                                              updates))]
+    (when (some (complement (http-request.db/unset-ids :model/HttpRequestSecret)) (map :id host-changes))
+      (throw (ex-info (tru "Changing the allowed hosts of a secret requires its value.") {:status-code 400})))))
 
 (mu/defn delete-http-request-secrets! :- :nil
   "Delete the HttpRequestSecrets with `ids`, publishing their delete event."
@@ -107,9 +85,70 @@
                           {:before-delete #(events/publish-event! :event/http-request-secret-delete
                                                                   (events/delete-event %))}))
 
-(mu/defn create-http-request-variables! :- [:sequential ::http-request.schema/variable]
-  "Insert the HttpRequestVariable `rows`, publishing their create event, and return them in the order of `rows`."
-  [rows :- [:sequential ::http-request.schema/variable.create]]
+(mu/defn delete-http-request-variables! :- :nil
+  "Delete the HttpRequestVariables with `ids`, publishing their delete event."
+  [ids :- [:sequential ms/PositiveInt]]
+  (app-db/delete-batched! :model/HttpRequestVariable ids
+                          {:before-delete #(events/publish-event! :event/http-request-variable-delete
+                                                                  (events/delete-event %))}))
+
+(defn- delete-unset-named!
+  "Delete with `delete!` the rows of `model` that aren't set and that `rows`, other than themselves, name exactly, so
+  that a write gives their names to `rows`."
+  [model rows delete!]
+  (let [ids   (into #{} (keep :id) rows)
+        unset (into [] (comp (map :id) (remove ids))
+                    (http-request.db/unset-named model (into [] (keep :name) rows)))]
+    (when (seq unset)
+      (delete! unset))))
+
+(defn- create-or-set!
+  "Insert `rows` of `model` with `insert!`, except that a row named exactly as a stored row that isn't set sets that row
+  with `update!`, so that it keeps its id. Returns the rows as stored, in the order of `rows`."
+  [model rows insert! update!]
+  (t2/with-transaction [_conn]
+    (let [name->unset-id (into {} (map (juxt :name :id)) (http-request.db/unset-named model (mapv :name rows)))
+          fills          (into [] (keep #(some->> (name->unset-id (:name %)) (assoc % :id))) rows)
+          inserted       (insert! (into [] (remove (comp name->unset-id :name)) rows))]
+      (when (seq fills)
+        (update! fills))
+      (let [name->row (into {} (map (juxt :name identity))
+                            (concat inserted (http-request.db/rows-with-ids model (mapv :id fills))))]
+        (mapv (comp name->row :name) rows)))))
+
+(defn- insert-http-request-secrets!
+  [rows]
+  (app-db/create-batched! :model/HttpRequestSecret rows
+                          {:before-create #(check-names :model/HttpRequestSecret %)
+                           :after-create  #(events/publish-event! :event/http-request-secret-create
+                                                                  (events/create-event %))}))
+
+(mu/defn update-http-request-secrets! :- :nil
+  "Apply `updates`, each the `:id` of an HttpRequestSecret with the columns to change, publishing their update event.
+  An update that changes the allowed hosts of a secret that is set gives its value too. An update that names a secret
+  as one that isn't set takes that name, deleting the secret that had it."
+  [updates :- [:sequential ::http-request.schema/secret.update]]
+  (t2/with-transaction [_conn]
+    (delete-unset-named! :model/HttpRequestSecret updates delete-http-request-secrets!)
+    (app-db/update-batched! :model/HttpRequestSecret updates
+                            {:before-update (fn [updates id->stored]
+                                              (check-names :model/HttpRequestSecret updates)
+                                              (check-allowed-hosts-changes updates id->stored))
+                             ;; the rows as read again, which hold no value, so that the event never carries one
+                             :reread?       true
+                             :after-update  (fn [updates id->stored id->updated]
+                                              (events/publish-event! :event/http-request-secret-update
+                                                                     (events/update-event id->stored updates
+                                                                                          {:objects id->updated})))})))
+
+(mu/defn create-http-request-secrets! :- [:sequential ::http-request.schema/secret]
+  "Create the HttpRequestSecret `rows`, publishing their create event, and return them, without their values, in the
+  order of `rows`. A row named as a secret that isn't set sets it, publishing its update event."
+  [rows :- [:sequential ::http-request.schema/secret.create]]
+  (create-or-set! :model/HttpRequestSecret rows insert-http-request-secrets! update-http-request-secrets!))
+
+(defn- insert-http-request-variables!
+  [rows]
   (app-db/create-batched! :model/HttpRequestVariable rows
                           {:before-create #(check-names :model/HttpRequestVariable %)
                            :after-create  #(events/publish-event! :event/http-request-variable-create
@@ -117,20 +156,21 @@
 
 (mu/defn update-http-request-variables! :- :nil
   "Apply `updates`, each the `:id` of an HttpRequestVariable with the columns to change, publishing their update
-  event."
+  event. An update that names a variable as one that isn't set takes that name, deleting the variable that had it."
   [updates :- [:sequential ::http-request.schema/variable.update]]
-  (app-db/update-batched! :model/HttpRequestVariable updates
-                          {:before-update (fn [updates _id->stored] (check-names :model/HttpRequestVariable updates))
-                           :after-update  (fn [updates id->stored _id->updated]
-                                            (events/publish-event! :event/http-request-variable-update
-                                                                   (events/update-event id->stored updates)))}))
+  (t2/with-transaction [_conn]
+    (delete-unset-named! :model/HttpRequestVariable updates delete-http-request-variables!)
+    (app-db/update-batched! :model/HttpRequestVariable updates
+                            {:before-update (fn [updates _id->stored] (check-names :model/HttpRequestVariable updates))
+                             :after-update  (fn [updates id->stored _id->updated]
+                                              (events/publish-event! :event/http-request-variable-update
+                                                                     (events/update-event id->stored updates)))})))
 
-(mu/defn delete-http-request-variables! :- :nil
-  "Delete the HttpRequestVariables with `ids`, publishing their delete event."
-  [ids :- [:sequential ms/PositiveInt]]
-  (app-db/delete-batched! :model/HttpRequestVariable ids
-                          {:before-delete #(events/publish-event! :event/http-request-variable-delete
-                                                                  (events/delete-event %))}))
+(mu/defn create-http-request-variables! :- [:sequential ::http-request.schema/variable]
+  "Create the HttpRequestVariable `rows`, publishing their create event, and return them in the order of `rows`. A row
+  named as a variable that isn't set sets it, publishing its update event."
+  [rows :- [:sequential ::http-request.schema/variable.create]]
+  (create-or-set! :model/HttpRequestVariable rows insert-http-request-variables! update-http-request-variables!))
 
 ;;; ----------------------------------------------------- Specs ------------------------------------------------------
 

@@ -13,6 +13,7 @@ import type { StoredHttpRequestSecret } from "metabase-types/api";
 
 import {
   HttpRequestSecretFields,
+  getStoredAllowedHosts,
   useHttpRequestSecretForm,
 } from "../../components/HttpRequestSecretModal";
 
@@ -71,7 +72,9 @@ function SecretPage({ secret, initialName, tab }: SecretPageProps) {
       form={form}
       onDelete={(stored) => deleteSecret(stored.id).unwrap()}
     >
-      <HttpRequestSecretFields storedAllowedHosts={secret?.allowed_hosts} />
+      <HttpRequestSecretFields
+        storedAllowedHosts={getStoredAllowedHosts(secret)}
+      />
     </HttpRequestValuePage>
   );
 }

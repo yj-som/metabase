@@ -28,7 +28,8 @@
 
 (use-fixtures :each (fn [thunk]
                       (mt/with-premium-features #{:data-apps}
-                        (thunk))))
+                        (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
+                          (thunk)))))
 
 (def ^:private params
   {:deal_id 5 :discount_pct 10})

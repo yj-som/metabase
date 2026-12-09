@@ -8,6 +8,7 @@
     :refer [app-grant call! create! do-with-http-setup! execute! github-config json-response request-discount-entity
             saved! template-action thrown]]
    [metabase-enterprise.http-request.core :as http-request]
+   [metabase-enterprise.http-request.models :as http-request.models]
    [metabase.actions.core :as actions]
    [metabase.actions.models :as actions.models]
    [metabase.events.test-util :as events.tu]
@@ -25,7 +26,7 @@
 
 (use-fixtures :each (fn [thunk]
                       (mt/with-premium-features #{:data-apps}
-                        (mt/with-model-cleanup [:model/Action]
+                        (mt/with-model-cleanup [:model/Action :model/HttpRequestSecret :model/HttpRequestVariable]
                           (thunk)))))
 
 (defn- github-mock
@@ -109,7 +110,7 @@
                                                :allowed_hosts ["https://api.github.com"]}]
       (let [action (saved! (template-action "github/create_issue" {:config {:owner "metabase" :repo "support"}}))
             sent   (atom nil)]
-        (is (not (t2/exists? :model/HttpRequestVariable :name "github_api_url")))
+        (is (nil? (t2/select-one-fn :value :model/HttpRequestVariable :name "github_api_url")))
         (mt/with-dynamic-fn-redefs [http-request/send! (fn [rendered _opts]
                                                          (reset! sent rendered)
                                                          issue-response)]
@@ -183,14 +184,16 @@
                                       (assoc :entity_id "unknownTemplateEdges1" :name (str "a" (mt/random-name)))
                                       (assoc-in [:http_action_provider :template] "github/no_such_template")
                                       (assoc-in [:http_action_provider :secrets] {:github_token "github_token_2"}))])))
+            api-url-id (t2/select-one-pk :model/HttpRequestVariable :name "github_api_url" :value nil)
             edges   (fn [action-id]
                       (u/group-by :to_entity_type :to_entity_id conj #{}
                                   (t2/select :model/Dependency :from_entity_type "action" :from_entity_id action-id)))]
         (deps.test/synchronously-run-dependency-job! #{:data-apps})
-        (testing "a template action that binds no slot depends on the secret its slot names"
-          (is (= {:http-action-secret #{key-id}} (edges (:id unbound)))))
+        (testing "a template action that binds no slot depends on the secret its slot names, and on the variable of its
+                  slot with a default, which isn't set"
+          (is (= {:http-action-secret #{key-id} :http-action-variable #{api-url-id}} (edges (:id unbound)))))
         (testing "one that binds the slot depends on the bound secret only"
-          (is (= {:http-action-secret #{key-2-id}} (edges (:id bound)))))
+          (is (= {:http-action-secret #{key-2-id} :http-action-variable #{api-url-id}} (edges (:id bound)))))
         (testing "one whose template is unknown depends on the secrets it binds"
           (is (= {:http-action-secret #{key-2-id}} (edges unknown))))))))
 
@@ -221,16 +224,16 @@
               (status action)))
       (is (not-any? #(re-find #"github_api_url" %) (:reasons (status action)))))
     (testing "with both set, it is ok"
-      (mt/with-temp [:model/HttpRequestSecret   _ {:name          "github_token"
-                                                   :value         "t"
-                                                   :allowed_hosts ["https://api.github.com"]}
-                     :model/HttpRequestVariable _ {:name "support_repo" :value "support"}]
-        (is (= {:status :ok :reasons []} (status action)))
-        (testing "unless it signs the user's identity, which needs JWT SSO"
-          (is (=? {:status :needs-setup :reasons [#".*JWT.*"]}
-                  (status
-                   (saved! (template-action "github/create_issue" {:config        github-config
-                                                                   :sign_identity true}))))))))))
+      (http-request.models/create-http-request-secrets! [{:name          "github_token"
+                                                          :value         "t"
+                                                          :allowed_hosts ["https://api.github.com"]}])
+      (http-request.models/create-http-request-variables! [{:name "support_repo" :value "support"}])
+      (is (= {:status :ok :reasons []} (status action)))
+      (testing "unless it signs the user's identity, which needs JWT SSO"
+        (is (=? {:status :needs-setup :reasons [#".*JWT.*"]}
+                (status
+                 (saved! (template-action "github/create_issue" {:config        github-config
+                                                                 :sign_identity true})))))))))
 
 (deftest status-in-api-test
   (mt/with-temp [:model/HttpRequestSecret _ {:name          "github_token"

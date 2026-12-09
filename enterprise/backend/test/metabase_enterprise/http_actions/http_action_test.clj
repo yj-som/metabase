@@ -1,5 +1,6 @@
 (ns ^:synchronized metabase-enterprise.http-actions.http-action-test
   (:require
+   [clojure.set :as set]
    [clojure.test :refer :all]
    [metabase-enterprise.dependencies.test-util :as deps.test]
    [metabase-enterprise.http-actions.provider-test-util :as provider-tu]
@@ -28,7 +29,7 @@
 
 (use-fixtures :each (fn [thunk]
                       (mt/with-premium-features #{:data-apps}
-                        (mt/with-model-cleanup [:model/Action]
+                        (mt/with-model-cleanup [:model/Action :model/HttpRequestSecret :model/HttpRequestVariable]
                           (thunk)))))
 
 (defn- named
@@ -477,25 +478,53 @@
   (:id (first (http-request.models/create-http-request-secrets!
                [{:name secret-name :value "token-123" :allowed_hosts ["https://crm.example.com"]}]))))
 
+(deftest used-names-kept-test
+  (testing "a secret or a variable that isn't set is kept for each name that HTTP actions use, so that it is an entity
+            of the dependency graph"
+    (let [unset           #(t2/select-fn-set :name % :value nil)
+          _               (create-secret! "KEPT_CLASH_TOKEN")
+          {action-id :id} (create! (-> (request-discount)
+                                       (update-in [:http_action :secrets] conj "kept_token" "kept_clash_token")
+                                       (update-in [:http_action :variables] conj "kept_url")))]
+      (testing "once an action that uses them is created"
+        (is (set/subset? #{"crm_api_token" "kept_token"} (unset :model/HttpRequestSecret)))
+        (is (set/subset? #{"crm_base_url" "kept_url"} (unset :model/HttpRequestVariable))))
+      (testing "except a name that differs only in case from a stored one, which can't be created"
+        (is (not (t2/exists? :model/HttpRequestSecret :name "kept_clash_token"))))
+      (create-secret! "crm_api_token")
+      (testing "once the action is archived, those that nobody uses go, and those that are set stay"
+        (mt/user-http-request :crowberto :put 200 (str "action/" action-id) {:archived true})
+        (is (not (contains? (unset :model/HttpRequestSecret) "kept_token")))
+        (is (not (contains? (unset :model/HttpRequestVariable) "kept_url")))
+        (is (t2/exists? :model/HttpRequestSecret :name "crm_api_token")))
+      (testing "and come back once it is restored"
+        (mt/user-http-request :crowberto :put 200 (str "action/" action-id) {:archived false})
+        (is (contains? (unset :model/HttpRequestSecret) "kept_token")))
+      (testing "and go once it is deleted"
+        (mt/user-http-request :crowberto :delete 204 (str "action/" action-id))
+        (is (not (contains? (unset :model/HttpRequestSecret) "kept_token")))
+        (is (not (contains? (unset :model/HttpRequestVariable) "kept_url")))))))
+
 (deftest dependency-edges-test
   (mt/with-premium-features #{:data-apps :dependencies}
     (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
       (let [{action-id :id} (create! (update-in (request-discount) [:http_action :secrets] conj "missing_token"))
+            missing-id      (t2/select-one-pk :model/HttpRequestSecret :name "missing_token" :value nil)
             token-id        (create-secret! "crm_api_token")
             [{url-id :id}]  (http-request.models/create-http-request-variables! [{:name  "crm_base_url"
                                                                                   :value "https://crm.example.com"}])
             pending?        #(deps.test/dependency-pending? :action action-id)]
-        (testing "an HTTP action depends on the stored secrets and variables it declares, on none for a name without a row"
+        (testing "an HTTP action depends on a secret or variable for each name it declares, kept for a name that isn't set"
+          (is (some? missing-id))
+          (is (= {:http-action-secret #{token-id missing-id} :http-action-variable #{url-id}}
+                 (dependency-edges! action-id))))
+        (testing "setting a secret it names keeps that row, and so the edge"
+          (is (= missing-id (create-secret! "missing_token")))
+          (is (not (pending?))))
+        (testing "deleting the secret makes them stale, and the job drops the edge"
+          (http-request.models/delete-http-request-secrets! [missing-id])
+          (is (pending?))
           (is (= {:http-action-secret #{token-id} :http-action-variable #{url-id}} (dependency-edges! action-id))))
-        (let [missing-id (create-secret! "missing_token")]
-          (testing "creating a secret it names makes its dependencies stale, and the job adds the edge"
-            (is (pending?))
-            (is (= {:http-action-secret #{token-id missing-id} :http-action-variable #{url-id}}
-                   (dependency-edges! action-id))))
-          (testing "deleting the secret makes them stale, and the job drops the edge"
-            (http-request.models/delete-http-request-secrets! [missing-id])
-            (is (pending?))
-            (is (= {:http-action-secret #{token-id} :http-action-variable #{url-id}} (dependency-edges! action-id)))))
         (testing "renaming a secret drops the edge of the old name"
           (http-request.models/update-http-request-secrets! [{:id token-id :name "other_token"}])
           (is (pending?))

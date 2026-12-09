@@ -140,3 +140,20 @@
             (let [measure (fn [n] (let [ids (created n)] (events.tu/statement-count! #(delete! ids))))]
               (measure 1)
               (is (= (measure 2) (measure 6))))))))))
+
+(deftest create-sets-a-row-that-isnt-set-test
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
+    (let [secret-id   (t2/insert-returning-pk! :model/HttpRequestSecret {:name "crm_api_token" :allowed_hosts []})
+          variable-id (t2/insert-returning-pk! :model/HttpRequestVariable {:name "crm_base_url"})]
+      (testing "creating a name that has a row without a value sets that row, which keeps its id"
+        (is (=? [{:id secret-id :name "crm_api_token" :allowed_hosts ["https://api.example.com"]}
+                 {:name "other_token"}]
+                (models/create-http-request-secrets! [(secret-row "crm_api_token") (secret-row "other_token")])))
+        (is (=? [{:id variable-id :name "crm_base_url" :value "https://crm.example.com"}]
+                (models/create-http-request-variables! [{:name "crm_base_url" :value "https://crm.example.com"}])))
+        (is (= {"crm_api_token" {:value "token-123" :allowed_hosts ["https://api.example.com"]}}
+               (select-keys (http-request/secret-values ["crm_api_token"]) ["crm_api_token"]))))
+      (testing "a name that differs only in case from a row without a value is still taken"
+        (t2/insert! :model/HttpRequestVariable {:name "billing_url"})
+        (is (thrown-with-msg? clojure.lang.ExceptionInfo #"A variable named BILLING_URL already exists"
+                              (models/create-http-request-variables! [{:name "BILLING_URL" :value "x"}])))))))

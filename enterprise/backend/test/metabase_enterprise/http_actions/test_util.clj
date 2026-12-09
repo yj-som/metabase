@@ -252,5 +252,5 @@
    (do-with-http-setup!
     handler opts
     (fn [_base-url requests]
-      (mt/with-model-cleanup [:model/Action]
+      (mt/with-model-cleanup [:model/Action :model/HttpRequestSecret :model/HttpRequestVariable]
         (f (saved! action) requests))))))

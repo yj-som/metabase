@@ -26,11 +26,31 @@
    id    :- ms/PositiveInt]
   (t2/select-one model :id id))
 
-(mu/defn stored-names :- [:sequential :string]
-  "The name of each row of `model` named one of `names`, as the app DB compares names: on MySQL, ignoring case."
+(mu/defn set-names :- [:sequential :string]
+  "The name of each row of `model` named one of `names` that has a value, as the app DB compares names: on MySQL,
+  ignoring case."
   [model :- Model
    names :- [:sequential :string]]
-  (mdb/select-batched #(t2/select-fn-vec :name [model :name] :name [:in %]) names))
+  (mdb/select-batched #(t2/select-fn-vec :name [model :name] :name [:in %] :value [:not= nil]) names))
+
+(mu/defn unset-named :- [:sequential [:map {:closed true} [:id ms/PositiveInt] [:name :string]]]
+  "The id and name of each row of `model` named exactly one of `names` that has no value."
+  [model :- Model
+   names :- [:sequential :string]]
+  (let [wanted (set names)]
+    (filterv (comp wanted :name)
+             (mdb/select-batched #(t2/select [model :id :name] :name [:in %] :value nil) names))))
+
+(mu/defn rows-with-ids :- [:sequential StoredRow]
+  "The rows of `model` with `ids`, a secret without its value."
+  [model :- Model
+   ids   :- [:sequential ms/PositiveInt]]
+  (mdb/select-batched #(t2/select model :id [:in %]) ids))
+
+(mu/defn unset-ids :- [:set ms/PositiveInt]
+  "The id of each row of `model` that has no value."
+  [model :- Model]
+  (set (t2/select-pks-set model :value nil)))
 
 (mu/defn named-ignoring-case :- [:sequential [:map {:closed true} [:id ms/PositiveInt] [:name :string]]]
   "The id and name of each row of `model` whose lower-cased name is one of `lower-names`."
@@ -39,12 +59,12 @@
   (mdb/select-batched #(t2/select [model :id :name] {:where [:in [:lower :name] %]}) lower-names))
 
 (mu/defn rows-with-values :- [:sequential [:map [:name :string] [:value :string]]]
-  "The name and value of each row of `model` named one of `names`, a secret's allowed hosts too, as the app DB compares
-  names: on MySQL, ignoring case."
+  "The name and value of each row of `model` named one of `names` that has a value, a secret's allowed hosts too, as
+  the app DB compares names: on MySQL, ignoring case."
   [model :- Model
    names :- [:sequential :string]]
   (let [columns (cond-> [model :name :value] (= model :model/HttpRequestSecret) (conj :allowed_hosts))]
-    (mdb/select-batched #(t2/select columns :name [:in %]) names)))
+    (mdb/select-batched #(t2/select columns :name [:in %] :value [:not= nil]) names)))
 
 (mu/defn ids-named :- [:sequential [:map {:closed true} [:id ms/PositiveInt] [:name :string]]]
   "The id and name of each row of `model` named one of `names`, as the app DB compares names: on MySQL, ignoring case."

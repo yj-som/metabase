@@ -11,34 +11,37 @@ export type HttpRequestValueKind = "secret" | "variable";
 
 type HttpRequestValue = HttpRequestSecret | HttpRequestVariable;
 
-export type StoredHttpRequestValue = Extract<HttpRequestValue, { set: true }>;
+export type StoredHttpRequestValue = Extract<HttpRequestValue, { id: number }>;
 
-export type UnsetHttpRequestValue = Extract<HttpRequestValue, { set: false }>;
+export type UnstoredHttpRequestValue = Exclude<
+  HttpRequestValue,
+  { id: number }
+>;
 
-/** A secret or a variable, which the backend lists stored, or by a name that actions use and that isn't set. */
+/** A secret or a variable, which the backend lists stored, set or not, or by a name that no stored one has. */
 export type HttpRequestValueRow<Stored> = {
-  /** The name: a stored name never matches a name that isn't set exactly. */
+  /** The name: a stored name never matches an unstored name exactly. */
   id: string;
   name: string;
-  /** Undefined for a name that isn't set. */
+  /** Undefined for a name that no stored value has. */
   stored: Stored | undefined;
-  /** For a name that isn't set, a stored name that differs from it only in case. */
+  /** For an unstored name, a stored name that differs from it only in case. */
   caseClashName: string | undefined;
 };
 
 function isStored<Stored extends StoredHttpRequestValue>(
-  item: Stored | UnsetHttpRequestValue,
+  item: Stored | UnstoredHttpRequestValue,
 ): item is Stored {
-  return item.set;
+  return "id" in item;
 }
 
 /**
- * The rows of `items`, stored secrets or variables and the names that actions use and that aren't set. Names are unique
- * ignoring case but matched exactly, so a name that isn't set can differ only in case from a stored one, which then
- * can't be created.
+ * The rows of `items`, stored secrets or variables and the names that actions use and that no stored one has. Names
+ * are unique ignoring case but matched exactly, so an unstored name can differ only in case from a stored one, which
+ * then can't be created.
  */
 export function getHttpRequestValueRows<Stored extends StoredHttpRequestValue>(
-  items: (Stored | UnsetHttpRequestValue)[],
+  items: (Stored | UnstoredHttpRequestValue)[],
 ): HttpRequestValueRow<Stored>[] {
   const stored = items.filter(isStored);
   return items.map((item) => ({

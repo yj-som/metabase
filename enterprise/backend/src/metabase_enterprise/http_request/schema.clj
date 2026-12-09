@@ -34,11 +34,11 @@
    #"(?i)\Ahttps?://[^/\s:?#@]+(?::\d{1,5})?(?:/[^/\s?#]+)*\z"])
 
 (mr/def ::variable.update
-  "An HttpRequestVariable by its `id` with the columns to change, each optional."
+  "An HttpRequestVariable by its `id` with the columns to change, each optional. A nil value is one that isn't set."
   [:map {:closed true}
    [:id         ms/PositiveInt]
    [:name       {:optional true} ::name]
-   [:value      {:optional true} :string]
+   [:value      {:optional true} [:maybe :string]]
    [:creator_id {:optional true} [:maybe ::lib.schema.id/user]]
    [:created_at {:optional true} ms/TemporalInstant]
    [:updated_at {:optional true} ms/TemporalInstant]])
@@ -48,9 +48,10 @@
   ;; variable's description in place
   (mut/merge ::variable.update
              [:map {:closed      true
-                    :description "An HttpRequestSecret by its `id` with the columns to change, each optional."}
+                    :description "An HttpRequestSecret by its `id` with the columns to change, each optional. One
+                                  that isn't set has no value and may have no allowed hosts."}
               [:value         {:optional true} ms/NonBlankString]
-              [:allowed_hosts {:optional true} ::allowed-hosts]]))
+              [:allowed_hosts {:optional true} [:sequential ::origin]]]))
 
 (defn- create-schema
   "What creating a row takes: the columns of `update-schema` but the `id` and the timestamps, those named `required`
@@ -59,12 +60,12 @@
   (mut/required-keys (reduce mut/dissoc update-schema [:id :created_at :updated_at]) required))
 
 (mr/def ::secret.create
-  "What creating an HttpRequestSecret takes: its name, value and allowed hosts, and maybe its creator."
-  (create-schema ::secret.update [:name :value :allowed_hosts]))
+  "What creating an HttpRequestSecret takes: its name and allowed hosts, and maybe its value and creator."
+  (create-schema ::secret.update [:name :allowed_hosts]))
 
 (mr/def ::variable.create
-  "What creating an HttpRequestVariable takes: its name and value, and maybe its creator."
-  (create-schema ::variable.update [:name :value]))
+  "What creating an HttpRequestVariable takes: its name, and maybe its value and creator."
+  (create-schema ::variable.update [:name]))
 
 (mr/def ::secret
   "An HttpRequestSecret as selected from the app DB: every column but the value, which only

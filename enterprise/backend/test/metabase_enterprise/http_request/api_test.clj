@@ -261,3 +261,30 @@
         (is (= before (stored)))
         (is (= "token-123" (stored-value "crm_api_token")))
         (is (= {"crm_base_url" "https://crm.example.com"} (http-request/variable-values ["crm_base_url"])))))))
+
+(deftest unset-rows-test
+  (mt/with-model-cleanup [:model/HttpRequestSecret :model/HttpRequestVariable]
+    (let [secret-id   (t2/insert-returning-pk! :model/HttpRequestSecret {:name "unset_token" :allowed_hosts []})
+          variable-id (t2/insert-returning-pk! :model/HttpRequestVariable {:name "unset_url"})
+          used-by     [{:id 1 :name "Create ticket"}]]
+      (do-with-usages
+       {:secrets {"unset_token" used-by} :variables {"unset_url" used-by}}
+       (fn []
+         (testing "a stored secret or variable without a value is listed and read by its id, as not set"
+           (is (=? {:id secret-id :set false} (listed :crowberto "ee/http-request/secret" "unset_token")))
+           (is (=? {:id variable-id :set false :value nil}
+                   (mt/user-http-request :crowberto :get 200 (str "ee/http-request/variable/" variable-id)))))
+         (testing "a secret that isn't set takes allowed hosts with a value, and is set"
+           (is (=? {:set true :allowed_hosts ["https://api.example.com"]}
+                   (mt/user-http-request :crowberto :put 200 (str "ee/http-request/secret/" secret-id)
+                                         {:value "token-123" :allowed_hosts ["https://api.example.com"]}))))
+         (testing "a variable is set by a value, and unset by none"
+           (is (=? {:set true :value "https://a.example.com"}
+                   (mt/user-http-request :crowberto :put 200 (str "ee/http-request/variable/" variable-id)
+                                         {:value "https://a.example.com"})))
+           (is (=? {:id variable-id :set false :value nil}
+                   (mt/user-http-request :crowberto :put 200 (str "ee/http-request/variable/" variable-id)
+                                         {:value nil}))))
+         (testing "deleting a secret that is used keeps one that isn't set for its name"
+           (mt/user-http-request :crowberto :delete 204 (str "ee/http-request/secret/" secret-id))
+           (is (=? {:set false} (listed :crowberto "ee/http-request/secret" "unset_token")))))))))
