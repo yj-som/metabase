@@ -77,9 +77,11 @@
        (map :name)))
 
 (mu/defn date-range-filter-clause :- [:sequential :any]
-  "Build a date filter for `dt-col` from a search date string. An open-ended start is exclusive."
+  "Build a date filter for `dt-col` from a search date string. An open-ended range excludes its bound's whole day, or
+  its whole minute for a datetime, as the query processor's \"before\" and \"after\" filters do."
   [dt-col :- :keyword dt-val :- :string]
-  (let [date-range (try
+  (let [step       (fn [t n] (u.date/add t (if (instance? LocalDate t) :day :minute) n))
+        date-range (try
                      (qp.parameters.dates/date-string->range dt-val {:inclusive-end? false})
                      (catch Exception _e
                        (throw (ex-info (tru "Failed to parse datetime value: {0}" dt-val) {:status-code 400}))))
@@ -93,10 +95,11 @@
       [:= dt-col start]
 
       (nil? start)
-      [:< dt-col end]
+      ;; `end` is already one unit past the bound, from `:inclusive-end? false`
+      [:< dt-col (step end -1)]
 
       (nil? end)
-      [:> dt-col start]
+      [:>= dt-col (step start 1)]
 
       :else
       [:and [:>= dt-col start] [:< dt-col end]])))
